@@ -1,0 +1,84 @@
+# Packaging for Aether Browser. Docs: https://www.electron.build/configuration
+appId: app.aether.browser
+productName: Aether Browser
+copyright: Copyright © 2026 Aether Browser contributors
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+asar: true
+# Electron fuses, flipped in the packaged binary (development builds are not affected).
+# Docs: https://www.electronjs.org/docs/latest/tutorial/fuses
+electronFuses:
+  # The app binary cannot be started as a plain Node.js process (ELECTRON_RUN_AS_NODE).
+  runAsNode: false
+  # NODE_OPTIONS / NODE_EXTRA_CA_CERTS and --inspect flags are ignored, so nothing outside
+  # the app can inject code or open a debugger into the main process.
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  # The app is loaded only from app.asar, and on macOS and Windows its contents are checked
+  # against a hash embedded at build time.
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  # Cookies are encrypted at rest with the OS keychain, as in Chrome. One-way: once a
+  # release ships with this on, it must stay on or existing cookies become unreadable.
+  enableCookieEncryption: true
+  # The browser window is loaded from file://, so this stays at Electron's default (true).
+  # Turning it off needs the UI moved to a custom protocol first.
+  grantFileProtocolExtraPrivileges: true
+# Code signing is not configured in this repository on purpose: certificates and
+# passwords come only from CI secrets or the developer's machine, never from git.
+# Nothing is published automatically. The release workflow uploads to a draft
+# GitHub release only when it is started by hand.
+publish: null
+
+# Windows 10 or later (Electron 23+). 64-bit only: Electron 44 removed 32-bit (ia32) Windows.
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: portable
+      arch: [x64, arm64]
+nsis:
+  artifactName: Aether-Browser-${version}-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Aether Browser
+portable:
+  artifactName: Aether-Browser-${version}-portable-${arch}.${ext}
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [universal, arm64, x64]
+    - target: zip
+      arch: [universal]
+  hardenedRuntime: true
+  # Electron 45 (Chromium 156) runs on macOS 13 Ventura and later: Electron 44 dropped macOS 12.
+  minimumSystemVersion: '13.0'
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # The NS*UsageDescription strings macOS shows when a site asks for the camera,
+  # microphone or location through the browser's own permission prompt.
+  extendInfo:
+    NSCameraUsageDescription: A website you visit asked to use the camera. Aether asks you first.
+    NSMicrophoneUsageDescription: A website you visit asked to use the microphone. Aether asks you first.
+    NSLocationUsageDescription: A website you visit asked for your location. Aether asks you first.
+  artifactName: Aether-Browser-${version}-mac-${arch}.${ext}
+dmg:
+  sign: false
+
+linux:
+  icon: build/icon.png
+  category: Network;WebBrowser
+  target: [AppImage]
+  artifactName: Aether-Browser-${version}-linux-${arch}.${ext}
