@@ -16,3 +16,6 @@ playwright-report/
 *.cer
 *.key
 *.tsbuildinfo
+
+# Performance measurements (npm run perf)
+perf-results.json

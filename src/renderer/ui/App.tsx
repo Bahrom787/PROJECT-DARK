@@ -14,6 +14,7 @@ import { call, isMac, on } from '@common/api';
 import { useCore } from '@common/store';
 import { applyAppearance, motionDuration, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
+import { useEffects } from '@common/effects';
 import { LiquidFilterDefs } from '@common/LiquidLogo';
 import { activeTabOf, splitOf, targetTabOf, useSnapshot } from './hooks';
 import { pushOverlay, useUi } from './store';
@@ -198,9 +199,10 @@ export function App() {
   const workspace = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId) ?? null;
   const resolved = useMemo(() => (settings ? resolveTheme(settings, systemDark, workspace?.themeId) : null), [settings, systemDark, workspace?.themeId]);
 
+  const effects = useEffects();
   useEffect(() => {
-    if (settings) applyAppearance(settings, systemDark, workspace?.themeId);
-  }, [settings, systemDark, workspace?.themeId]);
+    if (settings) applyAppearance(settings, systemDark, workspace?.themeId, effects.quality);
+  }, [settings, systemDark, workspace?.themeId, effects.quality]);
 
   const active = activeTabOf(snapshot);
   const target = targetTabOf(snapshot);
@@ -345,6 +347,8 @@ export function App() {
         dim={a.background.dim}
         colors={{ base: resolved.colors.base, g1: resolved.colors.gradient[0], g2: resolved.colors.gradient[1], g3: resolved.colors.gradient[2] }}
         paused={settings.performance.pauseBackgroundAnimations && !snapshot.window.isFocused}
+        quality={effects.quality}
+        reducedMotion={effects.reducedMotion}
         mediaUrl={(id) => `aether://media/${encodeURIComponent(id)}`}
       />
       <div className="relative flex flex-col h-full">

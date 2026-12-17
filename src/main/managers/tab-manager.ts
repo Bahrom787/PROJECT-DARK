@@ -469,7 +469,13 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     view.webContents.close({ waitForBeforeUnload: true });
   }
 
-  private forceClose(tabId: string): void {
+  /** Tabs whose page stopped responding and has not recovered. */
+  unresponsiveIds(): string[] {
+    return [...this.unresponsive];
+  }
+
+  /** Closes a tab without waiting for its page (used for pages that stopped responding). */
+  forceClose(tabId: string): void {
     const view = this.views.get(tabId);
     this.closing.add(tabId);
     if (view && !view.webContents.isDestroyed()) view.webContents.close();

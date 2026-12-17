@@ -10,6 +10,7 @@ import type { ExtensionInfo, ExtensionPage } from '@shared/types';
 import { call, on } from '@common/api';
 import { startCoreSync, useCore } from '@common/store';
 import { applyAppearance } from '@common/theme';
+import { useEffects } from '@common/effects';
 import { errorText } from '../Shell';
 
 interface OpenPage {
@@ -88,9 +89,10 @@ export default function ExtPanel() {
     };
   }, []);
 
+  const effects = useEffects();
   useEffect(() => {
-    if (settings) applyAppearance(settings, systemDark, null);
-  }, [settings, systemDark]);
+    if (settings) applyAppearance(settings, systemDark, null, effects.quality);
+  }, [settings, systemDark, effects.quality]);
 
   const openPage = async (x: ExtensionInfo, page: ExtensionPage) => {
     setError(null);

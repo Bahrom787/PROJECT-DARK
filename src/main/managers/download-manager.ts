@@ -192,6 +192,11 @@ export class DownloadManager {
     );
   }
 
+  /** Downloads that are running or paused. */
+  activeCount(): number {
+    return [...this.downloads.values()].filter((d) => d.info.status === 'progressing' || d.info.status === 'paused').length;
+  }
+
   hasActiveDownloads(): boolean {
     return [...this.downloads.values()].some((d) => d.info.status === 'progressing' || d.info.status === 'paused');
   }

@@ -120,6 +120,17 @@ All notable changes to Aether Browser are listed here. The format follows
   panel), opened on their options page, searched, and removed (the folder stays on disk).
   A folder that no longer loads stays in the list with the reason. An "Extensions" toolbar
   button can be added in Aether Studio.
+- Visual effects quality: Auto, High, Medium, Low and Off, in the Performance Center and Aether
+  Studio. Auto follows the performance mode, battery power, the system's reduced transparency
+  and motion settings, and whether WebGL has graphics acceleration; without it the background
+  stays still, because the animated shader would otherwise be drawn by the processor.
+- Performance Center: start-up time, awake and sleeping tabs, playing media and downloads,
+  the most demanding tabs with a Sleep button, "Sleep inactive tabs now", and pages that stopped
+  responding (Close page) or crashed (Reload). Tab pictures for the command palette are not
+  taken in Eco mode.
+- `npm run perf`: reproducible measurements of start-up, memory, CPU, tab switching and UI frame
+  rate with 1, 5, 10, 20 and 50 tabs and with the assistant and split view open; method and
+  results in docs/PERFORMANCE.md.
 - Database schema v4: a table for saved articles, per profile. The database is copied to
   `aether.db.backup-v3` before the upgrade.
 - Database schema v5: bookmark tags and favorites, and a table for saved tab sets. The database
@@ -164,6 +175,9 @@ All notable changes to Aether Browser are listed here. The format follows
 - More certificate and TLS failures (for example a revoked or mismatched certificate) are shown
   as certificate errors instead of a generic load error.
 - A page that stops responding shows one dialog, not one per hang event.
+- The animated background released and rebuilt its WebGL context on every browser update, which
+  stopped the shader and left the gradient fallback. Its animation loop now also stops fully
+  while paused or hidden instead of scheduling frames.
 
 ## [0.1.0] - 2026-12-16
 

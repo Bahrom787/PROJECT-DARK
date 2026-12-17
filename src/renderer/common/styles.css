@@ -125,8 +125,14 @@ button {
     0 10px 30px -14px rgba(15, 23, 42, 0.25);
 }
 
+/* Effects off: no backdrop work at all behind panels. */
+[data-effects='off'] .glass,
+[data-effects='off'] .glass.liquid {
+  backdrop-filter: none;
+}
+
 /* Liquid glass: an SVG displacement map refracts the background behind the panel (Chromium only). */
-[data-effects='full'] .glass.liquid {
+[data-effects='high'] .glass.liquid {
   backdrop-filter: blur(calc(var(--ae-blur) * 0.6)) saturate(var(--ae-saturate)) url(#ae-liquid-filter);
 }
 

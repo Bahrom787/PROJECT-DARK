@@ -4,6 +4,8 @@ import { LiquidLogo } from '@common/LiquidLogo';
 import { Section } from '@common/ui';
 import { useCore } from '@common/store';
 import { resolveTheme } from '@common/theme';
+import { useEffects } from '@common/effects';
+import { animatedBackgrounds } from '@shared/performance';
 
 type Info = Awaited<ReturnType<typeof call<'app:info'>>>;
 type Update = Awaited<ReturnType<typeof call<'update:status'>>>;
@@ -64,12 +66,13 @@ export default function About() {
   const [info, setInfo] = useState<Info | null>(null);
   const settings = useCore((s) => s.settings);
   const systemDark = useCore((s) => s.systemDark);
+  const effects = useEffects();
   useEffect(() => void call('app:info').then(setInfo), []);
   const accent = settings ? resolveTheme(settings, systemDark).colors.accent : '#7c9cff';
   return (
     <div className="max-w-3xl mx-auto px-8 py-12">
       <div className="flex items-center gap-5 mb-8">
-        <LiquidLogo size={84} tint={accent} animate={settings?.performance.heavyEffects ?? true} />
+        <LiquidLogo size={84} tint={accent} animate={animatedBackgrounds(effects.quality, effects.reducedMotion)} />
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Aether</h1>
           <p className="text-muted">Version {info?.version ?? '…'}</p>

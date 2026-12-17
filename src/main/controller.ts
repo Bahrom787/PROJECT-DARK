@@ -2,12 +2,13 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
-import { app, type BrowserWindow, dialog, Menu, nativeTheme, session, shell, type Input, type WebContents } from 'electron';
+import { app, type BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { extname, join } from 'node:path';
 import type { CommandId } from '@shared/commands';
 import { COMMAND_IDS, findCommandForInput } from '@shared/commands';
+import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem } from '@shared/types';
 import { appearanceExportSchema, effectiveKeybindings, settingsSchema, type Settings } from '@shared/settings';
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
@@ -102,6 +103,19 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'mode.custom',
   'ui.reveal',
 ]);
+
+/**
+ * True when WebGL is drawn by the processor rather than the graphics card: a blocked driver,
+ * a virtual machine, or hardware acceleration turned off. "auto" effects then avoid animation.
+ */
+function softwareGraphics(): boolean {
+  try {
+    const webgl = app.getGPUFeatureStatus().webgl;
+    return !webgl || !webgl.startsWith('enabled');
+  } catch {
+    return false;
+  }
+}
 
 export class AetherController {
   readonly db: AppDatabase;
@@ -214,6 +228,7 @@ export class AetherController {
       this.window = null;
     });
     win.webContents.once('did-finish-load', () => {
+      this.performance.markStartup();
       // Open the start page when the workspace has no tabs (first run or session not restored).
       if (!this.model.activeTab()) {
         const home = this.settings.get().startup.homepage;
@@ -227,6 +242,10 @@ export class AetherController {
   }
 
   private wireEvents(): void {
+    // "Auto" effects quality goes down a step on battery power.
+    powerMonitor.on('on-battery', () => this.scheduleState());
+    powerMonitor.on('on-ac', () => this.scheduleState());
+    app.on('gpu-info-update', () => this.scheduleState());
     this.tabs.on('changed', () => this.scheduleState());
     this.tabs.on('input', (tabId, input, event) => this.onInput(tabId, input, event));
     this.tabs.on('context-menu', (tabId, params) => showPageMenu(this.menuDeps(), tabId, params));
@@ -241,6 +260,8 @@ export class AetherController {
     this.tabs.on('navigated', (tabId) => this.previews.delete(tabId));
     // The page is still on screen at this moment, so the picture is not empty.
     this.tabs.on('hiding', (tabId) => {
+      // Eco mode skips the picture taken for the palette's tab previews.
+      if (!capturesTabPreviews(this.settings.get().performance)) return;
       void this.tools
         .thumbnail(tabId)
         .then((data) => data && this.previews.set(tabId, { data, at: Date.now() }))
@@ -286,6 +307,8 @@ export class AetherController {
         isFullScreen: Boolean(win && !win.isDestroyed() && win.isFullScreen()),
         isMaximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
         isFocused: Boolean(win && !win.isDestroyed() && win.isFocused()),
+        onBattery: powerMonitor.isOnBatteryPower(),
+        softwareGraphics: softwareGraphics(),
         versions: {
           app: app.getVersion(),
           electron: process.versions.electron,
@@ -1316,6 +1339,19 @@ export class AetherController {
     });
 
     router.handle('perf:metrics', () => this.performance.metrics());
+    router.handle('perf:overview', () => this.performance.overview());
+    router.handle('perf:sleepInactive', () => this.performance.sleepInactive());
+    router.handle('perf:sleepTab', (_s, id) => this.tabs.sleep(tab(id)));
+    router.handle('perf:closeUnresponsive', (_s, id) => {
+      const tabId = tab(id);
+      if (!this.tabs.unresponsiveIds().includes(tabId)) throw new Error('That page is responding; close it from its tab.');
+      this.tabs.forceClose(tabId);
+    });
+    router.handle('perf:reloadCrashed', (_s, id) => {
+      const tabId = tab(id);
+      if (!this.model.getTab(tabId)?.crashed) throw new Error('That page has not crashed.');
+      this.tabs.reload(tabId, false);
+    });
 
     router.handle('ext:list', () => this.extensions.list());
     router.handle('ext:load', () => this.extensions.pickAndLoad(this.window));

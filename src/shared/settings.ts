@@ -264,10 +264,13 @@ export const settingsSchema = z.object({
       mode: z.enum(['performance', 'balanced', 'eco']).default('balanced'),
       sleepAfterMinutes: z.number().int().min(0).max(720).nullable().default(null),
       hardwareAcceleration: z.boolean().default(true),
+      /** Kept from before effectsQuality: turning it off still means low effects under "auto". */
       heavyEffects: z.boolean().default(true),
+      /** Quality of visual effects; see src/shared/performance.ts. */
+      effectsQuality: z.enum(['auto', 'high', 'medium', 'low', 'off']).default('auto'),
       pauseBackgroundAnimations: z.boolean().default(true),
     })
-    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, pauseBackgroundAnimations: true }),
+    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true }),
   privacy: z
     .object({
       sendGlobalPrivacyControl: z.boolean().default(true),

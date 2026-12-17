@@ -17,9 +17,9 @@ const tab = (id: string, minutesAgo: number, extra: Partial<Parameters<typeof ta
 
 describe('sleeping tabs', () => {
   it('uses the mode default unless the user set a time', () => {
-    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, pauseBackgroundAnimations: true })).toBe(10);
-    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: 45, hardwareAcceleration: true, heavyEffects: true, pauseBackgroundAnimations: true })).toBe(45);
-    expect(sleepThresholdMinutes({ mode: 'performance', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, pauseBackgroundAnimations: true })).toBe(0);
+    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(10);
+    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: 45, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(45);
+    expect(sleepThresholdMinutes({ mode: 'performance', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(0);
   });
   it('only sleeps idle background tabs that lose nothing', () => {
     const now = Date.now();
@@ -41,5 +41,56 @@ describe('sleeping tabs', () => {
   });
   it('never sleeps tabs in performance mode', () => {
     expect(tabsToSleep([tab('idle', 600)], 0, Date.now())).toEqual([]);
+  });
+});
+
+const { resolveEffects, shaderBudget, effectiveBlur, animatedBackgrounds, capturesTabPreviews } = await import('../../src/shared/performance');
+const { canSleep } = await import('../../src/main/managers/performance-manager');
+
+describe('effects quality', () => {
+  const perf = (over: Record<string, unknown> = {}) =>
+    ({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true, ...over }) as Parameters<
+      typeof resolveEffects
+    >[0];
+  const env = { onBattery: false, reducedTransparency: false, reducedMotion: false };
+
+  it('follows the mode, battery and system settings under auto', () => {
+    expect(resolveEffects(perf(), env).quality).toBe('high');
+    expect(resolveEffects(perf(), { ...env, onBattery: true }).quality).toBe('medium');
+    expect(resolveEffects(perf({ mode: 'eco' }), env)).toEqual({ quality: 'low', reason: 'Eco mode' });
+    expect(resolveEffects(perf({ mode: 'performance' }), { ...env, onBattery: true }).quality).toBe('high');
+    // Without graphics acceleration the shader would load the processor, in every mode.
+    expect(resolveEffects(perf({ mode: 'performance' }), { ...env, softwareGraphics: true })).toEqual({ quality: 'low', reason: 'no graphics acceleration for animation' });
+    expect(resolveEffects(perf({ effectsQuality: 'high' }), { ...env, softwareGraphics: true }).quality).toBe('high');
+    expect(resolveEffects(perf({ mode: 'performance' }), { ...env, reducedTransparency: true }).quality).toBe('low');
+  });
+
+  it('keeps the older heavy effects switch and lets a chosen quality win', () => {
+    expect(resolveEffects(perf({ heavyEffects: false }), env).quality).toBe('low');
+    expect(resolveEffects(perf({ heavyEffects: false, effectsQuality: 'high' }), env)).toEqual({ quality: 'high', reason: '' });
+    expect(resolveEffects(perf({ mode: 'eco', effectsQuality: 'off' }), env).quality).toBe('off');
+  });
+
+  it('scales the work done for each quality', () => {
+    expect(shaderBudget('high')).toEqual({ fps: 30, scale: 0.5 });
+    expect(shaderBudget('medium')).toEqual({ fps: 15, scale: 0.35 });
+    expect(shaderBudget('low')).toBeNull();
+    expect(shaderBudget('off')).toBeNull();
+    expect(effectiveBlur('high', 32)).toBe(32);
+    expect(effectiveBlur('low', 32)).toBe(12);
+    expect(effectiveBlur('off', 32)).toBe(0);
+    expect(animatedBackgrounds('medium', false)).toBe(true);
+    expect(animatedBackgrounds('high', true)).toBe(false);
+    expect(animatedBackgrounds('low', false)).toBe(false);
+    expect(capturesTabPreviews(perf({ mode: 'eco' }))).toBe(false);
+    expect(capturesTabPreviews(perf())).toBe(true);
+  });
+
+  it('never puts a tab to sleep that would lose something, even when asked to sleep everything', () => {
+    expect(canSleep(tab('a', 0))).toBe(true);
+    expect(canSleep(tab('b', 0, { visible: true }))).toBe(false);
+    expect(canSleep(tab('c', 0, { mediaPlaying: true }))).toBe(false);
+    expect(canSleep(tab('d', 0, { downloading: true }))).toBe(false);
+    expect(canSleep(tab('e', 0, { sleeping: true }))).toBe(false);
   });
 });

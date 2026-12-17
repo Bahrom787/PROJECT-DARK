@@ -3,6 +3,7 @@
  */
 import { findTheme, resolveScheme, type Theme, type ThemeColors } from '@shared/themes';
 import type { Settings } from '@shared/settings';
+import { effectiveBlur, type ResolvedEffects } from '@shared/performance';
 
 const FONTS: Record<Settings['appearance']['font'], string> = {
   inter: "'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
@@ -44,10 +45,14 @@ export function withAlpha(color: string, alpha: number): string {
   return color;
 }
 
-export function applyAppearance(settings: Settings, systemDark: boolean, themeOverride?: string | null): ResolvedTheme {
+/**
+ * Applies the theme. `effects` is the quality from useEffects(); without it the older
+ * heavy-effects switch decides between high and low.
+ */
+export function applyAppearance(settings: Settings, systemDark: boolean, themeOverride?: string | null, effects?: ResolvedEffects): ResolvedTheme {
   const resolved = resolveTheme(settings, systemDark, themeOverride);
   const { colors, scheme, theme } = resolved;
-  const heavy = settings.performance.heavyEffects;
+  const quality: ResolvedEffects = effects ?? (settings.performance.heavyEffects ? 'high' : 'low');
   const a = settings.appearance;
   const root = document.documentElement;
   const vars: Record<string, string> = {
@@ -56,7 +61,8 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
     '--ae-g2': colors.gradient[1],
     '--ae-g3': colors.gradient[2],
     // transparency 0 = solid panels, 1 = almost clear glass.
-    '--ae-surface': withAlpha(colors.surface, Math.max(0.18, Math.min(0.98, 1 - a.transparency * 0.8))),
+    // With effects off there is no blur behind panels, so they are kept nearly opaque to stay readable.
+    '--ae-surface': withAlpha(colors.surface, quality === 'off' ? 0.94 : Math.max(0.18, Math.min(0.98, 1 - a.transparency * 0.8))),
     '--ae-surface-solid': withAlpha(colors.surface, 0.97),
     '--ae-raised': colors.surfaceRaised,
     '--ae-border': colors.border,
@@ -68,7 +74,7 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
     '--ae-danger': colors.danger,
     '--ae-success': colors.success,
     '--ae-warning': colors.warning,
-    '--ae-blur': `${a.blur}px`,
+    '--ae-blur': `${effectiveBlur(quality, a.blur)}px`,
     '--ae-saturate': String(theme.glass.saturation),
     '--ae-radius': `${a.radius}px`,
     '--ae-radius-sm': `${Math.max(4, a.radius * 0.6)}px`,
@@ -83,7 +89,7 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset['scheme'] = scheme;
-  root.dataset['effects'] = heavy ? 'full' : 'light';
+  root.dataset['effects'] = quality;
   root.dataset['buttons'] = a.buttonStyle;
   root.dataset['motion'] = a.reduceMotion || a.animationSpeed === 0 ? 'reduced' : 'full';
   root.style.colorScheme = scheme;

@@ -3,6 +3,7 @@ import type { InternalPage } from '@shared/url';
 import { startCoreSync, useCore } from '@common/store';
 import { applyAppearance, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
+import { useEffects } from '@common/effects';
 import { LiquidFilterDefs } from '@common/LiquidLogo';
 
 const TITLES: Partial<Record<InternalPage, string>> = {
@@ -29,9 +30,10 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
     startCoreSync();
   }, [page]);
   const workspaceTheme = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId)?.themeId ?? null;
+  const effects = useEffects();
   useEffect(() => {
-    if (settings) applyAppearance(settings, systemDark, workspaceTheme);
-  }, [settings, systemDark, workspaceTheme]);
+    if (settings) applyAppearance(settings, systemDark, workspaceTheme, effects.quality);
+  }, [settings, systemDark, workspaceTheme, effects.quality]);
   if (!settings) return <div className="h-full" style={{ background: 'var(--ae-base)' }} />;
   const { colors } = resolveTheme(settings, systemDark, workspaceTheme);
   const bg = settings.appearance.background;
@@ -45,7 +47,9 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
         value={bg.value}
         dim={showWallpaper ? bg.dim : 0.35}
         colors={{ base: colors.base, g1: colors.gradient[0], g2: colors.gradient[1], g3: colors.gradient[2] }}
-        paused={!settings.performance.heavyEffects}
+        paused={false}
+        quality={effects.quality}
+        reducedMotion={effects.reducedMotion}
         mediaUrl={(id) => `aether://media/${encodeURIComponent(id)}`}
       />
       <div className="relative min-h-full">{children}</div>

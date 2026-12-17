@@ -536,8 +536,19 @@ function Background() {
       <Field label="Pause animated backgrounds when the window is not in focus">
         <Toggle checked={settings.performance.pauseBackgroundAnimations} onChange={(v) => void update({ performance: { pauseBackgroundAnimations: v } })} />
       </Field>
-      <Field label="Heavy visual effects" hint="Turn off on slower computers: blur and the liquid background are simplified.">
-        <Toggle checked={settings.performance.heavyEffects} onChange={(v) => void update({ performance: { heavyEffects: v } })} />
+      <Field label="Visual effects" hint="Auto follows the performance mode and battery. Low keeps a still background; Off also removes blur and glass.">
+        <Select
+          value={settings.performance.effectsQuality}
+          label="Visual effects quality"
+          options={[
+            { value: 'auto', label: 'Auto' },
+            { value: 'high', label: 'High' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'low', label: 'Low' },
+            { value: 'off', label: 'Effects off' },
+          ]}
+          onChange={(effectsQuality) => void update({ performance: { effectsQuality, ...(effectsQuality === 'auto' ? { heavyEffects: true } : {}) } })}
+        />
       </Field>
     </Section>
   );

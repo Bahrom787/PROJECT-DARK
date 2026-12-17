@@ -131,6 +131,10 @@ export interface WindowState {
   isFullScreen: boolean;
   isMaximized: boolean;
   isFocused: boolean;
+  /** Running on battery power (decides the effects quality under "auto"). */
+  onBattery: boolean;
+  /** WebGL has no graphics acceleration (blocked driver, virtual machine, acceleration turned off). */
+  softwareGraphics: boolean;
   /** Version info shown in About and the developer tools. */
   versions: { app: string; electron: string; chrome: string; node: string };
 }
@@ -251,6 +255,21 @@ export interface ProcessMetric {
   memoryKb: number;
   tabId: TabId | null;
   title: string;
+}
+
+/** What the Performance page shows besides the process list. */
+export interface PerfOverview {
+  processes: ProcessMetric[];
+  /** From the start of the main process until the browser UI finished loading. */
+  startupMs: number | null;
+  uptimeSeconds: number;
+  /** Tabs whose page stopped responding. */
+  unresponsive: TabId[];
+  /** Tabs whose page process crashed. */
+  crashed: TabId[];
+  background: { playing: number; downloads: number };
+  /** Minutes before an unused tab sleeps (0: never). */
+  sleepAfterMinutes: number;
 }
 
 export interface CertificateSummary {

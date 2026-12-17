@@ -29,6 +29,7 @@ import type {
   PermissionDecision,
   PermissionPrompt,
   PermissionRecord,
+  PerfOverview,
   ProcessMetric,
   Rect,
   SplitMode,
@@ -262,6 +263,14 @@ export interface InvokeMap {
   'reader:ask': (id: string, action: AiActionId) => void;
 
   'perf:metrics': () => ProcessMetric[];
+  'perf:overview': () => PerfOverview;
+  /** Puts every tab that can sleep safely to sleep now; returns their ids. */
+  'perf:sleepInactive': () => TabId[];
+  'perf:sleepTab': (tabId: TabId) => boolean;
+  /** Closes a tab whose page stopped responding (refused for other tabs). */
+  'perf:closeUnresponsive': (tabId: TabId) => void;
+  /** Reloads a tab whose page process crashed. */
+  'perf:reloadCrashed': (tabId: TabId) => void;
 
   'ext:list': () => ExtensionInfo[];
   'ext:load': () => ExtensionInfo | null;
@@ -572,6 +581,11 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'reader:delete',
   'reader:ask',
   'perf:metrics',
+  'perf:overview',
+  'perf:sleepInactive',
+  'perf:sleepTab',
+  'perf:closeUnresponsive',
+  'perf:reloadCrashed',
   'ext:list',
   'ext:load',
   'ext:remove',
@@ -627,6 +641,11 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'tab:reopenClosed': ['newtab'],
   'tabs:recentlyClosed': ['newtab'],
   'workspace:activate': ['newtab', 'settings'],
+  'perf:overview': ['performance'],
+  'perf:sleepInactive': ['performance'],
+  'perf:sleepTab': ['performance'],
+  'perf:closeUnresponsive': ['performance'],
+  'perf:reloadCrashed': ['performance'],
   'ext:setEnabled': ['extensions'],
   'ext:setPinned': ['extensions'],
   'ext:remove': ['extensions'],
