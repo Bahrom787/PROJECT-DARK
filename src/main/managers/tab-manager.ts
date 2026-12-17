@@ -9,6 +9,7 @@ import type { ConsoleEntry, Rect, TabState, ViewPlacement } from '@shared/types'
 import { NEW_TAB_URL, isAllowedTabUrl, normalizeInput } from '@shared/url';
 import { type BrowserModel, newTabState } from '../model';
 import { PRELOAD_INTERNAL, debugLog } from '../paths';
+import { mainTranslator } from '../i18n';
 import type { HistoryManager } from './history-manager';
 import type { SessionManager } from './session-manager';
 import type { SettingsManager } from './settings-manager';
@@ -145,11 +146,12 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     const ws = this.model.workspaces.find((w) => w.id === workspaceId);
     let url = options.url ? this.resolveInput(options.url) : NEW_TAB_URL;
     if (!isAllowedTabUrl(url)) url = NEW_TAB_URL;
+    const { t } = mainTranslator(this.settings.get());
     const tab = newTabState({
       workspaceId,
       profileId: ws?.profileId ?? 'default',
       url,
-      title: url === NEW_TAB_URL ? 'New Tab' : (extra.title || url),
+      title: url === NEW_TAB_URL ? t('New Tab') : (extra.title || url),
       pinned: options.pinned ?? false,
       security: securityOf(url),
     });
@@ -349,12 +351,13 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
       if (!win || this.unresponsive.has(tabId)) return;
       this.unresponsive.add(tabId);
       const tab = this.model.getTab(tabId);
+      const { t } = mainTranslator(this.settings.get());
       void dialog
         .showMessageBox(win, {
           type: 'warning',
-          message: `"${tab?.title || 'This page'}" is not responding`,
-          detail: 'You can wait for it or close the page.',
-          buttons: ['Wait', 'Close page'],
+          message: t('"{title}" is not responding', { title: tab?.title || t('This page') }),
+          detail: t('You can wait for it or close the page.'),
+          buttons: [t('Wait'), t('Close page')],
           cancelId: 0,
           defaultId: 0,
         })
@@ -390,14 +393,15 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
       // Only reached when closing or sleeping a page that has a beforeunload handler.
       if (!this.closing.has(tabId)) return; // sleeping: keep the page, it may hold unsaved data
       const win = this.window;
+      const { t } = mainTranslator(this.settings.get());
       const choice = win
         ? dialog.showMessageBoxSync(win, {
             type: 'question',
-            buttons: ['Leave', 'Stay'],
+            buttons: [t('Leave'), t('Stay')],
             defaultId: 1,
             cancelId: 1,
-            message: 'Leave site?',
-            detail: 'Changes you made may not be saved.',
+            message: t('Leave site?'),
+            detail: t('Changes you made may not be saved.'),
           })
         : 0;
       if (choice === 0) event.preventDefault();

@@ -14,6 +14,7 @@
 import { type BrowserWindow, type Input, type Session, type WebContents, WebContentsView } from 'electron';
 import type { ExtensionInfo, ExtensionPage, Rect } from '@shared/types';
 import { PANEL_URL } from '@shared/url';
+import type { Translator } from '@shared/i18n';
 import { PRELOAD_INTERNAL, debugLog } from '../paths';
 
 export interface ExtensionPanelDeps {
@@ -29,6 +30,8 @@ export interface ExtensionPanelDeps {
   focusPage: () => void;
   /** Browser shortcuts typed while the panel has focus. */
   input: (input: Input, event: Electron.Event) => void;
+  /** The interface language right now, for error text. */
+  translator: () => Translator;
 }
 
 const RADIUS = 14;
@@ -94,7 +97,8 @@ export class ExtensionPanel {
   openPage(id: string, which: ExtensionPage): void {
     const info = this.deps.extension(id);
     const path = info ? (which === 'popup' ? info.popup : info.options) : null;
-    if (!info || !path) throw new Error('This extension has no such page.');
+    const { t } = this.deps.translator();
+    if (!info || !path) throw new Error(t('This extension has no such page.'));
     this.closePage();
     const win = this.deps.window();
     if (!win) return;
@@ -177,7 +181,8 @@ export class ExtensionPanel {
    */
   request(id: string, which: ExtensionPage): void {
     const info = this.deps.extension(id);
-    if (!info || !(which === 'popup' ? info.popup : info.options)) throw new Error('This extension has no such page.');
+    const { t } = this.deps.translator();
+    if (!info || !(which === 'popup' ? info.popup : info.options)) throw new Error(t('This extension has no such page.'));
     this.pending = { id, page: which };
     const panel = this.panel?.webContents;
     if (panel && !panel.isDestroyed() && !panel.isLoading()) panel.send('aether-event:ext:open', this.pending);

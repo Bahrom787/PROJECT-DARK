@@ -45,8 +45,12 @@ import { TabSetStore } from './tab-set-store';
 import { parseSpacesExport } from '@shared/spaces';
 import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
 import { ReaderManager } from './reader-manager';
+import { mainTranslator } from './i18n';
+import type { Translator } from '@shared/i18n';
 
 const SESSION_KEY = 'session';
+/** Today's date for a folder name: ISO in English as before, the language's own format otherwise. */
+const localDate = (locale: string) => new Date().toLocaleDateString(locale === 'en' ? 'en-CA' : locale);
 const GROUP_COLORS = ['#7c9cff', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185'];
 
 /** Commands the main process carries out itself; all others are forwarded to the UI. */
@@ -150,11 +154,11 @@ export class AetherController {
     this.db = new AppDatabase(join(app.getPath('userData'), 'aether.db'));
     this.settings = new SettingsManager(this.db);
     this.history = new HistoryManager(this.db);
-    this.bookmarks = new BookmarkManager(this.db);
+    this.bookmarks = new BookmarkManager(this.db, () => this.tr());
     this.permissionStore = new PermissionStore(this.db);
     this.permissions = new PermissionManager(this.permissionStore, this.broadcaster, (contents) => this.tabIdOf(contents));
     this.downloads = new DownloadManager(this.db, this.settings, this.broadcaster, () => this.window);
-    this.updates = new UpdateManager((status) => this.broadcaster.toAll('update', status));
+    this.updates = new UpdateManager((status) => this.broadcaster.toAll('update', status), () => this.tr());
     this.sessions = new SessionManager(this.settings, this.permissions, this.downloads);
     this.tabs = new TabManager(this.model, this.sessions, this.history, this.settings);
     this.fullscreen = new FullscreenManager(this.settings, this.broadcaster, () => this.model.activeTab()?.url ?? null);
@@ -174,12 +178,18 @@ export class AetherController {
         if (tabId) this.tabs.webContentsOf(tabId)?.focus();
       },
       input: (input, event) => this.onInput(null, input, event),
+      translator: () => this.tr(),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
     this.chats = new ChatStore(this.db);
-    this.reader = new ReaderManager(this.db);
-    this.tabSets = new TabSetStore(this.db);
-    this.tools = new PageTools(this.tabs, this.sessions);
+    this.reader = new ReaderManager(this.db, () => this.tr());
+    this.tabSets = new TabSetStore(this.db, () => this.tr());
+    this.tools = new PageTools(this.tabs, this.sessions, () => this.tr());
+  }
+
+  /** The interface language right now: menus, dialogs, notices and error text follow the setting. */
+  private tr() {
+    return mainTranslator(this.settings.get());
   }
 
   // ---------------- startup ----------------
@@ -193,7 +203,12 @@ export class AetherController {
     this.wireEvents();
     this.createWindow();
     this.performance.start();
-    Menu.setApplicationMenu(process.platform === 'darwin' ? buildAppMenu((id) => this.runCommand(id)) : null);
+    this.installAppMenu();
+  }
+
+  /** On macOS the menu bar shows the application menu; elsewhere it opens from the "⋯" button. */
+  private installAppMenu(): void {
+    Menu.setApplicationMenu(process.platform === 'darwin' ? buildAppMenu((id) => this.runCommand(id), this.tr()) : null);
   }
 
   private restoreSession(): void {
@@ -206,6 +221,11 @@ export class AetherController {
           if (this.model.getTab(tabId)) this.tabs.setPendingHistory(tabId, history);
         }
       }
+    } else {
+      // First run: name the starting workspace in the interface language.
+      const { t } = this.tr();
+      const first = this.model.workspaces[0];
+      if (first) first.name = t('Personal');
     }
   }
 
@@ -270,6 +290,8 @@ export class AetherController {
     this.settings.on('change', (next, prev) => {
       this.broadcaster.toAll('settings', next);
       if (this.window && next.appearance.nativeMaterial !== prev.appearance.nativeMaterial) applyNativeMaterial(this.window, next);
+      // The menu bar is built once, so a new interface language needs a new menu.
+      if (next.language !== prev.language) this.installAppMenu();
     });
     nativeTheme.on('updated', () => this.broadcaster.toAll('system:theme', nativeTheme.shouldUseDarkColors));
   }
@@ -353,19 +375,20 @@ export class AetherController {
 
   /** Finds the tab's article and shows it at aether://reader in the same tab. */
   async openReader(tabId: string): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
-    const t = this.model.getTab(tabId);
-    if (!t || t.sleeping || t.crashed) return { ok: false, reason: 'Open the page first.' };
-    if (!/^https?:/.test(t.url)) return { ok: false, reason: 'Reader mode works on web pages.' };
+    const tab = this.model.getTab(tabId);
+    const { t } = this.tr();
+    if (!tab || tab.sleeping || tab.crashed) return { ok: false, reason: t('Open the page first.') };
+    if (!/^https?:/.test(tab.url)) return { ok: false, reason: t('Reader mode works on web pages.') };
     let extracted;
     try {
       extracted = await this.tools.article(tabId);
     } catch (error) {
       debugLog('reader', String(error));
-      return { ok: false, reason: 'The page could not be read. Try again once it has loaded.' };
+      return { ok: false, reason: t('The page could not be read. Try again once it has loaded.') };
     }
     if (extracted.result.error) debugLog('reader', extracted.result.error);
-    const article = this.reader.add(t.profileId, extracted.url, extracted.result);
-    if (!article) return { ok: false, reason: 'No article was found on this page.' };
+    const article = this.reader.add(tab.profileId, extracted.url, extracted.result);
+    if (!article) return { ok: false, reason: t('No article was found on this page.') };
     this.tabs.navigate(tabId, `aether://reader/?id=${encodeURIComponent(article.id)}`, true);
     return { ok: true, id: article.id };
   }
@@ -502,8 +525,9 @@ export class AetherController {
       case 'bookmark.toggle': {
         const wc = tabId ? this.tabs.webContentsOf(tabId) : null;
         if (wc) {
+          const { t } = this.tr();
           const added = this.bookmarks.toggle(wc.getURL(), wc.getTitle(), this.model.getTab(tabId)?.profileId ?? this.activeProfileId());
-          this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'success', message: added ? 'Bookmark added' : 'Bookmark removed' });
+          this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'success', message: added ? t('Bookmark added') : t('Bookmark removed') });
         }
         break;
       }
@@ -592,13 +616,14 @@ export class AetherController {
 
   /** Keeps the workspace's tabs (addresses, titles, pins) as a saved set. */
   private saveTabSet(workspaceId: string, archived: boolean): string {
+    const { t } = this.tr();
     const ws = this.model.workspaces.find((w) => w.id === workspaceId);
-    if (!ws) throw new Error('Workspace not found.');
+    if (!ws) throw new Error(t('Workspace not found.'));
     const tabs = this.model
       .tabsOf(workspaceId)
       .filter((t) => t.url !== NEW_TAB_URL)
       .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned }));
-    if (!tabs.length && !archived) throw new Error('This workspace has no pages to save.');
+    if (!tabs.length && !archived) throw new Error(t('This workspace has no pages to save.'));
     return this.tabSets.add({ profileId: ws.profileId, name: ws.name, icon: ws.icon, color: ws.color, themeId: ws.themeId, tabs, archived });
   }
 
@@ -608,11 +633,12 @@ export class AetherController {
    * archived set leaves the archive; a saved one stays for next time.
    */
   private restoreTabSet(id: string): string {
+    const { t } = this.tr();
     const set = this.tabSets.get(id);
-    if (!set) throw new Error('That saved set no longer exists.');
+    if (!set) throw new Error(t('That saved set no longer exists.'));
     const profileId = this.model.profiles.some((p) => p.id === set.profileId) ? set.profileId : 'default';
     const ws = this.model.createWorkspace({ name: set.name, icon: set.icon || 'layers', color: set.color || '#7c9cff', profileId, themeId: set.themeId });
-    const tabs = set.tabs.length ? set.tabs : [{ url: NEW_TAB_URL, title: 'New Tab', pinned: false }];
+    const tabs = set.tabs.length ? set.tabs : [{ url: NEW_TAB_URL, title: t('New Tab'), pinned: false }];
     tabs.forEach((t, i) => this.tabs.create({ url: t.url, workspaceId: ws.id, activate: false, pinned: t.pinned }, { title: t.title, sleeping: i > 0 }));
     const first = this.model.tabsOf(ws.id)[0];
     if (first) this.model.activeTabs[ws.id] = first.id;
@@ -672,12 +698,13 @@ export class AetherController {
   }
 
   private async screenshot(tabId: string, fullPage: boolean) {
+    const { t } = this.tr();
     try {
       const result = await this.tools.screenshot(tabId, fullPage);
-      if (result) this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'success', message: `Screenshot saved to ${result.path}` });
+      if (result) this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'success', message: t('Screenshot saved to {path}', { path: result.path }) });
       return result;
     } catch (error) {
-      this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'error', message: `Screenshot failed: ${error instanceof Error ? error.message : String(error)}` });
+      this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'error', message: t('Screenshot failed: {error}', { error: error instanceof Error ? error.message : String(error) }) });
       return null;
     }
   }
@@ -723,6 +750,8 @@ export class AetherController {
       (contents) => this.extensionPanel.isPanel(contents),
     );
     const tab = (value: unknown) => str(value, 64);
+    /** Text in the interface language at the moment it is shown. */
+    const t: Translator['t'] = (text, vars) => this.tr().t(text, vars);
     /** Internal pages may only act on the tab they are displayed in. */
     const ownTab = (sender: { kind: string; contents: WebContents }, requested: string | null) =>
       sender.kind === 'internal' ? this.tabIdOf(sender.contents) : requested === null ? this.targetTab() : tab(requested);
@@ -742,7 +771,7 @@ export class AetherController {
     router.handle('settings:importAppearance', (_s, json) => this.importAppearance(str(json, 2_000_000)));
     router.handle('settings:exportToFile', async () => {
       const result = await dialog.showSaveDialog(this.window ?? undefined!, {
-        title: 'Export appearance',
+        title: t('Export appearance'),
         defaultPath: 'aether-theme.json',
         filters: [{ name: 'JSON', extensions: ['json'] }],
       });
@@ -752,7 +781,7 @@ export class AetherController {
     });
     router.handle('settings:importFromFile', async () => {
       const result = await dialog.showOpenDialog(this.window ?? undefined!, {
-        title: 'Import appearance',
+        title: t('Import appearance'),
         properties: ['openFile'],
         filters: [{ name: 'JSON', extensions: ['json'] }],
       });
@@ -848,7 +877,7 @@ export class AetherController {
 
     router.handle('workspace:create', (_s, data) => {
       const ws = this.model.createWorkspace({
-        name: data.name ? str(data.name, 60) : 'Workspace',
+        name: data.name ? str(data.name, 60) : t('Workspace'),
         icon: data.icon ? str(data.icon, 40) : 'layers',
         color: data.color ? str(data.color, 32) : '#7c9cff',
         profileId: data.profileId && this.model.profiles.some((p) => p.id === data.profileId) ? data.profileId : 'default',
@@ -869,7 +898,7 @@ export class AetherController {
       this.scheduleState();
     });
     router.handle('workspace:remove', (_s, id) => {
-      if (this.model.workspaces.length <= 1) throw new Error('At least one workspace is required.');
+      if (this.model.workspaces.length <= 1) throw new Error(t('At least one workspace is required.'));
       const closed = this.model.removeWorkspace(str(id, 64));
       for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
       this.activateWorkspace(this.model.activeWorkspaceId);
@@ -878,7 +907,7 @@ export class AetherController {
     router.handle('spaces:saveTabs', (_s, id) => this.saveTabSet(str(id, 64), false));
     router.handle('spaces:archive', (_s, id) => {
       const wsId = str(id, 64);
-      if (this.model.workspaces.length <= 1) throw new Error('Add another workspace before archiving this one.');
+      if (this.model.workspaces.length <= 1) throw new Error(t('Add another workspace before archiving this one.'));
       const setId = this.saveTabSet(wsId, true);
       const closed = this.model.removeWorkspace(wsId);
       for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
@@ -892,7 +921,7 @@ export class AetherController {
     router.handle('spaces:exportToFile', async () => {
       const json = this.exportSpaces();
       const result = await dialog.showSaveDialog(this.window ?? undefined!, {
-        title: 'Export spaces',
+        title: t('Export spaces'),
         defaultPath: `aether-spaces-${new Date().toISOString().slice(0, 10)}.json`,
         filters: [{ name: 'JSON', extensions: ['json'] }],
       });
@@ -919,7 +948,7 @@ export class AetherController {
     });
     router.handle('profile:remove', (_s, id) => {
       const profileId = str(id, 64);
-      if (this.model.workspaces.some((w) => w.profileId === profileId)) throw new Error('This profile is still used by a workspace.');
+      if (this.model.workspaces.some((w) => w.profileId === profileId)) throw new Error(t('This profile is still used by a workspace.'));
       this.model.removeProfile(profileId);
       this.scheduleState();
     });
@@ -994,12 +1023,12 @@ export class AetherController {
     router.handle('window:setFullScreen', (_s, value) => this.fullscreen.setWindowFullScreen(value === 'toggle' ? 'toggle' : bool(value)));
     router.handle('window:showAppMenu', (_s, x, y) => {
       if (!this.window) return;
-      buildAppMenu((id) => this.runCommand(id)).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });
+      buildAppMenu((id) => this.runCommand(id), this.tr()).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });
     });
     router.handle('window:tabMenu', (_s, id) =>
       showTabMenu(this.menuDeps(), tab(id), {
         newGroup: (tabId) => {
-          this.model.createGroup([tabId], 'New group', GROUP_COLORS[this.model.groups.length % GROUP_COLORS.length] as string);
+          this.model.createGroup([tabId], t('New group'), GROUP_COLORS[this.model.groups.length % GROUP_COLORS.length] as string);
           this.scheduleState();
         },
         split: (tabId) => {
@@ -1077,7 +1106,7 @@ export class AetherController {
     router.handle('bookmarks:exportToFile', async (s) => {
       const html = this.bookmarks.exportHtml(pf(s));
       const result = await dialog.showSaveDialog(this.window ?? undefined!, {
-        title: 'Export bookmarks',
+        title: t('Export bookmarks'),
         defaultPath: `aether-bookmarks-${new Date().toISOString().slice(0, 10)}.html`,
         filters: [{ name: 'HTML', extensions: ['html', 'htm'] }],
       });
@@ -1088,7 +1117,7 @@ export class AetherController {
     router.handle('bookmarks:importHtml', (s, html) => {
       const parsed = parseBookmarksHtml(str(html, BOOKMARK_IMPORT_LIMITS.bytes + 1));
       if (!parsed.items.length) return { added: 0, skipped: parsed.skipped, truncated: parsed.truncated, folderId: null };
-      const result = this.bookmarks.importItems(parsed.items, `Imported ${new Date().toLocaleDateString('en-CA')}`, pf(s));
+      const result = this.bookmarks.importItems(parsed.items, t('Imported {date}', { date: localDate(this.tr().locale) }), pf(s));
       return { ...result, skipped: parsed.skipped, truncated: parsed.truncated };
     });
     router.handle('bookmarks:remove', (s, id) => this.bookmarks.remove(str(id, 64), pf(s)));
@@ -1199,9 +1228,9 @@ export class AetherController {
       const chat = this.chats.get(this.profileFor(sender), str(id, 64));
       if (!chat) return false;
       const options = {
-        title: 'Export chat',
+        title: t('Export chat'),
         defaultPath: exportFileName(chat.title, kind),
-        filters: [kind === 'md' ? { name: 'Markdown', extensions: ['md'] } : { name: 'Text', extensions: ['txt'] }],
+        filters: [kind === 'md' ? { name: 'Markdown', extensions: ['md'] } : { name: t('Text'), extensions: ['txt'] }],
       };
       const result = this.window ? await dialog.showSaveDialog(this.window, options) : await dialog.showSaveDialog(options);
       if (result.canceled || !result.filePath) return false;
@@ -1318,7 +1347,7 @@ export class AetherController {
     });
     router.handle('media:control', async (_s, id, action, value) => {
       const ok = await this.tools.mediaControl(tab(id), oneOf(action, ['play', 'pause', 'pip', 'seek', 'volume'] as const), value === undefined ? 0 : num(value, 0, 1e7));
-      if (!ok && action === 'pip') throw new Error('This video does not allow picture-in-picture.');
+      if (!ok && action === 'pip') throw new Error(t('This video does not allow picture-in-picture.'));
     });
     router.handle('reader:open', (_s, id) => this.openReader(tab(id)));
     router.handle('reader:get', (s, id) => this.reader.get(pf(s), str(id, 64)));
@@ -1328,14 +1357,14 @@ export class AetherController {
     router.handle('reader:delete', (s, id) => this.reader.delete(pf(s), str(id, 64)));
     router.handle('reader:ask', (s, id, action) => {
       const article = this.reader.text(pf(s), str(id, 64));
-      if (!article) throw new Error('This article is no longer open.');
+      if (!article) throw new Error(t('This article is no longer open.'));
       const kind = oneOf(action, ['article-summarize', 'article-key-ideas', 'explain', 'translate-ru', 'translate-en', 'translate-uz', 'ask'] as const);
       this.broadcaster.toUi('context:action', {
         kind: 'ai',
         action: kind,
         text: article.text.slice(0, this.settings.get().ai.maxPageCharacters),
         tabId: this.tabIdOf(s.contents),
-        label: `Article “${article.title.slice(0, 80)}” from ${hostOf(article.url)}`,
+        label: t('Article “{title}” from {site}', { title: article.title.slice(0, 80), site: hostOf(article.url) }),
       });
     });
 
@@ -1345,12 +1374,12 @@ export class AetherController {
     router.handle('perf:sleepTab', (_s, id) => this.tabs.sleep(tab(id)));
     router.handle('perf:closeUnresponsive', (_s, id) => {
       const tabId = tab(id);
-      if (!this.tabs.unresponsiveIds().includes(tabId)) throw new Error('That page is responding; close it from its tab.');
+      if (!this.tabs.unresponsiveIds().includes(tabId)) throw new Error(t('That page is responding; close it from its tab.'));
       this.tabs.forceClose(tabId);
     });
     router.handle('perf:reloadCrashed', (_s, id) => {
       const tabId = tab(id);
-      if (!this.model.getTab(tabId)?.crashed) throw new Error('That page has not crashed.');
+      if (!this.model.getTab(tabId)?.crashed) throw new Error(t('That page has not crashed.'));
       this.tabs.reload(tabId, false);
     });
 
@@ -1385,9 +1414,9 @@ export class AetherController {
 
     router.handle('media:pickWallpaper', async () => {
       const options: Electron.OpenDialogOptions = {
-        title: 'Choose a wallpaper',
+        title: t('Choose a wallpaper'),
         properties: ['openFile'],
-        filters: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm'] }],
+        filters: [{ name: t('Images and videos'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm'] }],
       };
       const result = this.window ? await dialog.showOpenDialog(this.window, options) : await dialog.showOpenDialog(options);
       const source = result.filePaths[0];
@@ -1420,14 +1449,15 @@ export class AetherController {
   }
 
   private importAppearance(json: string): Settings {
+    const { t } = this.tr();
     let raw: unknown;
     try {
       raw = JSON.parse(json);
     } catch {
-      throw new Error('This file is not valid JSON.');
+      throw new Error(t('This file is not valid JSON.'));
     }
     const parsed = appearanceExportSchema.safeParse(raw);
-    if (!parsed.success) throw new Error('This file is not an Aether appearance export.');
+    if (!parsed.success) throw new Error(t('This file is not an Aether appearance export.'));
     this.settings.replaceSection('appearance', parsed.data.appearance);
     if (parsed.data.fullscreen) this.settings.update({ fullscreen: parsed.data.fullscreen });
     return this.settings.get();

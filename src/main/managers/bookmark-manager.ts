@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BookmarkNode } from '@shared/types';
 import { duplicateKey, normalizeTags, serializeBookmarksHtml, type ImportedBookmark } from '@shared/bookmark-html';
 import type { AppDatabase } from '../db/database';
+import { translator, type Translator } from '@shared/i18n';
 
 interface Row {
   id: string;
@@ -38,7 +39,11 @@ const isRoot = (id: string) => id === BOOKMARKS_BAR_ID || id === OTHER_BOOKMARKS
  * each method only sees and changes the profile it is given.
  */
 export class BookmarkManager {
-  constructor(private readonly db: AppDatabase) {
+  constructor(
+    private readonly db: AppDatabase,
+    /** The interface language at the moment, for error text. */
+    private readonly tr: () => Translator = () => translator('en'),
+  ) {
     this.ensureRoots();
   }
 
@@ -75,10 +80,11 @@ export class BookmarkManager {
   }
 
   add(data: { parentId: string | null; title: string; url: string | null; type: 'folder' | 'bookmark' }, profileId = 'default'): string {
+    const { t } = this.tr();
     const parentId = data.parentId ?? OTHER_BOOKMARKS_ID;
     const parent = this.get(parentId, profileId);
-    if (!parent || parent.type !== 'folder') throw new Error('Parent folder not found');
-    if (data.type === 'bookmark' && !data.url) throw new Error('A bookmark needs a URL');
+    if (!parent || parent.type !== 'folder') throw new Error(t('Parent folder not found'));
+    if (data.type === 'bookmark' && !data.url) throw new Error(t('A bookmark needs a URL'));
     const id = randomUUID();
     const position =
       (this.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM bookmarks WHERE parent_id = ? AND profile_id = ?', parentId, profileId)?.p ??
@@ -187,7 +193,8 @@ export class BookmarkManager {
   }
 
   remove(id: string, profileId = 'default'): void {
-    if (isRoot(id)) throw new Error('Root folders cannot be removed');
+    const { t } = this.tr();
+    if (isRoot(id)) throw new Error(t('Root folders cannot be removed'));
     this.db.run('DELETE FROM bookmarks WHERE id = ? AND profile_id = ?', id, profileId);
   }
 
@@ -205,8 +212,9 @@ export class BookmarkManager {
     const target = parentId ?? OTHER_BOOKMARKS_ID;
     if (!node || node.parentId === null) return;
     const folder = this.get(target, profileId);
-    if (!folder || folder.type !== 'folder') throw new Error('Folder not found');
-    if (target === id || this.isDescendant(target, id, profileId)) throw new Error('A folder cannot be moved into itself');
+    const { t } = this.tr();
+    if (!folder || folder.type !== 'folder') throw new Error(t('Folder not found'));
+    if (target === id || this.isDescendant(target, id, profileId)) throw new Error(t('A folder cannot be moved into itself'));
     this.db.transaction(() => {
       const siblings = this.db
         .all<Row>('SELECT * FROM bookmarks WHERE parent_id = ? AND id <> ? AND profile_id = ? ORDER BY position', target, id, profileId)
