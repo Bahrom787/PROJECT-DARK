@@ -198,6 +198,8 @@ All notable changes to Aether Browser are listed here. The format follows
 - The old "Export all settings" and "Import settings" buttons only covered appearance; they are
   now called "Export appearance to a file" and "Import appearance from a file".
 - An AI error message had a stray capital letter ("or Pick another model").
+- "Remove duplicates" in Bookmarks could keep the newer copy when both were imported at the same
+  moment; it now always keeps the one added first.
 - The profile picked for a workspace in Settings was not saved.
 - A tab playing a video with the sound off could be put to sleep in the background, which
   stopped the video.

@@ -25,7 +25,9 @@ export async function launch(): Promise<Launched> {
     ui,
     close: async () => {
       if (child.exitCode === null && child.signalCode === null) await app.close().catch(() => undefined);
-      rmSync(userData, { recursive: true, force: true });
+      // Chromium helper processes can still be writing to the profile for a moment after the app
+      // closes; retry instead of failing the test on ENOTEMPTY.
+      rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }

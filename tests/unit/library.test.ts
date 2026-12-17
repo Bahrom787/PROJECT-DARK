@@ -92,6 +92,22 @@ describe('bookmark library', () => {
     expect(b.duplicates()).toEqual([]);
   });
 
+  it('keeps the one added first when duplicates were added in the same millisecond', () => {
+    // Folder ids are random, so the list order of two folders is not the order they were made in.
+    // Run it with many folder pairs so a tie broken by list order would show.
+    for (let i = 0; i < 20; i++) {
+      const b = new BookmarkManager(db);
+      const folderA = b.add({ parentId: OTHER_BOOKMARKS_ID, title: `A${i}`, url: null, type: 'folder' });
+      const folderB = b.add({ parentId: OTHER_BOOKMARKS_ID, title: `B${i}`, url: null, type: 'folder' });
+      const first = b.add({ parentId: folderA, title: 'First', url: `https://tie${i}.test/`, type: 'bookmark' });
+      const later = b.add({ parentId: folderB, title: 'Later', url: `https://tie${i}.test/#more`, type: 'bookmark' });
+      db.run('UPDATE bookmarks SET created_at = 5 WHERE id IN (?, ?)', first, later);
+      b.removeDuplicates();
+      expect(b.get(first)).not.toBeNull();
+      expect(b.get(later)).toBeNull();
+    }
+  });
+
   it('imports into a new folder and exports a file other browsers read', () => {
     const b = new BookmarkManager(db);
     b.add({ parentId: BOOKMARKS_BAR_ID, title: 'Mine', url: 'https://mine.test/', type: 'bookmark' });
