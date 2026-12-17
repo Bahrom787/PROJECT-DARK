@@ -86,7 +86,7 @@ export function classifyMessage(text: string, ctx: ErrorContext): AiError | null
     return new AiError(
       'model-not-found',
       lmStudio
-        ? t('The model "{model}" is not available on {name}. Download or load it in LM Studio, or Pick another model from the list.', { model: ctx.model ?? '', name: ctx.name })
+        ? t('The model "{model}" is not available on {name}. Download or load it in LM Studio, or pick another model from the list.', { model: ctx.model ?? '', name: ctx.name })
         : t('The model "{model}" is not available on {name}. Pick another model from the list.', { model: ctx.model ?? '', name: ctx.name }),
     );
   }

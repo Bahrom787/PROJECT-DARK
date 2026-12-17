@@ -161,4 +161,5 @@ new session.
 
 ## Reporting a problem
 
-Please open a private security advisory on GitHub rather than a public issue.
+Please open a private security advisory on GitHub rather than a public issue. See
+[SECURITY.md](../SECURITY.md) for what to include and what is in scope.

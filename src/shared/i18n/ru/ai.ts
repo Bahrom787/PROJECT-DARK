@@ -340,7 +340,7 @@ export const ai: Dictionary = {
     'Разговор длиннее контекстного окна модели. Начните новый чат или отправьте меньше текста страницы.',
   'No model is loaded in LM Studio. Load one in LM Studio (or run "lms load"), or turn on just-in-time model loading in its server settings.':
     'В LM Studio не загружена ни одна модель. Загрузите модель в LM Studio (или выполните «lms load») либо включите загрузку моделей по требованию (just-in-time) в настройках её сервера.',
-  'The model "{model}" is not available on {name}. Download or load it in LM Studio, or Pick another model from the list.':
+  'The model "{model}" is not available on {name}. Download or load it in LM Studio, or pick another model from the list.':
     'Модель «{model}» недоступна на сервере {name}. Скачайте или загрузите её в LM Studio либо выберите другую модель из списка.',
   'The model "{model}" is not available on {name}. Pick another model from the list.': 'Модель «{model}» недоступна на сервере {name}. Выберите другую модель из списка.',
   "LM Studio refused the request ({status}) because it requires an API token. Create one in LM Studio's server settings and paste it in Settings → AI assistant.":

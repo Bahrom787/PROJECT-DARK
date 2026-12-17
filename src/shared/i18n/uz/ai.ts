@@ -320,7 +320,7 @@ export const ai: Dictionary = {
     'Suhbat model kontekst oynasidan uzunroq. Yangi suhbat boshlang yoki kamroq sahifa matni yuboring.',
   'No model is loaded in LM Studio. Load one in LM Studio (or run "lms load"), or turn on just-in-time model loading in its server settings.':
     'LM Studioʼda birorta model yuklanmagan. LM Studioʼda modelni yuklang («lms load» buyrugʻini bajaring) yoki server sozlamalarida modellarni talab boʻyicha yuklashni (just-in-time) yoqing.',
-  'The model "{model}" is not available on {name}. Download or load it in LM Studio, or Pick another model from the list.':
+  'The model "{model}" is not available on {name}. Download or load it in LM Studio, or pick another model from the list.':
     '«{model}» modeli {name} serverida mavjud emas. Uni LM Studioʼda yuklab oling yoki yuklang yoki roʻyxatdan boshqa modelni tanlang.',
   'The model "{model}" is not available on {name}. Pick another model from the list.': '«{model}» modeli {name} serverida mavjud emas. Roʻyxatdan boshqa modelni tanlang.',
   "LM Studio refused the request ({status}) because it requires an API token. Create one in LM Studio's server settings and paste it in Settings → AI assistant.":

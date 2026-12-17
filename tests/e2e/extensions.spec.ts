@@ -69,6 +69,17 @@ test('extensions can be inspected, turned off and on, pinned, and opened from th
   await panel.getByRole('button', { name: 'Close extensions panel' }).click();
   await expect(ctx.ui.getByTestId('extensions-anchor')).toHaveCount(0);
 
+  // The options button on the Extensions page opens the options page in the panel. This call
+  // used to be refused, because only the browser window could ask the panel for a page.
+  await item.getByRole('button', { name: 'Aether Sample Extension options' }).click();
+  await expect(ctx.ui.getByTestId('extensions-anchor')).toHaveCount(1);
+  await tabPage(ctx.app, `chrome-extension://${running!.id}/options.html`);
+  const panelAgain = await tabPage(ctx.app, 'aether://extpanel');
+  await panelAgain.getByRole('button', { name: 'Close extensions panel' }).click();
+  await expect(ctx.ui.getByTestId('extensions-anchor')).toHaveCount(0);
+  // A page other than the browser window still cannot open a popup.
+  await expect(page.evaluate(async (id) => (globalThis as unknown as { aether: Bridge }).aether.invoke('ext:requestPage', id, 'popup'), running!.id)).rejects.toThrow();
+
   // Remove it from Aether: the list and the toolbar button go, the folder stays.
   await item.getByRole('button', { name: 'Remove Aether Sample Extension' }).click();
   await expect(page.getByTestId('extension-item')).toHaveCount(0);

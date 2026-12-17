@@ -101,6 +101,7 @@ export function startUiSync(): void {
   on('downloads', (downloads) => useUi.getState().set({ downloads }));
   void call('downloads:list').then((downloads) => useUi.getState().set({ downloads }));
   on('ext:panelClosed', () => useUi.getState().set({ extensionsOpen: false }));
+  on('ext:showPanel', () => useUi.getState().set({ extensionsOpen: true, paletteOpen: false }));
   on('notice', (notice) => useUi.getState().notify(notice.kind, notice.message));
   on('download:started', (d) => {
     const { t } = uiTranslator();
