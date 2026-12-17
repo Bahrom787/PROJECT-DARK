@@ -8,6 +8,7 @@ import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
 import type { ReaderArticle, ReaderArticleSummary } from './reader';
+import type { BackupPartId, BackupPreview, BackupRestoreResult } from './backup';
 import type { Settings, SettingsPatch } from './settings';
 import type { TabTextMatch } from './tab-search';
 import type {
@@ -95,6 +96,16 @@ export interface InvokeMap {
   'settings:exportToFile': () => boolean;
   'settings:importFromFile': () => Settings | null;
   'settings:systemDark': () => boolean;
+  /** Writes a local backup file of the chosen parts (asks where). False when cancelled. */
+  'backup:export': (parts: BackupPartId[]) => boolean;
+  /** Reads a backup file (asks which) and describes it without changing anything. Null when cancelled. */
+  'backup:open': () => BackupPreview | null;
+  /** Restores the chosen parts of the backup last opened with backup:open. */
+  'backup:restore': (previewId: string, parts: BackupPartId[]) => BackupRestoreResult;
+  /** When the settings copy made before the last restore was saved, if there is one. */
+  'backup:undoInfo': () => { at: number } | null;
+  /** Puts back the settings from before the last restore. */
+  'backup:undo': () => boolean;
 
   'tab:create': (options: CreateTabOptions) => TabId;
   'tab:close': (tabId: TabId) => void;
@@ -501,6 +512,11 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'settings:exportToFile',
   'settings:importFromFile',
   'settings:systemDark',
+  'backup:export',
+  'backup:open',
+  'backup:restore',
+  'backup:undoInfo',
+  'backup:undo',
   'tab:create',
   'tab:navigate',
   'tab:activate',
@@ -673,6 +689,11 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'ai:setKey': ['ai', 'settings'],
   'ai:removeKey': ['ai', 'settings'],
   'ai:hasKey': ['ai', 'settings'],
+  'backup:export': ['settings'],
+  'backup:open': ['settings'],
+  'backup:restore': ['settings'],
+  'backup:undoInfo': ['settings'],
+  'backup:undo': ['settings'],
 };
 
 /** Events the extensions panel listens to. */

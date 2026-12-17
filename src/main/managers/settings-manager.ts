@@ -34,6 +34,11 @@ export class SettingsManager extends EventEmitter<{ change: [Settings, Settings]
     return this.commit(next);
   }
 
+  /** Replaces the whole document (restore from a backup, and undoing that restore). */
+  replaceAll(next: Settings): Settings {
+    return this.commit(settingsSchema.parse(next));
+  }
+
   reset(section?: keyof Settings): Settings {
     const defaults = defaultSettings();
     const next = section ? { ...this.current, [section]: defaults[section] } : defaults;

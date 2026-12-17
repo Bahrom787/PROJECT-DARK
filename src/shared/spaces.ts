@@ -62,8 +62,13 @@ export function parseSpacesExport(json: string): ImportedSpace[] {
   const d = data as Partial<SpacesExport> | null;
   if (!d || typeof d !== 'object' || d.format !== 'aether-spaces' || !Array.isArray(d.spaces)) throw new Error(msg('That file is not an Aether spaces export.'));
   if (typeof d.version !== 'number' || d.version > 1) throw new Error(msg('This export was made by a newer version of Aether.'));
+  return cleanSpaces(d.spaces);
+}
+
+/** Keeps only the known fields of each space in a list read from a file (spaces export or backup). */
+export function cleanSpaces(list: readonly unknown[]): ImportedSpace[] {
   const out: ImportedSpace[] = [];
-  for (const raw of d.spaces.slice(0, TAB_SET_LIMITS.importSpaces)) {
+  for (const raw of list.slice(0, TAB_SET_LIMITS.importSpaces)) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as unknown as Record<string, unknown>;
     out.push({

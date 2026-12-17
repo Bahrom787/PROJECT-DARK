@@ -39,7 +39,8 @@ import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
 import { AiModesSettings, ModelParameters } from './AiOptions';
-import { formatDate, formatNumber } from '@shared/i18n/format';
+import { formatDate, formatDateTime, formatNumber } from '@shared/i18n/format';
+import { BACKUP_PARTS, type BackupPartId, type BackupPreview, type BackupRestoreResult } from '@shared/backup';
 
 const SECTIONS = [
   { id: 'general', title: msg('General'), icon: SettingsIcon },
@@ -50,7 +51,7 @@ const SECTIONS = [
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
   { id: 'shortcuts', title: msg('Keyboard shortcuts'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
-  { id: 'backup', title: msg('Import & reset'), icon: Upload },
+  { id: 'backup', title: msg('Backup, import & reset'), icon: Upload },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -1023,40 +1024,280 @@ function Developer() {
   );
 }
 
+/** What each backup part holds and whether restoring it adds to or replaces what is here. */
+const BACKUP_PART_INFO: Record<BackupPartId, { label: string; hint: string; replaces: boolean }> = {
+  settings: {
+    label: msg('Interface settings'),
+    hint: msg('Language, appearance values, interface modes, layout, search, start-up, new tab page, reader and assistant options.'),
+    replaces: true,
+  },
+  themes: { label: msg('Themes'), hint: msg('Custom themes and themes saved in Aether Studio.'), replaces: false },
+  shortcuts: { label: msg('Keyboard shortcuts'), hint: msg('The shortcuts you changed.'), replaces: true },
+  aiModes: { label: msg('AI modes'), hint: msg('Assistant modes you wrote, and the mode for new chats.'), replaces: false },
+  aiConnections: { label: msg('AI connections'), hint: msg('Name, type, address, model and parameters of each connection. Never the key.'), replaces: false },
+  workspaces: { label: msg('Workspaces'), hint: msg('Open workspaces and saved sets: names, icons, colours and tab addresses.'), replaces: false },
+  bookmarks: { label: msg('Bookmarks'), hint: msg('Bookmarks of this profile, with folders, tags and favourites.'), replaces: false },
+};
+
+function backupCount(id: BackupPartId, n: number, tp: (count: number, one: string, other: string) => string): string {
+  switch (id) {
+    case 'settings':
+      return tp(n, '{n} section', '{n} sections');
+    case 'themes':
+      return tp(n, '{n} theme', '{n} themes');
+    case 'shortcuts':
+      return tp(n, '{n} changed shortcut', '{n} changed shortcuts');
+    case 'aiModes':
+      return tp(n, '{n} mode', '{n} modes');
+    case 'aiConnections':
+      return tp(n, '{n} connection', '{n} connections');
+    case 'workspaces':
+      return tp(n, '{n} workspace or set', '{n} workspaces or sets');
+    case 'bookmarks':
+      return tp(n, '{n} bookmark', '{n} bookmarks');
+  }
+}
+
+function PartChecklist({ parts, chosen, onChange, testId, note }: { parts: readonly BackupPartId[]; chosen: BackupPartId[]; onChange: (next: BackupPartId[]) => void; testId: string; note?: (id: BackupPartId) => string }) {
+  const { t } = useT();
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 py-2">
+      {parts.map((id) => (
+        <label key={id} className="flex items-start gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            data-testid={`${testId}-${id}`}
+            checked={chosen.includes(id)}
+            onChange={(e) => onChange(e.target.checked ? BACKUP_PARTS.filter((p) => p === id || chosen.includes(p)) : chosen.filter((p) => p !== id))}
+          />
+          <span className="min-w-0">
+            <span className="font-medium">{t(BACKUP_PART_INFO[id].label)}</span>
+            {note ? <span className="block text-xs">{note(id)}</span> : null}
+            <span className="block text-xs text-muted">{t(BACKUP_PART_INFO[id].hint)}</span>
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function restoreSummary(result: BackupRestoreResult, t: (text: string, vars?: Record<string, string | number>) => string, tp: (count: number, one: string, other: string, vars?: Record<string, string | number>) => string): string[] {
+  const lines: string[] = [];
+  const r = result.report;
+  if (r.settingsSections) lines.push(tp(r.settingsSections, '{n} section of interface settings replaced.', '{n} sections of interface settings replaced.'));
+  if (r.shortcuts !== null) lines.push(t('Keyboard shortcuts replaced.'));
+  for (const [id, count] of [
+    ['themes', r.themes],
+    ['aiModes', r.aiModes],
+    ['aiConnections', r.aiConnections],
+  ] as const) {
+    if (!count) continue;
+    const part = t(BACKUP_PART_INFO[id].label);
+    lines.push(t('{part}: {added} added, {updated} updated, {unchanged} already the same.', { part, added: count.added, updated: count.updated, unchanged: count.unchanged }));
+    if (count.skipped) lines.push(t('{part}: {n} skipped because the list is full or the id belongs to a built-in item.', { part, n: count.skipped }));
+  }
+  if (result.applied.includes('workspaces')) lines.push(tp(result.workspaces, '{n} saved set added under Workspaces.', '{n} saved sets added under Workspaces.'));
+  if (result.bookmarks) lines.push(tp(result.bookmarks.added, '{n} bookmark added to the folder “{folder}”.', '{n} bookmarks added to the folder “{folder}”.', { folder: result.bookmarks.folderTitle }));
+  if (result.connectionsNeedingKey.length) lines.push(t('Enter the key again for: {names}', { names: result.connectionsNeedingKey.join(', ') }));
+  lines.push(...result.notes);
+  return lines;
+}
+
+function BackupRestore() {
+  const { t, tp } = useT();
+  const locale = useLocale();
+  const [include, setInclude] = useState<BackupPartId[]>([...BACKUP_PARTS]);
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [restoreParts, setRestoreParts] = useState<BackupPartId[]>([]);
+  const [result, setResult] = useState<string[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ at: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void call('backup:undoInfo').then(setUndo, () => setUndo(null));
+  }, []);
+  const run = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await task();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      if (await call('backup:export', include)) setMessage(t('Backup saved.'));
+    });
+  const open = () =>
+    run(async () => {
+      const p = await call('backup:open');
+      if (!p) return;
+      setResult(null);
+      setPreview(p);
+      setRestoreParts(p.parts.filter((id) => p.counts[id] > 0));
+    });
+  const restore = () =>
+    run(async () => {
+      if (!preview) return;
+      const r = await call('backup:restore', preview.id, restoreParts);
+      setPreview(null);
+      setResult(restoreSummary(r, t, tp));
+      if (r.undoAt) setUndo({ at: r.undoAt });
+    });
+  const undoRestore = () =>
+    run(async () => {
+      if (await call('backup:undo')) setMessage(t('The settings from before the restore are back.'));
+      setUndo(null);
+    });
+  const created = preview?.createdAt ? formatDateTime(new Date(preview.createdAt), locale) : null;
+  return (
+    <div data-testid="backup-section">
+      <Section
+        title={t('Backup and restore')}
+        description={t('A backup is one file saved on this computer. It is not sync: nothing is uploaded, and changes you make later are not added to the file. Make a new backup when you want a newer copy.')}
+      >
+        <Field label={t('What to include')} wide>
+          <PartChecklist parts={BACKUP_PARTS} chosen={include} onChange={setInclude} testId="backup-part" />
+        </Field>
+        <p className="text-xs text-muted py-2" data-testid="backup-keys-note">
+          {t('API keys and tokens are never included. History, cookies, passwords, downloads, open pages and chats are not included either. After restoring, enter the keys again in the AI assistant settings.')}
+        </p>
+        <Field label={t('Create backup')} hint={t('Saves the parts you ticked to a file you choose.')}>
+          <button className="ae-btn subtle" data-testid="backup-create" disabled={busy || !include.length} onClick={() => void create()}>
+            <Save /> {t('Create backup…')}
+          </button>
+        </Field>
+        <Field label={t('Restore from backup')} hint={t('You see what the file holds and choose what to restore before anything changes.')}>
+          <button className="ae-btn subtle" data-testid="backup-open" disabled={busy} onClick={() => void open()}>
+            <Archive /> {t('Restore from backup…')}
+          </button>
+        </Field>
+        {preview ? (
+          <div className="rounded-[var(--ae-radius-sm)] bg-ae-raised p-4 my-3" data-testid="backup-preview">
+            <div className="text-[13px] font-medium">{created ? t('Backup from {date}', { date: created }) : t('Backup file {name}', { name: preview.fileName })}</div>
+            <p className="text-xs text-muted mt-1">
+              {t('Themes, AI modes and connections with the same id are updated, new ones are added, and nothing is removed. Workspaces are added as saved sets. Bookmarks go into a new folder. Interface settings and shortcuts replace the current ones; you can undo that.')}
+            </p>
+            <PartChecklist
+              parts={preview.parts}
+              chosen={restoreParts}
+              onChange={setRestoreParts}
+              testId="backup-restore-part"
+              note={(id) => `${backupCount(id, preview.counts[id], tp)} · ${BACKUP_PART_INFO[id].replaces ? t('replaces current values') : t('adds, keeps what you have')}`}
+            />
+            {preview.connectionsNeedingKey.length ? (
+              <p className="text-xs text-[var(--ae-warning)] mt-1" data-testid="backup-needs-key">
+                {t('These connections had a key, which is not in the backup. Enter it again after restoring: {names}', { names: preview.connectionsNeedingKey.join(', ') })}
+              </p>
+            ) : null}
+            {preview.damagedParts.length ? (
+              <p className="text-xs text-muted mt-1">
+                {t('Some parts of the file could not be read and will be skipped: {parts}', { parts: preview.damagedParts.map((id) => t(BACKUP_PART_INFO[id].label)).join(', ') })}
+              </p>
+            ) : null}
+            {preview.droppedItems ? (
+              <p className="text-xs text-muted mt-1">{tp(preview.droppedItems, '{n} item in the file is invalid and will be skipped.', '{n} items in the file are invalid and will be skipped.')}</p>
+            ) : null}
+            {preview.ignoredSecretFields ? (
+              <p className="text-xs text-muted mt-1">
+                {tp(preview.ignoredSecretFields, '{n} field that looked like a key or password was ignored.', '{n} fields that looked like keys or passwords were ignored.')}
+              </p>
+            ) : null}
+            <div className="flex gap-2 mt-3">
+              <button className="ae-btn primary" data-testid="backup-restore" disabled={busy || !restoreParts.length} onClick={() => void restore()}>
+                <RotateCcw /> {t('Restore')}
+              </button>
+              <button className="ae-btn subtle" disabled={busy} onClick={() => setPreview(null)}>
+                {t('Cancel')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {result ? (
+          <div className="text-[13px] py-2" data-testid="backup-result" role="status">
+            <div className="font-medium">{t('Restore finished.')}</div>
+            <ul className="list-disc pl-5 text-xs text-muted">
+              {result.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {message ? (
+          <p className="text-[13px] py-2" role="status" data-testid="backup-message">
+            {message}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="text-[13px] py-2 text-[var(--ae-danger)]" role="alert" data-testid="backup-error">
+            {error}
+          </p>
+        ) : null}
+        {undo ? (
+          <Field
+            label={t('Undo restore')}
+            hint={t('Puts back all settings as they were before the last restore ({date}), including themes, AI modes and connections. Settings changed since then go back too. Bookmarks and workspaces added by the restore stay; remove them by hand if you do not want them.', {
+              date: formatDateTime(new Date(undo.at), locale),
+            })}
+          >
+            <button className="ae-btn subtle" data-testid="backup-undo" disabled={busy} onClick={() => void undoRestore()}>
+              <RotateCcw /> {t('Undo restore')}
+            </button>
+          </Field>
+        ) : null}
+      </Section>
+    </div>
+  );
+}
+
 function Backup() {
   const [message, setMessage] = useState<string | null>(null);
   const { t } = useT();
   return (
-    <Section title={t('Import, export and reset')} description={message ?? undefined}>
-      <Field label={t('Export all settings to a file')} hint={t('API keys are not included.')}>
-        <button className="ae-btn subtle" onClick={() => void call('settings:exportToFile').then((ok) => ok && setMessage(t('Settings exported')))}>
-          <Upload /> {t('Export…')}
-        </button>
-      </Field>
-      <Field label={t('Import settings from a file')}>
-        <button
-          className="ae-btn subtle"
-          onClick={() =>
-            void call('settings:importFromFile').then(
-              (s) => s && setMessage(t('Settings imported')),
-              (e) => setMessage(errorText(e)),
-            )
-          }
-        >
-          <Download /> {t('Import…')}
-        </button>
-      </Field>
-      <Field label={t('Reset all settings')} hint={t('Tabs, history and bookmarks are kept.')}>
-        <button
-          className="ae-btn danger"
-          onClick={() => {
-            if (confirm(t('Reset all settings to their defaults?'))) void call('settings:reset').then(() => setMessage(t('Settings reset')));
-          }}
-        >
-          <RotateCcw /> {t('Reset')}
-        </button>
-      </Field>
-    </Section>
+    <>
+      <BackupRestore />
+      <Section title={t('Import, export and reset')} description={message ?? undefined}>
+        <Field label={t('Export appearance to a file')} hint={t('Theme, colours, layout and interface modes, as an Aether Studio file. Use a backup for everything else.')}>
+          <button
+            className="ae-btn subtle"
+            data-testid="appearance-export"
+            onClick={() => void call('settings:exportToFile').then((ok) => ok && setMessage(t('Appearance exported.')), (e) => setMessage(errorText(e)))}
+          >
+            <Upload /> {t('Export…')}
+          </button>
+        </Field>
+        <Field label={t('Import appearance from a file')} hint={t('Replaces the current appearance with the one in an Aether Studio file.')}>
+          <button
+            className="ae-btn subtle"
+            data-testid="appearance-import"
+            onClick={() =>
+              void call('settings:importFromFile').then(
+                (s) => s && setMessage(t('Appearance imported.')),
+                (e) => setMessage(errorText(e)),
+              )
+            }
+          >
+            <Download /> {t('Import…')}
+          </button>
+        </Field>
+        <Field label={t('Reset all settings')} hint={t('Tabs, history and bookmarks are kept.')}>
+          <button
+            className="ae-btn danger"
+            onClick={() => {
+              if (confirm(t('Reset all settings to their defaults?'))) void call('settings:reset').then(() => setMessage(t('Settings reset')));
+            }}
+          >
+            <RotateCcw /> {t('Reset')}
+          </button>
+        </Field>
+      </Section>
+    </>
   );
 }
 

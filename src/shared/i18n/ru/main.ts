@@ -217,4 +217,14 @@ export const main: Dictionary = {
   'an address bar keyword': 'ключевое слово в адресной строке',
   'keyboard shortcuts': 'сочетания клавиш',
   'messages from web pages': 'сообщения от веб-страниц',
+
+  // Backup and restore
+  "This file is not an Aether backup.": "Этот файл не является резервной копией Aether.",
+  "The backup file is too large.": "Файл резервной копии слишком большой.",
+  "This backup was made by a newer version of Aether. Update Aether to restore it.": "Эта резервная копия создана более новой версией Aether. Обновите Aether, чтобы восстановить её.",
+  "This backup file is damaged and cannot be restored.": "Файл резервной копии повреждён, его нельзя восстановить.",
+  "This backup has nothing that can be restored.": "В этой резервной копии нет ничего, что можно восстановить.",
+  "Open the backup file again.": "Откройте файл резервной копии ещё раз.",
+  "Choose at least one part to restore.": "Выберите хотя бы одну часть для восстановления.",
+  "Restored {date}": "Восстановлено {date}",
 };

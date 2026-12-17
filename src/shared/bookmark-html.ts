@@ -12,6 +12,8 @@ export interface ImportedBookmark {
   tags: string[];
   addedAt: number | null;
   children: ImportedBookmark[];
+  /** Only a backup carries this; bookmarks.html files have no favourites. */
+  favorite?: boolean;
 }
 
 export const BOOKMARK_IMPORT_LIMITS = { bytes: 20 * 1024 * 1024, items: 50_000, depth: 30 } as const;

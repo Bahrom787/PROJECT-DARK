@@ -181,7 +181,7 @@ export class BookmarkManager {
             walk(item.children, this.add({ parentId, type: 'folder', title: item.title, url: null }, profileId));
           } else if (item.url) {
             const id = this.add({ parentId, type: 'bookmark', title: item.title, url: item.url }, profileId);
-            if (item.tags.length) this.update(id, { tags: item.tags }, profileId);
+            if (item.tags.length || item.favorite) this.update(id, { tags: item.tags, ...(item.favorite ? { favorite: true } : {}) }, profileId);
             if (item.addedAt) this.db.run('UPDATE bookmarks SET created_at = ? WHERE id = ?', Math.min(item.addedAt, Date.now()), id);
             added++;
           }

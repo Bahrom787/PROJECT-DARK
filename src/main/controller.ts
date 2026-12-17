@@ -3,14 +3,31 @@
  * session persistence and the state broadcast to the UI.
  */
 import { app, type BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type { CommandId } from '@shared/commands';
 import { COMMAND_IDS, findCommandForInput } from '@shared/commands';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem } from '@shared/types';
-import { appearanceExportSchema, effectiveKeybindings, settingsSchema, type Settings } from '@shared/settings';
+import { appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, settingsSchema, type Settings } from '@shared/settings';
+import {
+  BACKUP_LIMITS,
+  BACKUP_PARTS,
+  SETTINGS_PARTS,
+  applySettingsParts,
+  backupFileName,
+  bookmarksForImport,
+  connectionsNeedingKey,
+  createBackup,
+  parseBackup,
+  serializeBackup,
+  summarizeBackup,
+  type BackupPartId,
+  type BackupPreview,
+  type BackupRestoreResult,
+  type ParsedBackup,
+} from '@shared/backup';
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
 import { NEW_TAB_URL, buildSearchUrl, hostOf, isAllowedTabUrl, normalizeInput } from '@shared/url';
 import { fuzzyMatch } from '@shared/fuzzy';
@@ -42,7 +59,7 @@ import { buildAppMenu } from './app-menu';
 import { installProtocol, wallpaperDir } from './protocol';
 import { debugLog } from './paths';
 import { TabSetStore } from './tab-set-store';
-import { parseSpacesExport } from '@shared/spaces';
+import { parseSpacesExport, type ImportedSpace } from '@shared/spaces';
 import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
 import { ReaderManager } from './reader-manager';
 import { mainTranslator } from './i18n';
@@ -51,6 +68,8 @@ import type { Locale } from '@shared/i18n';
 import { formatDate } from '@shared/i18n/format';
 
 const SESSION_KEY = 'session';
+/** The settings as they were before the last restore from a backup, for "Undo restore". */
+const BEFORE_RESTORE_KEY = 'backup.beforeRestore';
 /** Today's date for a folder name: ISO in English as before, the language's own format otherwise. */
 const localDate = (locale: Locale) => (locale === 'en' ? new Date().toLocaleDateString('en-CA') : formatDate(new Date(), locale));
 const GROUP_COLORS = ['#7c9cff', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185'];
@@ -151,6 +170,8 @@ export class AetherController {
   private stateTimer: NodeJS.Timeout | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
   private quitting = false;
+  /** The backup file the user opened for restoring, kept here so the page never sends it back. */
+  private pendingBackup: { id: string; fileName: string; parsed: ParsedBackup } | null = null;
 
   constructor() {
     this.db = new AppDatabase(join(app.getPath('userData'), 'aether.db'));
@@ -651,30 +672,35 @@ export class AetherController {
   }
 
   private exportSpaces(): string {
-    const profileName = (id: string) => this.model.profiles.find((p) => p.id === id)?.name ?? 'Default';
     const data: SpacesExport = {
       format: 'aether-spaces',
       version: 1,
       exportedAt: new Date().toISOString(),
-      spaces: [
-        ...[...this.model.workspaces]
-          .sort((a, b) => a.order - b.order)
-          .map((w) => ({
-            name: w.name,
-            icon: w.icon,
-            color: w.color,
-            themeId: w.themeId,
-            profileName: profileName(w.profileId),
-            tabs: this.model
-              .tabsOf(w.id)
-              .filter((t) => t.url !== NEW_TAB_URL)
-              .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned })),
-            archived: false,
-          })),
-        ...this.tabSets.list().map((t) => ({ name: t.name, icon: t.icon, color: t.color, themeId: t.themeId, profileName: profileName(t.profileId), tabs: t.tabs, archived: t.archived })),
-      ],
+      spaces: this.spacesForExport(),
     };
     return JSON.stringify(data, null, 2);
+  }
+
+  /** Open workspaces (in order) and saved sets, as a spaces export and a backup carry them. */
+  private spacesForExport(): SpacesExport['spaces'] {
+    const profileName = (id: string) => this.model.profiles.find((p) => p.id === id)?.name ?? 'Default';
+    return [
+      ...[...this.model.workspaces]
+        .sort((a, b) => a.order - b.order)
+        .map((w) => ({
+          name: w.name,
+          icon: w.icon,
+          color: w.color,
+          themeId: w.themeId,
+          profileName: profileName(w.profileId),
+          tabs: this.model
+            .tabsOf(w.id)
+            .filter((t) => t.url !== NEW_TAB_URL)
+            .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned })),
+          archived: false,
+        })),
+      ...this.tabSets.list().map((t) => ({ name: t.name, icon: t.icon, color: t.color, themeId: t.themeId, profileName: profileName(t.profileId), tabs: t.tabs, archived: t.archived })),
+    ];
   }
 
   /**
@@ -688,11 +714,149 @@ export class AetherController {
     } catch (e) {
       throw new Error(this.tr().t(e instanceof Error ? e.message : String(e)), { cause: e });
     }
+    return this.addSpacesAsSets(spaces);
+  }
+
+  private addSpacesAsSets(spaces: ImportedSpace[]): number {
+    let added = 0;
     for (const sp of spaces) {
       const profile = this.model.profiles.find((p) => p.name === sp.profileName);
       this.tabSets.add({ profileId: profile?.id ?? 'default', name: sp.name, icon: sp.icon, color: sp.color, themeId: sp.themeId, tabs: sp.tabs, archived: sp.archived });
+      added++;
     }
-    return spaces.length;
+    return added;
+  }
+
+  // ---------------- backup ----------------
+
+  /** Writes a backup of the chosen parts to a file the user picks. Keys are never read. */
+  private async exportBackup(parts: BackupPartId[], profileId: string): Promise<boolean> {
+    const { t } = this.tr();
+    const file = createBackup(
+      {
+        settings: this.settings.get(),
+        hasKey: (id) => this.ai.hasKey(id),
+        spaces: this.spacesForExport(),
+        bookmarks: this.bookmarks.list(profileId),
+        appVersion: app.getVersion(),
+      },
+      parts,
+    );
+    const result = await dialog.showSaveDialog(this.window ?? undefined!, {
+      title: t('Create backup'),
+      defaultPath: backupFileName(),
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await writeFile(result.filePath, serializeBackup(file), 'utf8');
+    return true;
+  }
+
+  /** Reads a backup the user picks and describes it. Nothing changes until restoreBackup(). */
+  private async openBackup(): Promise<BackupPreview | null> {
+    const { t } = this.tr();
+    const result = await dialog.showOpenDialog(this.window ?? undefined!, {
+      title: t('Restore from backup'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    const path = result.filePaths[0];
+    if (result.canceled || !path) return null;
+    const info = await stat(path);
+    if (!info.isFile()) throw new Error(t('This file is not an Aether backup.'));
+    if (info.size > BACKUP_LIMITS.bytes) throw new Error(t('The backup file is too large.'));
+    let parsed: ParsedBackup;
+    try {
+      parsed = parseBackup(await readFile(path, 'utf8'));
+    } catch (e) {
+      throw new Error(t(e instanceof Error ? e.message : String(e)), { cause: e });
+    }
+    const { parts, counts } = summarizeBackup(parsed.file);
+    if (!parts.length) throw new Error(t('This backup has nothing that can be restored.'));
+    const id = randomUUID();
+    const fileName = basename(path).slice(0, 200);
+    this.pendingBackup = { id, fileName, parsed };
+    return {
+      id,
+      fileName,
+      createdAt: parsed.file.createdAt,
+      appVersion: parsed.file.app.version,
+      parts,
+      counts,
+      connectionsNeedingKey: connectionsNeedingKey(parsed.file, (pid) => this.ai.hasKey(pid)),
+      damagedParts: parsed.damagedParts,
+      droppedItems: parsed.droppedItems,
+      ignoredSecretFields: parsed.ignoredSecretFields,
+    };
+  }
+
+  /**
+   * Applies the chosen parts of the opened backup. Nothing is deleted: themes, modes and
+   * connections merge by id, workspaces become saved sets, bookmarks go into a new folder.
+   * Settings that are replaced are saved first, so "Undo restore" can put them back.
+   */
+  private restoreBackup(id: string, parts: BackupPartId[], profileId: string): BackupRestoreResult {
+    const { t, locale } = this.tr();
+    const pending = this.pendingBackup;
+    if (!pending || pending.id !== id) throw new Error(t('Open the backup file again.'));
+    const file = pending.parsed.file;
+    const present = new Set(summarizeBackup(file).parts);
+    const chosen = parts.filter((p) => present.has(p));
+    if (!chosen.length) throw new Error(t('Choose at least one part to restore.'));
+    this.pendingBackup = null;
+
+    const result: BackupRestoreResult = {
+      applied: [],
+      report: { settingsSections: 0, shortcuts: null, themes: null, aiModes: null, aiConnections: null },
+      workspaces: 0,
+      bookmarks: null,
+      connectionsNeedingKey: [],
+      undoAt: null,
+      notes: [],
+    };
+    const settingsParts = chosen.filter((p) => SETTINGS_PARTS.includes(p));
+    if (settingsParts.length) {
+      const current = this.settings.get();
+      const { next, report } = applySettingsParts(current, file, settingsParts);
+      const at = Date.now();
+      this.db.setJson(BEFORE_RESTORE_KEY, { at, settings: current });
+      this.settings.replaceAll(next);
+      result.report = report;
+      result.undoAt = at;
+      result.applied.push(...settingsParts);
+      if (settingsParts.includes('aiConnections')) result.connectionsNeedingKey = connectionsNeedingKey(file, (pid) => this.ai.hasKey(pid));
+    }
+    if (chosen.includes('workspaces') && file.parts.workspaces) {
+      try {
+        result.workspaces = this.addSpacesAsSets(file.parts.workspaces.spaces);
+      } catch (e) {
+        result.notes.push(e instanceof Error ? e.message : String(e));
+      }
+      result.applied.push('workspaces');
+      this.scheduleState();
+    }
+    if (chosen.includes('bookmarks') && file.parts.bookmarks) {
+      const items = bookmarksForImport(file.parts.bookmarks.items, (root) => (root === 'bar' ? t('Bookmarks bar') : t('Other bookmarks')));
+      const folderTitle = t('Restored {date}', { date: localDate(locale) });
+      const added = items.length ? this.bookmarks.importItems(items, folderTitle, profileId).added : 0;
+      result.bookmarks = { added, folderTitle };
+      result.applied.push('bookmarks');
+    }
+    return result;
+  }
+
+  private backupUndoInfo(): { at: number } | null {
+    const saved = this.db.getJson<{ at?: unknown }>(BEFORE_RESTORE_KEY);
+    return saved && typeof saved.at === 'number' ? { at: saved.at } : null;
+  }
+
+  /** Puts back the settings from before the last restore. Added bookmarks and sets stay. */
+  private undoRestore(): boolean {
+    const saved = this.db.getJson<{ settings?: unknown }>(BEFORE_RESTORE_KEY);
+    if (!saved) return false;
+    this.settings.replaceAll(parseSettingsLenient(saved.settings ?? {}));
+    this.db.run('DELETE FROM kv WHERE key = ?', BEFORE_RESTORE_KEY);
+    return true;
   }
 
   private activateWorkspace(id: string): void {
@@ -797,6 +961,16 @@ export class AetherController {
       return this.importAppearance(await readFile(path, 'utf8'));
     });
     router.handle('settings:systemDark', () => nativeTheme.shouldUseDarkColors);
+    /** A non-empty list of known backup parts, each at most once. */
+    const backupParts = (value: unknown): BackupPartId[] => {
+      if (!Array.isArray(value) || value.length === 0 || value.length > BACKUP_PARTS.length) throw new TypeError('Expected a list of backup parts');
+      return [...new Set(value.map((v) => oneOf(v, BACKUP_PARTS)))];
+    };
+    router.handle('backup:export', (s, parts) => this.exportBackup(backupParts(parts), this.profileFor(s)));
+    router.handle('backup:open', () => this.openBackup());
+    router.handle('backup:restore', (s, id, parts) => this.restoreBackup(str(id, 64), backupParts(parts), this.profileFor(s)));
+    router.handle('backup:undoInfo', () => this.backupUndoInfo());
+    router.handle('backup:undo', () => this.undoRestore());
 
     router.handle('tab:create', (sender, options) => {
       const url = options?.url === undefined ? undefined : str(options.url, 32_768);

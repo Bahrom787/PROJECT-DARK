@@ -208,4 +208,14 @@ export const main: Dictionary = {
   'an address bar keyword': 'manzil satridagi kalit soʻz',
   'keyboard shortcuts': 'tezkor tugmalar',
   'messages from web pages': 'veb-sahifalardan xabarlar',
+
+  // Backup and restore
+  "This file is not an Aether backup.": "Bu fayl Aether zaxira nusxasi emas.",
+  "The backup file is too large.": "Zaxira nusxa fayli juda katta.",
+  "This backup was made by a newer version of Aether. Update Aether to restore it.": "Bu zaxira nusxa Aetherning yangiroq versiyasida yaratilgan. Uni tiklash uchun Aetherni yangilang.",
+  "This backup file is damaged and cannot be restored.": "Zaxira nusxa fayli shikastlangan, uni tiklab boʻlmaydi.",
+  "This backup has nothing that can be restored.": "Bu zaxira nusxada tiklanadigan hech narsa yoʻq.",
+  "Open the backup file again.": "Zaxira nusxa faylini qaytadan oching.",
+  "Choose at least one part to restore.": "Tiklash uchun kamida bitta qismni tanlang.",
+  "Restored {date}": "Tiklangan {date}",
 };
