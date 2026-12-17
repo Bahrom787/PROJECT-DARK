@@ -28,30 +28,33 @@ import { COMMANDS, acceleratorFromInput, formatAccelerator, type CommandId } fro
 import { UI_MODES, type FullscreenPreset } from '@shared/fullscreen';
 import { effectiveKeybindings, type AiProviderConfig, type AiProviderKind } from '@shared/settings';
 import { SPACE_TEMPLATES } from '@shared/spaces';
-import { BUILT_IN_THEMES } from '@shared/themes';
+import { BUILT_IN_THEMES, themeLabel } from '@shared/themes';
 import type { PermissionDecision, PermissionRecord, TabSet } from '@shared/types';
 import { SEARCH_ENGINES } from '@shared/url';
 import { call, on, platform } from '@common/api';
 import { WORKSPACE_ICONS, NamedIcon } from '@common/Icon';
 import { useCore } from '@common/store';
 import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
-import { LOCALES, LOCALE_NAMES, type LanguageSetting } from '@shared/i18n';
-import { useT } from '@common/i18n';
+import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
+import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
 import { AiModesSettings, ModelParameters } from './AiOptions';
 
 const SECTIONS = [
-  { id: 'general', title: 'General', icon: SettingsIcon },
-  { id: 'modes', title: 'Interface modes', icon: Monitor },
-  { id: 'workspaces', title: 'Workspaces & profiles', icon: Layers },
-  { id: 'privacy', title: 'Privacy & security', icon: Shield },
-  { id: 'downloads', title: 'Downloads', icon: Download },
-  { id: 'ai', title: 'AI assistant', icon: Bot },
-  { id: 'shortcuts', title: 'Keyboard shortcuts', icon: Keyboard },
-  { id: 'developer', title: 'Developer', icon: Wrench },
-  { id: 'backup', title: 'Import & reset', icon: Upload },
+  { id: 'general', title: msg('General'), icon: SettingsIcon },
+  { id: 'modes', title: msg('Interface modes'), icon: Monitor },
+  { id: 'workspaces', title: msg('Workspaces & profiles'), icon: Layers },
+  { id: 'privacy', title: msg('Privacy & security'), icon: Shield },
+  { id: 'downloads', title: msg('Downloads'), icon: Download },
+  { id: 'ai', title: msg('AI assistant'), icon: Bot },
+  { id: 'shortcuts', title: msg('Keyboard shortcuts'), icon: Keyboard },
+  { id: 'developer', title: msg('Developer'), icon: Wrench },
+  { id: 'backup', title: msg('Import & reset'), icon: Upload },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** Edges of the screen, shown in lower case next to checkboxes. */
+const EDGE_LABELS = { top: msg('top'), bottom: msg('bottom'), left: msg('left'), right: msg('right') } as const;
 
 const COLORS = ['#7c9cff', '#a78bfa', '#f472b6', '#fb7185', '#fbbf24', '#4ade80', '#2dd4bf', '#38bdf8'];
 
@@ -72,24 +75,24 @@ function General() {
           />
         </Field>
       </Section>
-      <Section title="On startup">
-        <Field label="Restore tabs from last time">
+      <Section title={t('On startup')}>
+        <Field label={t('Restore tabs from last time')}>
           <Toggle checked={settings.startup.restoreSession} onChange={(v) => void update({ startup: { restoreSession: v } })} />
         </Field>
-        <Field label="Home page" hint="Opened by the Home button and new windows.">
+        <Field label={t('Home page')} hint={t('Opened by the Home button and new windows.')}>
           <input className="ae-input !w-72" defaultValue={settings.startup.homepage} onBlur={(e) => void update({ startup: { homepage: e.target.value.trim() || 'aether://newtab/' } })} />
         </Field>
       </Section>
-      <Section title="Search">
-        <Field label="Search engine" hint="Used by the address bar and the new tab page.">
+      <Section title={t('Search')}>
+        <Field label={t('Search engine')} hint={t('Used by the address bar and the new tab page.')}>
           <Select
             value={settings.search.engine}
-            options={[...SEARCH_ENGINES.map((e) => ({ value: e.id, label: e.name })), { value: 'custom', label: 'Custom…' }]}
+            options={[...SEARCH_ENGINES.map((e) => ({ value: e.id, label: e.name })), { value: 'custom', label: t('Custom…') }]}
             onChange={(engine) => void update({ search: { engine } })}
           />
         </Field>
         {settings.search.engine === 'custom' ? (
-          <Field label="Custom search address" hint="Use %s where the search words go, e.g. https://search.example/?q=%s">
+          <Field label={t('Custom search address')} hint={t('Use %s where the search words go, e.g. https://search.example/?q=%s')}>
             <input
               className="ae-input !w-80"
               defaultValue={settings.search.customTemplate ?? ''}
@@ -97,54 +100,54 @@ function General() {
             />
           </Field>
         ) : null}
-        <Field label="Show history and bookmark suggestions while typing">
+        <Field label={t('Show history and bookmark suggestions while typing')}>
           <Toggle checked={settings.search.suggestions} onChange={(v) => void update({ search: { suggestions: v } })} />
         </Field>
       </Section>
-      <Section title="Appearance" description="Themes, colours, transparency, layout and more live in Aether Studio.">
+      <Section title={t('Appearance')} description={t('Themes, colours, transparency, layout and more live in Aether Studio.')}>
         <div className="flex flex-wrap gap-2 py-2">
-          {BUILT_IN_THEMES.slice(0, 6).map((t) => (
+          {BUILT_IN_THEMES.slice(0, 6).map((theme) => (
             <button
-              key={t.id}
-              className={`ae-btn ${settings.appearance.themeId === t.id ? 'primary' : 'subtle'}`}
-              onClick={() => void update({ appearance: { themeId: t.id } })}
+              key={theme.id}
+              className={`ae-btn ${settings.appearance.themeId === theme.id ? 'primary' : 'subtle'}`}
+              onClick={() => void update({ appearance: { themeId: theme.id } })}
             >
-              <span className="w-3 h-3 rounded-full" style={{ background: t.dark.accent }} /> {t.name}
+              <span className="w-3 h-3 rounded-full" style={{ background: theme.dark.accent }} /> {themeLabel(theme, t)}
             </button>
           ))}
           <a className="ae-btn subtle" href="aether://studio/">
-            <Palette /> Open Aether Studio
+            <Palette /> {t('Open Aether Studio')}
           </a>
         </div>
       </Section>
-      <Section title="Layout">
-        <Field label="Show sidebar">
+      <Section title={t('Layout')}>
+        <Field label={t('Show sidebar')}>
           <Toggle checked={settings.layout.sidebarVisible} onChange={(v) => void update({ layout: { sidebarVisible: v } })} />
         </Field>
-        <Field label="Show bookmarks bar">
+        <Field label={t('Show bookmarks bar')}>
           <Toggle checked={settings.layout.bookmarksBarVisible} onChange={(v) => void update({ layout: { bookmarksBarVisible: v } })} />
         </Field>
-        <Field label="Sidebar side">
+        <Field label={t('Sidebar side')}>
           <Select
             value={settings.layout.sidebarSide}
             options={[
-              { value: 'left', label: 'Left' },
-              { value: 'right', label: 'Right' },
+              { value: 'left', label: t('Left') },
+              { value: 'right', label: t('Right') },
             ]}
             onChange={(v) => void update({ layout: { sidebarSide: v } })}
           />
         </Field>
       </Section>
-      <Section title="More">
+      <Section title={t('More')}>
         <div className="flex flex-wrap gap-2 py-2">
           <a className="ae-btn subtle" href="aether://performance/">
-            <Gauge /> Performance
+            <Gauge /> {t('Performance')}
           </a>
           <a className="ae-btn subtle" href="aether://extensions/">
-            <Puzzle /> Extensions
+            <Puzzle /> {t('Extensions')}
           </a>
           <a className="ae-btn subtle" href="aether://about/">
-            About Aether
+            {t('About Aether')}
           </a>
         </div>
       </Section>
@@ -153,6 +156,7 @@ function General() {
 }
 
 function PresetEditor({ preset, onChange, onDelete }: { preset: FullscreenPreset; onChange: (p: FullscreenPreset) => void; onDelete: () => void }) {
+  const { t } = useT();
   const toggle = (key: 'showTabs' | 'showAddressBar' | 'showSidebar' | 'showBookmarksBar' | 'autoHide' | 'floating' | 'enterWindowFullscreen', label: string) => (
     <label className="flex items-center gap-2 text-[13px]">
       <input type="checkbox" checked={preset[key]} onChange={(e) => onChange({ ...preset, [key]: e.target.checked })} /> {label}
@@ -161,47 +165,47 @@ function PresetEditor({ preset, onChange, onDelete }: { preset: FullscreenPreset
   return (
     <div className="rounded-[var(--ae-radius-sm)] bg-ae-raised p-4 mb-3">
       <div className="flex items-center gap-2 mb-3">
-        <input className="ae-input !w-56 font-medium" value={preset.name} maxLength={64} onChange={(e) => onChange({ ...preset, name: e.target.value || 'Preset' })} />
+        <input className="ae-input !w-56 font-medium" value={preset.name} maxLength={64} onChange={(e) => onChange({ ...preset, name: e.target.value || t('Preset') })} />
         <button className="ae-btn subtle ml-auto" onClick={() => void call('ui:setMode', 'custom', preset.id)}>
-          Use now
+          {t('Use now')}
         </button>
-        <button className="ae-icon-btn" aria-label="Delete preset" onClick={onDelete}>
+        <button className="ae-icon-btn" aria-label={t('Delete preset')} onClick={onDelete}>
           <Trash2 />
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2 mb-3">
-        {toggle('showTabs', 'Show tabs')}
-        {toggle('showAddressBar', 'Show address bar')}
-        {toggle('showSidebar', 'Show sidebar')}
-        {toggle('showBookmarksBar', 'Show bookmarks bar')}
-        {toggle('autoHide', 'Hide panels until revealed')}
-        {toggle('floating', 'Floating panels')}
-        {toggle('enterWindowFullscreen', 'Also enter window fullscreen')}
+        {toggle('showTabs', t('Show tabs'))}
+        {toggle('showAddressBar', t('Show address bar'))}
+        {toggle('showSidebar', t('Show sidebar'))}
+        {toggle('showBookmarksBar', t('Show bookmarks bar'))}
+        {toggle('autoHide', t('Hide panels until revealed'))}
+        {toggle('floating', t('Floating panels'))}
+        {toggle('enterWindowFullscreen', t('Also enter window fullscreen'))}
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
         <label className="flex flex-col gap-1">
-          Panel opacity
+          {t('Panel opacity')}
           <Slider value={preset.panelOpacity} min={0.3} max={1} step={0.05} onChange={(v) => onChange({ ...preset, panelOpacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
         </label>
         <label className="flex flex-col gap-1">
-          Reveal delay
-          <Slider value={preset.revealDelay} min={0} max={1500} step={50} onChange={(v) => onChange({ ...preset, revealDelay: v })} format={(v) => `${v} ms`} />
+          {t('Reveal delay')}
+          <Slider value={preset.revealDelay} min={0} max={1500} step={50} onChange={(v) => onChange({ ...preset, revealDelay: v })} format={(v) => t('{value} ms', { value: v })} />
         </label>
         <label className="flex flex-col gap-1">
-          Edge sensitivity
+          {t('Edge sensitivity')}
           <Slider value={preset.sensitivity} min={1} max={40} onChange={(v) => onChange({ ...preset, sensitivity: v })} format={(v) => `${v} px`} />
         </label>
         <label className="flex flex-col gap-1">
-          Animation
+          {t('Animation')}
           <select className="ae-input" value={preset.animation} onChange={(e) => onChange({ ...preset, animation: e.target.value as FullscreenPreset['animation'] })}>
-            <option value="slide">Slide</option>
-            <option value="fade">Fade</option>
-            <option value="scale">Scale</option>
-            <option value="none">None</option>
+            <option value="slide">{t('Slide')}</option>
+            <option value="fade">{t('Fade')}</option>
+            <option value="scale">{t('Scale')}</option>
+            <option value="none">{t('None')}</option>
           </select>
         </label>
         <div className="flex flex-col gap-1">
-          Reveal from edges
+          {t('Reveal from edges')}
           <div className="flex gap-3">
             {(['top', 'bottom', 'left', 'right'] as const).map((edge) => (
               <label key={edge} className="flex items-center gap-1">
@@ -213,13 +217,13 @@ function PresetEditor({ preset, onChange, onDelete }: { preset: FullscreenPreset
                     if (edges.length) onChange({ ...preset, revealEdges: edges });
                   }}
                 />
-                {edge}
+                {t(EDGE_LABELS[edge])}
               </label>
             ))}
           </div>
         </div>
         <label className="flex flex-col gap-1">
-          Hotkey
+          {t('Hotkey')}
           <ShortcutRecorder value={preset.hotkey} onChange={(hotkey) => onChange({ ...preset, hotkey })} />
         </label>
       </div>
@@ -231,6 +235,7 @@ function Modes() {
   const settings = useCore((s) => s.settings);
   const update = useCore((s) => s.updateSettings);
   const replace = useCore((s) => s.replaceSection);
+  const { t } = useT();
   if (!settings) return null;
   const fs = settings.fullscreen;
   const keys = effectiveKeybindings(settings, platform);
@@ -238,8 +243,8 @@ function Modes() {
   return (
     <>
       <Section
-        title="Interface mode"
-        description="Window fullscreen, a page’s own fullscreen (like a video) and the interface mode are separate. You can always get back with Esc pressed twice or the exit shortcut."
+        title={t('Interface mode')}
+        description={t('Window fullscreen, a page’s own fullscreen (like a video) and the interface mode are separate. You can always get back with Esc pressed twice or the exit shortcut.')}
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 py-2">
           {UI_MODES.map((m) => (
@@ -249,74 +254,74 @@ function Modes() {
               onClick={() => void call('ui:setMode', m.id)}
             >
               <div className="text-sm font-medium flex items-center">
-                {m.title}
+                {t(m.title)}
                 <span className="ml-auto ae-kbd">{formatAccelerator(keys[`mode.${m.id}` as CommandId], platform)}</span>
               </div>
-              <div className="text-xs text-muted mt-1">{m.description}</div>
+              <div className="text-xs text-muted mt-1">{t(m.description)}</div>
             </button>
           ))}
         </div>
-        <Field label="Exit fullscreen and restore the interface" hint="Always works, in every mode.">
+        <Field label={t('Exit fullscreen and restore the interface')} hint={t('Always works, in every mode.')}>
           <span className="ae-kbd">{formatAccelerator(keys['fullscreen.exit'], platform)}</span>
         </Field>
-        <Field label="Reveal hidden panels">
+        <Field label={t('Reveal hidden panels')}>
           <span className="ae-kbd">{formatAccelerator(keys['ui.reveal'], platform)}</span>
         </Field>
-        <Field label="Toggle window fullscreen">
+        <Field label={t('Toggle window fullscreen')}>
           <span className="ae-kbd">{formatAccelerator(keys['fullscreen.window'], platform)}</span>
         </Field>
       </Section>
-      <Section title="Behaviour">
-        <Field label="Reveal delay" hint="How long the pointer rests at the screen edge before panels appear in Immersive mode.">
+      <Section title={t('Behaviour')}>
+        <Field label={t('Reveal delay')} hint={t('How long the pointer rests at the screen edge before panels appear in Immersive mode.')}>
           <div className="w-56">
-            <Slider value={fs.revealDelay} min={0} max={1500} step={50} onChange={(v) => void update({ fullscreen: { revealDelay: v } })} format={(v) => `${v} ms`} />
+            <Slider value={fs.revealDelay} min={0} max={1500} step={50} onChange={(v) => void update({ fullscreen: { revealDelay: v } })} format={(v) => t('{value} ms', { value: v })} />
           </div>
         </Field>
-        <Field label="Edge sensitivity">
+        <Field label={t('Edge sensitivity')}>
           <div className="w-56">
             <Slider value={fs.sensitivity} min={1} max={40} onChange={(v) => void update({ fullscreen: { sensitivity: v } })} format={(v) => `${v} px`} />
           </div>
         </Field>
-        <Field label="Panel opacity">
+        <Field label={t('Panel opacity')}>
           <div className="w-56">
             <Slider value={fs.panelOpacity} min={0.3} max={1} step={0.05} onChange={(v) => void update({ fullscreen: { panelOpacity: v } })} format={(v) => `${Math.round(v * 100)}%`} />
           </div>
         </Field>
-        <Field label="Animation">
+        <Field label={t('Animation')}>
           <Select
             value={fs.animation}
             options={[
-              { value: 'slide', label: 'Slide' },
-              { value: 'fade', label: 'Fade' },
-              { value: 'scale', label: 'Scale' },
-              { value: 'none', label: 'None' },
+              { value: 'slide', label: t('Slide') },
+              { value: 'fade', label: t('Fade') },
+              { value: 'scale', label: t('Scale') },
+              { value: 'none', label: t('None') },
             ]}
             onChange={(v) => void update({ fullscreen: { animation: v } })}
           />
         </Field>
-        <Field label="Remember the mode for each site">
+        <Field label={t('Remember the mode for each site')}>
           <Toggle checked={fs.rememberPerSite} onChange={(v) => void update({ fullscreen: { rememberPerSite: v } })} />
         </Field>
-        <Field label="Restore the standard interface after leaving window fullscreen">
+        <Field label={t('Restore the standard interface after leaving window fullscreen')}>
           <Toggle checked={fs.restoreOnExit} onChange={(v) => void update({ fullscreen: { restoreOnExit: v } })} />
         </Field>
-        <Field label="Show a reminder of how to exit">
+        <Field label={t('Show a reminder of how to exit')}>
           <Toggle checked={fs.showExitHint} onChange={(v) => void update({ fullscreen: { showExitHint: v } })} />
         </Field>
       </Section>
       <Section
-        title="Custom presets"
+        title={t('Custom presets')}
         actions={
           <button
             className="ae-btn subtle"
             onClick={() =>
               setPresets([
                 ...fs.presets,
-                { ...(fs.presets[0] as FullscreenPreset), id: `preset-${Math.random().toString(36).slice(2, 8)}`, name: 'New preset', hotkey: null },
+                { ...(fs.presets[0] as FullscreenPreset), id: `preset-${Math.random().toString(36).slice(2, 8)}`, name: t('New preset'), hotkey: null },
               ])
             }
           >
-            Add preset
+            {t('Add preset')}
           </button>
         }
       >
@@ -330,13 +335,13 @@ function Modes() {
         ))}
       </Section>
       {Object.keys(fs.perSite).length ? (
-        <Section title="Remembered sites">
+        <Section title={t('Remembered sites')}>
           {Object.entries(fs.perSite).map(([host, mode]) => (
             <Field key={host} label={host}>
               <span className="text-xs text-muted">{mode}</span>
               <button
                 className="ae-icon-btn"
-                aria-label={`Forget ${host}`}
+                aria-label={t('Forget {host}', { host })}
                 onClick={() => {
                   const perSite = { ...fs.perSite };
                   delete perSite[host];
@@ -359,6 +364,7 @@ function Workspaces() {
   const [newProfile, setNewProfile] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [setsVersion, setSetsVersion] = useState(0);
+  const { t, tp } = useT();
   if (!snapshot || !settings) return null;
   const themes = [...BUILT_IN_THEMES, ...settings.appearance.customThemes];
   const run = (p: Promise<unknown>) => p.catch((e) => setError(errorText(e)));
@@ -366,28 +372,28 @@ function Workspaces() {
     <>
       {error ? <div className="mb-3 text-sm text-[var(--ae-danger)]">{error}</div> : null}
       <Section
-        title="Workspaces"
-        description="Each workspace keeps its own tabs, groups, colour, icon and, if you like, theme."
+        title={t('Workspaces')}
+        description={t('Each workspace keeps its own tabs, groups, colour, icon and, if you like, theme.')}
         actions={
           <div className="flex gap-2">
             <select
               className="ae-input !w-44"
-              aria-label="Add from template"
+              aria-label={t('Add from template')}
               value=""
               onChange={(e) => {
-                const t = SPACE_TEMPLATES.find((x) => x.id === e.target.value);
-                if (t) void run(call('workspace:create', { name: t.name, icon: t.icon, color: t.color }));
+                const template = SPACE_TEMPLATES.find((x) => x.id === e.target.value);
+                if (template) void run(call('workspace:create', { name: t(template.name), icon: template.icon, color: template.color }));
               }}
             >
-              <option value="">Add from template…</option>
-              {SPACE_TEMPLATES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">{t('Add from template…')}</option>
+              {SPACE_TEMPLATES.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {t(template.name)}
                 </option>
               ))}
             </select>
-            <button className="ae-btn subtle" onClick={() => void run(call('workspace:create', { name: `Workspace ${snapshot.workspaces.length + 1}`, icon: 'layers', color: COLORS[snapshot.workspaces.length % COLORS.length] }))}>
-              Add workspace
+            <button className="ae-btn subtle" onClick={() => void run(call('workspace:create', { name: t('Workspace {n}', { n: snapshot.workspaces.length + 1 }), icon: 'layers', color: COLORS[snapshot.workspaces.length % COLORS.length] }))}>
+              {t('Add workspace')}
             </button>
           </div>
         }
@@ -400,65 +406,65 @@ function Workspaces() {
                 <NamedIcon name={w.icon} size={18} />
               </span>
               <input className="ae-input !w-44" defaultValue={w.name} maxLength={40} onBlur={(e) => e.target.value.trim() && void run(call('workspace:update', w.id, { name: e.target.value.trim() }))} />
-              <select className="ae-input !w-32" value={w.icon} onChange={(e) => void run(call('workspace:update', w.id, { icon: e.target.value }))} aria-label="Icon">
+              <select className="ae-input !w-32" value={w.icon} onChange={(e) => void run(call('workspace:update', w.id, { icon: e.target.value }))} aria-label={t('Icon')}>
                 {Object.keys(WORKSPACE_ICONS).map((i) => (
                   <option key={i} value={i}>
                     {i}
                   </option>
                 ))}
               </select>
-              <ColorInput value={w.color} onChange={(color) => void run(call('workspace:update', w.id, { color }))} label="Workspace colour" />
-              <select className="ae-input !w-40" value={w.themeId ?? ''} onChange={(e) => void run(call('workspace:update', w.id, { themeId: e.target.value || null }))} aria-label="Theme">
-                <option value="">Global theme</option>
-                {themes.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+              <ColorInput value={w.color} onChange={(color) => void run(call('workspace:update', w.id, { color }))} label={t('Workspace colour')} />
+              <select className="ae-input !w-40" value={w.themeId ?? ''} onChange={(e) => void run(call('workspace:update', w.id, { themeId: e.target.value || null }))} aria-label={t('Theme')}>
+                <option value="">{t('Global theme')}</option>
+                {themes.map((theme) => (
+                  <option key={theme.id} value={theme.id}>
+                    {themeLabel(theme, t)}
                   </option>
                 ))}
               </select>
-              <select className="ae-input !w-36" value={w.profileId} onChange={(e) => void run(call('workspace:update', w.id, { profileId: e.target.value }))} aria-label="Profile">
+              <select className="ae-input !w-36" value={w.profileId} onChange={(e) => void run(call('workspace:update', w.id, { profileId: e.target.value }))} aria-label={t('Profile')}>
                 {snapshot.profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
               </select>
-              <span className="text-xs text-muted">{snapshot.tabs.filter((t) => t.workspaceId === w.id).length} tabs</span>
-              <button className="ae-icon-btn ml-auto" title="Save these tabs as a set" aria-label={`Save tabs of ${w.name}`} onClick={() => void run(call('spaces:saveTabs', w.id).then(() => setSetsVersion((v) => v + 1)))}>
+              <span className="text-xs text-muted">{tp(snapshot.tabs.filter((tab) => tab.workspaceId === w.id).length, '{n} tab', '{n} tabs')}</span>
+              <button className="ae-icon-btn ml-auto" title={t('Save these tabs as a set')} aria-label={t('Save tabs of {name}', { name: w.name })} onClick={() => void run(call('spaces:saveTabs', w.id).then(() => setSetsVersion((v) => v + 1)))}>
                 <Save />
               </button>
               <button
                 className="ae-icon-btn"
-                title="Archive: keep the tabs as a set and close the workspace"
-                aria-label={`Archive ${w.name}`}
+                title={t('Archive: keep the tabs as a set and close the workspace')}
+                aria-label={t('Archive {name}', { name: w.name })}
                 disabled={snapshot.workspaces.length <= 1}
                 onClick={() => void run(call('spaces:archive', w.id).then(() => setSetsVersion((v) => v + 1)))}
               >
                 <Archive />
               </button>
-              <button className="ae-icon-btn" aria-label={`Delete ${w.name}`} disabled={snapshot.workspaces.length <= 1} onClick={() => void run(call('workspace:remove', w.id))}>
+              <button className="ae-icon-btn" aria-label={t('Delete {name}', { name: w.name })} disabled={snapshot.workspaces.length <= 1} onClick={() => void run(call('workspace:remove', w.id))}>
                 <Trash2 />
               </button>
             </div>
           ))}
-        <p className="text-xs text-muted mt-3">Changing a workspace’s profile applies to tabs opened afterwards. Tabs that are already open keep their session.</p>
+        <p className="text-xs text-muted mt-3">{t('Changing a workspace’s profile applies to tabs opened afterwards. Tabs that are already open keep their session.')}</p>
       </Section>
       <SavedSets version={setsVersion} onError={setError} />
-      <Section title="Profiles" description="Profiles keep cookies, logins, cache and site storage completely separate.">
+      <Section title={t('Profiles')} description={t('Profiles keep cookies, logins, cache and site storage completely separate.')}>
         {snapshot.profiles.map((p) => (
           <div key={p.id} className="flex items-center gap-3 py-3 border-b border-ae-border last:border-0">
             <span className="w-3 h-3 rounded-full" style={{ background: p.color }} />
             <input className="ae-input !w-52" defaultValue={p.name} onBlur={(e) => e.target.value.trim() && void run(call('profile:rename', p.id, e.target.value.trim()))} />
             <button className="ae-btn subtle ml-auto" onClick={() => void run(call('profile:clearData', p.id, ['cookies', 'cache', 'storage']))}>
-              Clear data
+              {t('Clear data')}
             </button>
-            <button className="ae-icon-btn" aria-label={`Delete ${p.name}`} disabled={snapshot.profiles.length <= 1} onClick={() => void run(call('profile:remove', p.id))}>
+            <button className="ae-icon-btn" aria-label={t('Delete {name}', { name: p.name })} disabled={snapshot.profiles.length <= 1} onClick={() => void run(call('profile:remove', p.id))}>
               <Trash2 />
             </button>
           </div>
         ))}
         <div className="flex gap-2 pt-3">
-          <input className="ae-input !w-52" placeholder="New profile name" value={newProfile} onChange={(e) => setNewProfile(e.target.value)} />
+          <input className="ae-input !w-52" placeholder={t('New profile name')} value={newProfile} onChange={(e) => setNewProfile(e.target.value)} />
           <button
             className="ae-btn subtle"
             disabled={!newProfile.trim()}
@@ -467,7 +473,7 @@ function Workspaces() {
               setNewProfile('');
             }}
           >
-            Add profile
+            {t('Add profile')}
           </button>
         </div>
       </Section>
@@ -482,17 +488,19 @@ function SavedSets({ version, onError }: { version: number; onError: (e: string)
   const [sets, setSets] = useState<TabSet[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const { t, tp } = useT();
+  const locale = useLocale();
   useEffect(() => {
     void call('spaces:list', query).then(setSets);
   }, [query, version, reloads]);
   const reload = () => setReloads((n) => n + 1);
   const run = (p: Promise<unknown>) => p.then(reload).catch((e) => onError(errorText(e)));
-  const profileName = (id: string) => snapshot?.profiles.find((p) => p.id === id)?.name ?? 'Default (profile was deleted)';
+  const profileName = (id: string) => snapshot?.profiles.find((p) => p.id === id)?.name ?? t('Default (profile was deleted)');
   const importFile = async (file: File | undefined) => {
     if (!file) return;
     try {
       const n = await call('spaces:import', await file.text());
-      setStatus(n === 1 ? 'Imported 1 space as a saved set.' : `Imported ${n} spaces as saved sets.`);
+      setStatus(tp(n, 'Imported {n} space as a saved set.', 'Imported {n} spaces as saved sets.'));
       reload();
     } catch (e) {
       onError(errorText(e));
@@ -500,15 +508,15 @@ function SavedSets({ version, onError }: { version: number; onError: (e: string)
   };
   return (
     <Section
-      title="Saved and archived tabs"
-      description="A saved set keeps the addresses, titles and pins of a workspace’s tabs. Cookies and logins stay in the profile, and a set opens again in the profile it came from."
+      title={t('Saved and archived tabs')}
+      description={t('A saved set keeps the addresses, titles and pins of a workspace’s tabs. Cookies and logins stay in the profile, and a set opens again in the profile it came from.')}
       actions={
         <div className="flex gap-2">
-          <button className="ae-btn subtle" onClick={() => void call('spaces:exportToFile').then((ok) => ok && setStatus('Spaces exported.')).catch((e) => onError(errorText(e)))}>
-            <Download size={14} /> Export
+          <button className="ae-btn subtle" onClick={() => void call('spaces:exportToFile').then((ok) => ok && setStatus(t('Spaces exported.'))).catch((e) => onError(errorText(e)))}>
+            <Download size={14} /> {t('Export')}
           </button>
           <label className="ae-btn subtle cursor-pointer">
-            <Upload size={14} /> Import
+            <Upload size={14} /> {t('Import')}
             <input type="file" accept="application/json,.json" className="hidden" data-testid="spaces-import" onChange={(e) => void importFile(e.target.files?.[0]).finally(() => (e.target.value = ''))} />
           </label>
         </div>
@@ -519,24 +527,24 @@ function SavedSets({ version, onError }: { version: number; onError: (e: string)
           {status}
         </div>
       ) : null}
-      <input className="ae-input mb-2" type="search" placeholder="Search saved sets by name, page title or address" aria-label="Search saved sets" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input className="ae-input mb-2" type="search" placeholder={t('Search saved sets by name, page title or address')} aria-label={t('Search saved sets')} value={query} onChange={(e) => setQuery(e.target.value)} />
       {sets.length === 0 ? (
-        <p className="text-sm text-muted py-2">{query ? 'No saved sets match.' : 'Nothing saved yet. Use the save or archive button on a workspace.'}</p>
+        <p className="text-sm text-muted py-2">{query ? t('No saved sets match.') : t('Nothing saved yet. Use the save or archive button on a workspace.')}</p>
       ) : (
         sets.map((set) => (
           <div key={set.id} data-testid="saved-set" className="flex flex-wrap items-center gap-3 py-2 border-b border-ae-border last:border-0">
             <span style={{ color: set.color }}>
               <NamedIcon name={set.icon} size={16} />
             </span>
-            <input className="ae-input !w-44" defaultValue={set.name} maxLength={60} aria-label="Set name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && void run(call('spaces:rename', set.id, e.target.value.trim()))} />
+            <input className="ae-input !w-44" defaultValue={set.name} maxLength={60} aria-label={t('Set name')} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && void run(call('spaces:rename', set.id, e.target.value.trim()))} />
             <span className="text-xs text-muted">
-              {set.tabs.length} {set.tabs.length === 1 ? 'tab' : 'tabs'} · {profileName(set.profileId)} · {new Date(set.createdAt).toLocaleDateString()}
-              {set.archived ? ' · archived' : ''}
+              {tp(set.tabs.length, '{n} tab', '{n} tabs')} · {profileName(set.profileId)} · {new Date(set.createdAt).toLocaleDateString(locale)}
+              {set.archived ? ` · ${t('archived')}` : ''}
             </span>
             <button className="ae-btn subtle ml-auto" onClick={() => void run(call('spaces:restore', set.id))}>
-              Open as workspace
+              {t('Open as workspace')}
             </button>
-            <button className="ae-icon-btn" aria-label={`Delete saved set ${set.name}`} onClick={() => void run(call('spaces:delete', set.id))}>
+            <button className="ae-icon-btn" aria-label={t('Delete saved set {name}', { name: set.name })} onClick={() => void run(call('spaces:delete', set.id))}>
               <Trash2 />
             </button>
           </div>
@@ -554,6 +562,7 @@ function Privacy() {
   const [profileId, setProfileId] = useState<string>('');
   const [cookies, setCookies] = useState<number | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const { t, tp } = useT();
   const reload = () => void call('permissions:list').then(setPerms);
   useEffect(reload, []);
   useEffect(() => {
@@ -570,19 +579,19 @@ function Privacy() {
   };
   return (
     <>
-      <Section title="Privacy">
-        <Field label="Ask sites not to sell or share my data" hint="Sends the Global Privacy Control signal.">
+      <Section title={t('Privacy')}>
+        <Field label={t('Ask sites not to sell or share my data')} hint={t('Sends the Global Privacy Control signal.')}>
           <Toggle checked={settings.privacy.sendGlobalPrivacyControl} onChange={(v) => void update({ privacy: { sendGlobalPrivacyControl: v } })} />
         </Field>
-        <Field label="Warn before opening sites without HTTPS">
+        <Field label={t('Warn before opening sites without HTTPS')}>
           <Toggle checked={settings.privacy.httpsWarning} onChange={(v) => void update({ privacy: { httpsWarning: v } })} />
         </Field>
-        <Field label="Clear cookies and site data when Aether closes">
+        <Field label={t('Clear cookies and site data when Aether closes')}>
           <Toggle checked={settings.privacy.clearOnExit} onChange={(v) => void update({ privacy: { clearOnExit: v } })} />
         </Field>
       </Section>
-      <Section title="Cookies and cached files" description={done ?? undefined}>
-        <Field label="Profile">
+      <Section title={t('Cookies and cached files')} description={done ?? undefined}>
+        <Field label={t('Profile')}>
           <select className="ae-input !w-48" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
             {snapshot.profiles.map((p) => (
               <option key={p.id} value={p.id}>
@@ -591,40 +600,40 @@ function Privacy() {
             ))}
           </select>
         </Field>
-        <Field label="Cookies" hint={cookies === null ? '' : `${cookies} cookies stored`}>
-          <button className="ae-btn subtle" onClick={() => void call('site:clearCookies', profileId, null).then(() => flash('Cookies cleared'))}>
-            Clear cookies
+        <Field label={t('Cookies')} hint={cookies === null ? '' : tp(cookies, '{n} cookie stored', '{n} cookies stored')}>
+          <button className="ae-btn subtle" onClick={() => void call('site:clearCookies', profileId, null).then(() => flash(t('Cookies cleared')))}>
+            {t('Clear cookies')}
           </button>
         </Field>
-        <Field label="Cached images and files">
-          <button className="ae-btn subtle" onClick={() => void call('site:clearCache', profileId).then(() => flash('Cache cleared'))}>
-            Clear cache
+        <Field label={t('Cached images and files')}>
+          <button className="ae-btn subtle" onClick={() => void call('site:clearCache', profileId).then(() => flash(t('Cache cleared')))}>
+            {t('Clear cache')}
           </button>
         </Field>
-        <Field label="Browsing history">
+        <Field label={t('Browsing history')}>
           <a className="ae-btn subtle" href="aether://history/">
-            Manage history
+            {t('Manage history')}
           </a>
         </Field>
       </Section>
       <Section
-        title="Site permissions"
-        description="Sites ask before using your camera, microphone, location or notifications. Your answers are listed here."
+        title={t('Site permissions')}
+        description={t('Sites ask before using your camera, microphone, location or notifications. Your answers are listed here.')}
         actions={
           perms.length ? (
             <button className="ae-btn subtle" onClick={() => void call('permissions:clear', null).then(reload)}>
-              Reset all
+              {t('Reset all')}
             </button>
           ) : undefined
         }
       >
-        {Object.keys(byOrigin).length === 0 ? <div className="text-sm text-muted py-3">No saved permissions.</div> : null}
+        {Object.keys(byOrigin).length === 0 ? <div className="text-sm text-muted py-3">{t('No saved permissions.')}</div> : null}
         {Object.entries(byOrigin).map(([origin, list]) => (
           <div key={origin} className="py-3 border-b border-ae-border last:border-0">
             <div className="flex items-center">
               <span className="text-sm font-medium flex-1">{origin}</span>
               <button className="ae-btn subtle !h-7 text-xs" onClick={() => void call('permissions:clear', origin).then(reload)}>
-                Reset
+                {t('Reset')}
               </button>
             </div>
             <div className="flex flex-wrap gap-3 mt-2">
@@ -636,9 +645,9 @@ function Privacy() {
                     value={p.decision}
                     onChange={(e) => void call('permissions:set', origin, p.permission, e.target.value as PermissionDecision).then(reload)}
                   >
-                    <option value="allow">Allow</option>
-                    <option value="deny">Block</option>
-                    <option value="ask">Ask</option>
+                    <option value="allow">{t('Allow')}</option>
+                    <option value="deny">{t('Block')}</option>
+                    <option value="ask">{t('Ask')}</option>
                   </select>
                 </label>
               ))}
@@ -646,12 +655,12 @@ function Privacy() {
           </div>
         ))}
       </Section>
-      <Section title="Protections that are always on">
+      <Section title={t('Protections that are always on')}>
         <ul className="text-sm text-muted list-disc pl-5 space-y-1 py-2">
-          <li>Web pages run in Chromium’s sandbox with context isolation and no Node.js access.</li>
-          <li>Certificate errors stop the page; Aether has no option to ignore them.</li>
-          <li>Pop-ups and new windows can only open web addresses, never local programs.</li>
-          <li>API keys are encrypted with your system keychain.</li>
+          <li>{t('Web pages run in Chromium’s sandbox with context isolation and no Node.js access.')}</li>
+          <li>{t('Certificate errors stop the page; Aether has no option to ignore them.')}</li>
+          <li>{t('Pop-ups and new windows can only open web addresses, never local programs.')}</li>
+          <li>{t('API keys are encrypted with your system keychain.')}</li>
         </ul>
       </Section>
     </>
@@ -661,16 +670,17 @@ function Privacy() {
 function Downloads() {
   const settings = useCore((s) => s.settings);
   const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
   if (!settings) return null;
   return (
-    <Section title="Downloads">
-      <Field label="Ask where to save each file">
+    <Section title={t('Downloads')}>
+      <Field label={t('Ask where to save each file')}>
         <Toggle checked={settings.downloads.askWhereToSave} onChange={(v) => void update({ downloads: { askWhereToSave: v } })} />
       </Field>
-      <Field label="Download folder" hint={settings.downloads.directory ?? 'Your system Downloads folder'}>
+      <Field label={t('Download folder')} hint={settings.downloads.directory ?? t('Your system Downloads folder')}>
         {settings.downloads.directory ? (
           <button className="ae-btn subtle" onClick={() => void update({ downloads: { directory: null } })}>
-            Use default
+            {t('Use default')}
           </button>
         ) : null}
       </Field>
@@ -688,6 +698,8 @@ function AiSettings() {
   const [statuses, setStatuses] = useState<Record<string, AiConnectionStatus>>({});
   const [checking, setChecking] = useState<Record<string, boolean>>({});
   const [detected, setDetected] = useState<AiDetectedServer[] | null>(null);
+  const { t, tp } = useT();
+  const locale = useLocale();
   const providers = settings?.ai.providers;
   useEffect(() => on('ai:status', (s) => setStatuses((all) => ({ ...all, [s.providerId]: s }))), []);
   useEffect(() => {
@@ -716,39 +728,34 @@ function AiSettings() {
   const update = (id: string, change: (p: AiProviderConfig) => AiProviderConfig) => void save(ai.providers.map((x) => (x.id === id ? change(x) : x)));
   return (
     <>
-      <Section title="AI assistant" description="You pick the provider and the model. Aether only sends what you type, and a page’s text only when you choose to include it.">
+      <Section title={t('AI assistant')} description={t('You pick the provider and the model. Aether only sends what you type, and a page’s text only when you choose to include it.')}>
         <Field
-          label="Ask before sending page content off this computer"
-          hint="Applies to servers on your private network (for example your home PC over Tailscale) and on the internet. A server on this computer keeps everything here."
+          label={t('Ask before sending page content off this computer')}
+          hint={t('Applies to servers on your private network (for example your home PC over Tailscale) and on the internet. A server on this computer keeps everything here.')}
         >
           <Toggle checked={ai.confirmBeforeSendingPage} onChange={(v) => void replace('ai', { ...ai, confirmBeforeSendingPage: v })} />
         </Field>
-        <Field label="Longest page text to send">
+        <Field label={t('Longest page text to send')}>
           <Select
             value={String(ai.maxPageCharacters)}
-            options={[
-              { value: '8000', label: '8,000 characters' },
-              { value: '24000', label: '24,000 characters' },
-              { value: '60000', label: '60,000 characters' },
-              { value: '120000', label: '120,000 characters' },
-            ]}
+            options={[8000, 24000, 60000, 120000].map((n) => ({ value: String(n), label: tp(n, '{n} character', '{n} characters', { n: n.toLocaleString(locale) }) }))}
             onChange={(v) => void replace('ai', { ...ai, maxPageCharacters: Number(v) })}
           />
         </Field>
-        {!encryption ? <p className="text-xs text-[var(--ae-warning)] py-2">System encryption is not available, so API keys cannot be stored on this computer.</p> : null}
+        {!encryption ? <p className="text-xs text-[var(--ae-warning)] py-2">{t('System encryption is not available, so API keys cannot be stored on this computer.')}</p> : null}
       </Section>
       <Section
-        title="Connections"
+        title={t('Connections')}
         actions={
           <div className="flex gap-2">
           <button className="ae-btn subtle" onClick={() => void call('ai:detectLocal').then(setDetected).catch((e) => setError(errorText(e)))}>
-            Find local servers
+            {t('Find local servers')}
           </button>
-          <select className="ae-input !w-48" value="" onChange={(e) => e.target.value && add(e.target.value as AiProviderKind)} aria-label="Add provider">
-            <option value="">Add provider…</option>
+          <select className="ae-input !w-48" value="" onChange={(e) => e.target.value && add(e.target.value as AiProviderKind)} aria-label={t('Add provider')}>
+            <option value="">{t('Add provider…')}</option>
             {AI_PROVIDER_KINDS.map((p) => (
               <option key={p.kind} value={p.kind}>
-                {p.name}
+                {t(p.name)}
               </option>
             ))}
           </select>
@@ -758,32 +765,32 @@ function AiSettings() {
         {error ? <div className="text-sm text-[var(--ae-danger)] mb-2">{error}</div> : null}
         {detected ? (
           <div className="text-sm py-2 flex flex-col gap-1.5">
-            {detected.length === 0 ? <span className="text-muted">No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.</span> : null}
+            {detected.length === 0 ? <span className="text-muted">{t('No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.')}</span> : null}
             {detected.map((d) => {
               const known = ai.providers.some((p) => p.baseUrl.replace(/\/+$/, '') === d.baseUrl);
               return (
                 <div key={d.baseUrl} className="flex items-center gap-2">
                   <span className="flex-1">
-                    {d.name} at {d.baseUrl} · {d.models.length} model{d.models.length === 1 ? '' : 's'}
+                    {t('{name} at {address}', { name: d.name, address: d.baseUrl })} · {tp(d.models.length, '{n} model', '{n} models')}
                   </span>
                   <button className="ae-btn subtle" disabled={known} onClick={() => add(d.kind, d.baseUrl)}>
-                    {known ? 'Added' : 'Add'}
+                    {known ? t('Added') : t('Add')}
                   </button>
                 </div>
               );
             })}
           </div>
         ) : null}
-        {ai.providers.length === 0 ? <div className="text-sm text-muted py-3">No providers yet.</div> : null}
+        {ai.providers.length === 0 ? <div className="text-sm text-muted py-3">{t('No providers yet.')}</div> : null}
         {ai.providers.map((p) => (
           <div key={p.id} className="py-3 border-b border-ae-border last:border-0 flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <input type="radio" name="active-provider" checked={ai.activeProviderId === p.id} onChange={() => void save(ai.providers, p.id)} aria-label="Use this provider" />
+              <input type="radio" name="active-provider" checked={ai.activeProviderId === p.id} onChange={() => void save(ai.providers, p.id)} aria-label={t('Use this provider')} />
               <input className="ae-input !w-48" defaultValue={p.name} onBlur={(e) => void save(ai.providers.map((x) => (x.id === p.id ? { ...x, name: e.target.value.trim() || x.name } : x)))} />
-              <span className="text-xs text-muted">{AI_PROVIDER_KINDS.find((k) => k.kind === p.kind)?.name}</span>
+              <span className="text-xs text-muted">{t(AI_PROVIDER_KINDS.find((k) => k.kind === p.kind)?.name ?? p.kind)}</span>
               <button
                 className="ae-icon-btn ml-auto"
-                aria-label={`Remove ${p.name}`}
+                aria-label={t('Remove {name}', { name: p.name })}
                 onClick={async () => {
                   await call('ai:removeKey', p.id);
                   const next = ai.providers.filter((x) => x.id !== p.id);
@@ -794,10 +801,10 @@ function AiSettings() {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input className="ae-input" defaultValue={p.baseUrl} placeholder="Server address" aria-label="Server address" onBlur={(e) => update(p.id, (x) => ({ ...x, baseUrl: e.target.value.trim() }))} />
+              <input className="ae-input" defaultValue={p.baseUrl} placeholder={t('Server address')} aria-label={t('Server address')} onBlur={(e) => update(p.id, (x) => ({ ...x, baseUrl: e.target.value.trim() }))} />
               {statuses[p.id]?.models.length ? (
-                <select className="ae-input" value={p.model} aria-label="Model" onChange={(e) => update(p.id, (x) => ({ ...x, model: e.target.value }))}>
-                  {!statuses[p.id]!.models.some((m) => m.id === p.model) ? <option value={p.model}>{p.model || 'Choose a model'}</option> : null}
+                <select className="ae-input" value={p.model} aria-label={t('Model')} onChange={(e) => update(p.id, (x) => ({ ...x, model: e.target.value }))}>
+                  {!statuses[p.id]!.models.some((m) => m.id === p.model) ? <option value={p.model}>{p.model || t('Choose a model')}</option> : null}
                   {statuses[p.id]!.models.map((m) => (
                     <option key={m.id} value={m.id}>
                       {modelLabel(m)}
@@ -805,12 +812,12 @@ function AiSettings() {
                   ))}
                 </select>
               ) : (
-                <input className="ae-input" key={p.model} defaultValue={p.model} placeholder="Model" aria-label="Model" onBlur={(e) => update(p.id, (x) => ({ ...x, model: e.target.value.trim() }))} />
+                <input className="ae-input" key={p.model} defaultValue={p.model} placeholder={t('Model')} aria-label={t('Model')} onBlur={(e) => update(p.id, (x) => ({ ...x, model: e.target.value.trim() }))} />
               )}
             </div>
             <div className="flex items-center gap-2 text-xs">
               <button className="ae-btn subtle" onClick={() => void check(p.id)} disabled={checking[p.id]}>
-                {checking[p.id] ? 'Checking…' : 'Check connection'}
+                {checking[p.id] ? t('Checking…') : t('Check connection')}
               </button>
               <span className="text-muted">
                 <NetworkNote baseUrl={p.baseUrl} />
@@ -829,23 +836,23 @@ function AiSettings() {
               </div>
             ) : null}
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-              <span>Time limits (seconds):</span>
+              <span>{t('Time limits (seconds):')}</span>
               {(
                 [
-                  ['connectSec', 'Connect', 1, 120],
-                  ['firstTokenSec', 'First token', 5, 1800],
-                  ['idleSec', 'Pause in answer', 5, 1800],
+                  ['connectSec', msg('Connect'), 1, 120],
+                  ['firstTokenSec', msg('First token'), 5, 1800],
+                  ['idleSec', msg('Pause in answer'), 5, 1800],
                 ] as const
               ).map(([field, label, min, max]) => (
                 <label key={field} className="flex items-center gap-1.5">
-                  {label}
+                  {t(label)}
                   <input
                     className="ae-input !w-20 !h-7"
                     type="number"
                     min={min}
                     max={max}
                     defaultValue={p.timeouts[field]}
-                    aria-label={`${label} time limit in seconds`}
+                    aria-label={t('{label} time limit in seconds', { label: t(label) })}
                     onBlur={(e) => {
                       const value = Math.round(Number(e.target.value));
                       if (Number.isFinite(value) && value >= min && value <= max) update(p.id, (x) => ({ ...x, timeouts: { ...x.timeouts, [field]: value } }));
@@ -862,8 +869,8 @@ function AiSettings() {
                   className="ae-input flex-1"
                   type="password"
                   autoComplete="off"
-                  placeholder={keys[p.id] ? 'Key saved. Type a new one to replace it.' : KEY_REQUIRED[p.kind] ? 'API key' : p.kind === 'lmstudio' ? 'API token (only if LM Studio requires authentication)' : 'API key (optional)'}
-                  aria-label="API key"
+                  placeholder={keys[p.id] ? t('Key saved. Type a new one to replace it.') : KEY_REQUIRED[p.kind] ? t('API key') : p.kind === 'lmstudio' ? t('API token (only if LM Studio requires authentication)') : t('API key (optional)')}
+                  aria-label={t('API key')}
                   value={draftKeys[p.id] ?? ''}
                   onChange={(e) => setDraftKeys({ ...draftKeys, [p.id]: e.target.value })}
                 />
@@ -880,11 +887,11 @@ function AiSettings() {
                     }
                   }}
                 >
-                  Save key
+                  {t('Save key')}
                 </button>
                 {keys[p.id] ? (
                   <button className="ae-btn subtle" onClick={() => void call('ai:removeKey', p.id).then(() => setKeys({ ...keys, [p.id]: false }))}>
-                    Remove key
+                    {t('Remove key')}
                   </button>
                 ) : null}
               </div>
@@ -899,6 +906,7 @@ function AiSettings() {
 
 function ShortcutRecorder({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const [recording, setRecording] = useState(false);
+  const { t } = useT();
   useEffect(() => {
     if (!recording) return;
     void call('shortcuts:recording', true);
@@ -924,10 +932,10 @@ function ShortcutRecorder({ value, onChange }: { value: string | null; onChange:
           }
         }}
       >
-        {recording ? 'Press keys…' : value ? formatAccelerator(value, platform) : 'Not set'}
+        {recording ? t('Press keys…') : value ? formatAccelerator(value, platform) : t('Not set')}
       </button>
       {value ? (
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Clear shortcut" onClick={() => onChange(null)}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Clear shortcut')} onClick={() => onChange(null)}>
           <Trash2 size={14} />
         </button>
       ) : null}
@@ -939,40 +947,41 @@ function Shortcuts() {
   const settings = useCore((s) => s.settings);
   const replace = useCore((s) => s.replaceSection);
   const [filter, setFilter] = useState('');
+  const { t } = useT();
   const effective = useMemo(() => (settings ? effectiveKeybindings(settings, platform) : null), [settings]);
   if (!settings || !effective) return null;
-  const conflicts = (id: CommandId, accel: string | null) => (accel ? COMMANDS.filter((c) => c.id !== id && effective[c.id] === accel).map((c) => c.title) : []);
+  const conflicts = (id: CommandId, accel: string | null) => (accel ? COMMANDS.filter((c) => c.id !== id && effective[c.id] === accel).map((c) => t(c.title)) : []);
   const set = (id: CommandId, accel: string | null) => void replace('keybindings', { ...settings.keybindings, [id]: accel });
   const categories = [...new Set(COMMANDS.map((c) => c.category))];
   return (
     <Section
-      title="Keyboard shortcuts"
-      description="Click a shortcut and press the new keys. Esc cancels."
+      title={t('Keyboard shortcuts')}
+      description={t('Click a shortcut and press the new keys. Esc cancels.')}
       actions={
         <div className="flex gap-2">
-          <input className="ae-input !w-52" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input className="ae-input !w-52" placeholder={t('Filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
           <button className="ae-btn subtle" onClick={() => void call('settings:reset', 'keybindings')}>
-            <RotateCcw /> Reset all
+            <RotateCcw /> {t('Reset all')}
           </button>
         </div>
       }
     >
       {categories.map((cat) => {
-        const list = COMMANDS.filter((c) => c.category === cat && c.title.toLowerCase().includes(filter.toLowerCase()));
+        const list = COMMANDS.filter((c) => c.category === cat && t(c.title).toLowerCase().includes(filter.toLowerCase()));
         if (!list.length) return null;
         return (
           <div key={cat} className="mb-3">
-            <div className="text-xs uppercase tracking-wide text-muted pt-3 pb-1">{cat}</div>
+            <div className="text-xs uppercase tracking-wide text-muted pt-3 pb-1">{t(cat)}</div>
             {list.map((c) => {
               const clash = conflicts(c.id, effective[c.id]);
               return (
-                <Field key={c.id} label={c.title} hint={clash.length ? `Also used by: ${clash.join(', ')}` : undefined}>
+                <Field key={c.id} label={t(c.title)} hint={clash.length ? t('Also used by: {commands}', { commands: clash.join(', ') }) : undefined}>
                   <ShortcutRecorder value={effective[c.id]} onChange={(v) => set(c.id, v)} />
                   {settings.keybindings[c.id] !== undefined ? (
                     <button
                       className="ae-icon-btn !w-7 !h-7"
-                      aria-label="Restore default"
-                      title="Restore default"
+                      aria-label={t('Restore default')}
+                      title={t('Restore default')}
                       onClick={() => {
                         const next = { ...settings.keybindings };
                         delete next[c.id];
@@ -995,10 +1004,11 @@ function Shortcuts() {
 function Developer() {
   const settings = useCore((s) => s.settings);
   const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
   if (!settings) return null;
   return (
-    <Section title="Dev Studio" description="Adds the Dev Studio button to the toolbar. The panel has page info with SEO and Open Graph tags, console errors, speed figures, an accessibility check, temporary CSS, responsive sizes, visual comparison, colour tools and more.">
-      <Field label="Show Dev Studio">
+    <Section title="Dev Studio" description={t('Adds the Dev Studio button to the toolbar. The panel has page info with SEO and Open Graph tags, console errors, speed figures, an accessibility check, temporary CSS, responsive sizes, visual comparison, colour tools and more.')}>
+      <Field label={t('Show Dev Studio')}>
         <Toggle
           checked={settings.developer.enabled}
           onChange={(enabled) => {
@@ -1013,34 +1023,35 @@ function Developer() {
 
 function Backup() {
   const [message, setMessage] = useState<string | null>(null);
+  const { t } = useT();
   return (
-    <Section title="Import, export and reset" description={message ?? undefined}>
-      <Field label="Export all settings to a file" hint="API keys are not included.">
-        <button className="ae-btn subtle" onClick={() => void call('settings:exportToFile').then((ok) => ok && setMessage('Settings exported'))}>
-          <Upload /> Export…
+    <Section title={t('Import, export and reset')} description={message ?? undefined}>
+      <Field label={t('Export all settings to a file')} hint={t('API keys are not included.')}>
+        <button className="ae-btn subtle" onClick={() => void call('settings:exportToFile').then((ok) => ok && setMessage(t('Settings exported')))}>
+          <Upload /> {t('Export…')}
         </button>
       </Field>
-      <Field label="Import settings from a file">
+      <Field label={t('Import settings from a file')}>
         <button
           className="ae-btn subtle"
           onClick={() =>
             void call('settings:importFromFile').then(
-              (s) => s && setMessage('Settings imported'),
+              (s) => s && setMessage(t('Settings imported')),
               (e) => setMessage(errorText(e)),
             )
           }
         >
-          <Download /> Import…
+          <Download /> {t('Import…')}
         </button>
       </Field>
-      <Field label="Reset all settings" hint="Tabs, history and bookmarks are kept.">
+      <Field label={t('Reset all settings')} hint={t('Tabs, history and bookmarks are kept.')}>
         <button
           className="ae-btn danger"
           onClick={() => {
-            if (confirm('Reset all settings to their defaults?')) void call('settings:reset').then(() => setMessage('Settings reset'));
+            if (confirm(t('Reset all settings to their defaults?'))) void call('settings:reset').then(() => setMessage(t('Settings reset')));
           }}
         >
-          <RotateCcw /> Reset
+          <RotateCcw /> {t('Reset')}
         </button>
       </Field>
     </Section>
@@ -1063,6 +1074,7 @@ export default function Settings() {
   const initial = (location.hash.slice(1) as SectionId) || 'general';
   const [view, setView] = useState<SectionId>(SECTIONS.some((s) => s.id === initial) ? initial : 'general');
   const [query, setQuery] = useState('');
+  const { t } = useT();
   useEffect(() => {
     const onHash = () => {
       const id = location.hash.slice(1) as SectionId;
@@ -1072,14 +1084,14 @@ export default function Settings() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
   const View = VIEWS[view];
-  const visible = SECTIONS.filter((s) => s.title.toLowerCase().includes(query.toLowerCase()));
+  const visible = SECTIONS.filter((s) => t(s.title).toLowerCase().includes(query.toLowerCase()));
   return (
     <div className="max-w-6xl mx-auto px-6 md:px-8 py-10 grid grid-cols-1 md:grid-cols-[230px_1fr] gap-8">
       <nav className="flex flex-col gap-1 md:sticky md:top-10 h-fit">
-        <PageHeader title="Settings" />
+        <PageHeader title={t('Settings')} />
         <label className="relative mb-2">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input className="ae-input !pl-9" placeholder="Find a section" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="ae-input !pl-9" placeholder={t('Find a section')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         {visible.map((s) => (
           <button
@@ -1090,7 +1102,7 @@ export default function Settings() {
               history.replaceState(null, '', `#${s.id}`);
             }}
           >
-            <s.icon /> {s.title}
+            <s.icon /> {t(s.title)}
           </button>
         ))}
         <a className="ae-btn subtle !justify-start" href="aether://studio/">

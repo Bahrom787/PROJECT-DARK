@@ -1,6 +1,243 @@
 import type { Dictionary } from '../index';
 
 export const settings: Dictionary = {
+  // Sections
+  General: 'Основные',
+  'Interface modes': 'Режимы интерфейса',
+  'Workspaces & profiles': 'Рабочие пространства и профили',
+  'Privacy & security': 'Конфиденциальность и безопасность',
+  'AI assistant': 'ИИ-помощник',
+  'Keyboard shortcuts': 'Сочетания клавиш',
+  Developer: 'Разработчикам',
+  'Import & reset': 'Импорт и сброс',
+  'Find a section': 'Найти раздел',
+
+  // General
   'Applies to all browser pages, menus and messages. Websites are not translated.':
     'Действует на все страницы браузера, меню и сообщения. Сайты не переводятся.',
+  'On startup': 'При запуске',
+  'Restore tabs from last time': 'Восстанавливать вкладки прошлого сеанса',
+  'Home page': 'Домашняя страница',
+  'Opened by the Home button and new windows.': 'Открывается кнопкой «Домой» и в новых окнах.',
+  'Search engine': 'Поисковая система',
+  'Used by the address bar and the new tab page.': 'Используется в адресной строке и на странице новой вкладки.',
+  'Custom…': 'Своя…',
+  'Custom search address': 'Свой адрес поиска',
+  'Use %s where the search words go, e.g. https://search.example/?q=%s':
+    'Поставьте %s на место поискового запроса, например https://search.example/?q=%s',
+  'Show history and bookmark suggestions while typing': 'Предлагать историю и закладки при вводе',
+  Appearance: 'Оформление',
+  'Themes, colours, transparency, layout and more live in Aether Studio.':
+    'Темы, цвета, прозрачность, расположение и другое настраиваются в Aether Studio.',
+  'Open Aether Studio': 'Открыть Aether Studio',
+  Layout: 'Расположение',
+  'Show sidebar': 'Показывать боковую панель',
+  'Show bookmarks bar': 'Показывать панель закладок',
+  'Sidebar side': 'Сторона боковой панели',
+  Left: 'Слева',
+  Right: 'Справа',
+
+  // Interface modes
+  'Interface mode': 'Режим интерфейса',
+  'Window fullscreen, a page’s own fullscreen (like a video) and the interface mode are separate. You can always get back with Esc pressed twice or the exit shortcut.':
+    'Полноэкранный режим окна, полноэкранный режим самой страницы (например, видео) и режим интерфейса не зависят друг от друга. Вернуться можно всегда: дважды нажмите Esc или сочетание для выхода.',
+  'Exit fullscreen and restore the interface': 'Выйти из полноэкранного режима и вернуть интерфейс',
+  'Always works, in every mode.': 'Работает всегда, в любом режиме.',
+  'Reveal hidden panels': 'Показать скрытые панели',
+  'Toggle window fullscreen': 'Полноэкранный режим окна',
+  Behaviour: 'Поведение',
+  'Reveal delay': 'Задержка появления',
+  'How long the pointer rests at the screen edge before panels appear in Immersive mode.':
+    'Сколько указатель должен пробыть у края экрана, прежде чем в режиме погружения появятся панели.',
+  '{value} ms': '{value} мс',
+  'Edge sensitivity': 'Чувствительность края',
+  'Panel opacity': 'Непрозрачность панелей',
+  Animation: 'Анимация',
+  Slide: 'Сдвиг',
+  Fade: 'Растворение',
+  Scale: 'Масштаб',
+  'Remember the mode for each site': 'Запоминать режим для каждого сайта',
+  'Restore the standard interface after leaving window fullscreen':
+    'Возвращать обычный интерфейс после выхода из полноэкранного режима окна',
+  'Show a reminder of how to exit': 'Напоминать, как выйти',
+  'Custom presets': 'Свои наборы',
+  'New preset': 'Новый набор',
+  'Add preset': 'Добавить набор',
+  Preset: 'Набор',
+  'Use now': 'Включить',
+  'Delete preset': 'Удалить набор',
+  'Show tabs': 'Показывать вкладки',
+  'Show address bar': 'Показывать адресную строку',
+  'Hide panels until revealed': 'Скрывать панели до вызова',
+  'Floating panels': 'Плавающие панели',
+  'Also enter window fullscreen': 'Также включать полноэкранный режим окна',
+  'Reveal from edges': 'Показывать от краёв',
+  top: 'сверху',
+  bottom: 'снизу',
+  left: 'слева',
+  right: 'справа',
+  Hotkey: 'Сочетание клавиш',
+  'Remembered sites': 'Запомненные сайты',
+  'Forget {host}': 'Забыть {host}',
+
+  // Workspaces and profiles
+  Workspaces: 'Рабочие пространства',
+  'Each workspace keeps its own tabs, groups, colour, icon and, if you like, theme.':
+    'У каждого рабочего пространства свои вкладки, группы, цвет, значок и, если хотите, тема.',
+  'Add from template': 'Добавить из шаблона',
+  'Add from template…': 'Добавить из шаблона…',
+  'Workspace {n}': 'Пространство {n}',
+  'Add workspace': 'Добавить пространство',
+  Icon: 'Значок',
+  'Workspace colour': 'Цвет пространства',
+  Theme: 'Тема',
+  'Global theme': 'Общая тема',
+  Profile: 'Профиль',
+  '{n} tabs': { one: '{n} вкладка', few: '{n} вкладки', many: '{n} вкладок', other: '{n} вкладки' },
+  'Save these tabs as a set': 'Сохранить эти вкладки как набор',
+  'Save tabs of {name}': 'Сохранить вкладки «{name}»',
+  'Archive: keep the tabs as a set and close the workspace': 'В архив: сохранить вкладки как набор и закрыть пространство',
+  'Archive {name}': 'Отправить «{name}» в архив',
+  'Delete {name}': 'Удалить «{name}»',
+  'Changing a workspace’s profile applies to tabs opened afterwards. Tabs that are already open keep their session.':
+    'Новый профиль пространства действует для вкладок, открытых после изменения. Уже открытые вкладки сохраняют свой сеанс.',
+  Profiles: 'Профили',
+  'Profiles keep cookies, logins, cache and site storage completely separate.':
+    'В профилях файлы cookie, входы в аккаунты, кеш и данные сайтов хранятся полностью раздельно.',
+  'Clear data': 'Очистить данные',
+  'New profile name': 'Название нового профиля',
+  'Add profile': 'Добавить профиль',
+
+  // Saved and archived tabs
+  'Saved and archived tabs': 'Сохранённые и архивные вкладки',
+  'A saved set keeps the addresses, titles and pins of a workspace’s tabs. Cookies and logins stay in the profile, and a set opens again in the profile it came from.':
+    'Сохранённый набор хранит адреса, заголовки и закрепление вкладок пространства. Файлы cookie и входы в аккаунты остаются в профиле, а набор снова открывается в том же профиле.',
+  'Default (profile was deleted)': 'По умолчанию (профиль удалён)',
+  'Imported {n} spaces as saved sets.': {
+    one: '{n} пространство импортировано как сохранённый набор.',
+    few: '{n} пространства импортированы как сохранённые наборы.',
+    many: '{n} пространств импортировано как сохранённые наборы.',
+    other: '{n} пространства импортированы как сохранённые наборы.',
+  },
+  'Spaces exported.': 'Пространства экспортированы.',
+  'Search saved sets by name, page title or address': 'Искать наборы по названию, заголовку страницы или адресу',
+  'Search saved sets': 'Поиск по сохранённым наборам',
+  'No saved sets match.': 'Подходящих наборов нет.',
+  'Nothing saved yet. Use the save or archive button on a workspace.':
+    'Пока ничего не сохранено. Нажмите кнопку сохранения или архива у рабочего пространства.',
+  'Set name': 'Название набора',
+  archived: 'в архиве',
+  'Open as workspace': 'Открыть как пространство',
+  'Delete saved set {name}': 'Удалить сохранённый набор «{name}»',
+
+  // Privacy and security
+  Privacy: 'Конфиденциальность',
+  'Ask sites not to sell or share my data': 'Просить сайты не продавать и не передавать мои данные',
+  'Sends the Global Privacy Control signal.': 'Отправляет сигнал Global Privacy Control.',
+  'Warn before opening sites without HTTPS': 'Предупреждать перед открытием сайтов без HTTPS',
+  'Clear cookies and site data when Aether closes': 'Удалять файлы cookie и данные сайтов при закрытии Aether',
+  'Cookies and cached files': 'Файлы cookie и кеш',
+  Cookies: 'Файлы cookie',
+  '{n} cookies stored': {
+    one: 'Сохранён {n} файл cookie',
+    few: 'Сохранено {n} файла cookie',
+    many: 'Сохранено {n} файлов cookie',
+    other: 'Сохранено {n} файла cookie',
+  },
+  'Clear cookies': 'Удалить файлы cookie',
+  'Cookies cleared': 'Файлы cookie удалены',
+  'Cached images and files': 'Изображения и файлы в кеше',
+  'Clear cache': 'Очистить кеш',
+  'Cache cleared': 'Кеш очищен',
+  'Browsing history': 'История просмотров',
+  'Manage history': 'Управлять историей',
+  'Site permissions': 'Разрешения сайтов',
+  'Sites ask before using your camera, microphone, location or notifications. Your answers are listed here.':
+    'Сайты спрашивают, прежде чем использовать камеру, микрофон, местоположение или уведомления. Здесь собраны ваши ответы.',
+  'Reset all': 'Сбросить всё',
+  'No saved permissions.': 'Сохранённых разрешений нет.',
+  Allow: 'Разрешить',
+  Block: 'Блокировать',
+  Ask: 'Спрашивать',
+  'Protections that are always on': 'Защита, которая включена всегда',
+  'Web pages run in Chromium’s sandbox with context isolation and no Node.js access.':
+    'Веб-страницы работают в песочнице Chromium с изоляцией контекста и без доступа к Node.js.',
+  'Certificate errors stop the page; Aether has no option to ignore them.':
+    'Ошибка сертификата останавливает загрузку страницы; игнорировать такие ошибки в Aether нельзя.',
+  'Pop-ups and new windows can only open web addresses, never local programs.':
+    'Всплывающие и новые окна могут открывать только веб-адреса, но не программы на компьютере.',
+  'API keys are encrypted with your system keychain.': 'Ключи API шифруются системным хранилищем ключей.',
+
+  // Downloads
+  'Ask where to save each file': 'Спрашивать, куда сохранять каждый файл',
+  'Download folder': 'Папка для загрузок',
+  'Your system Downloads folder': 'Системная папка «Загрузки»',
+  'Use default': 'Использовать стандартную',
+
+  // AI assistant
+  'You pick the provider and the model. Aether only sends what you type, and a page’s text only when you choose to include it.':
+    'Провайдера и модель выбираете вы. Aether отправляет только то, что вы ввели, а текст страницы — только если вы сами решите его добавить.',
+  'Ask before sending page content off this computer': 'Спрашивать перед отправкой содержимого страницы за пределы компьютера',
+  'Applies to servers on your private network (for example your home PC over Tailscale) and on the internet. A server on this computer keeps everything here.':
+    'Касается серверов в вашей частной сети (например, домашнего ПК через Tailscale) и в интернете. Сервер на этом компьютере оставляет всё здесь.',
+  'Longest page text to send': 'Наибольший объём текста страницы для отправки',
+  '{n} characters': { one: '{n} символ', few: '{n} символа', many: '{n} символов', other: '{n} символа' },
+  'System encryption is not available, so API keys cannot be stored on this computer.':
+    'Системное шифрование недоступно, поэтому ключи API нельзя хранить на этом компьютере.',
+  Connections: 'Подключения',
+  'Find local servers': 'Найти локальные серверы',
+  'Add provider': 'Добавить провайдера',
+  'Add provider…': 'Добавить провайдера…',
+  'No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
+    'Ни один сервер LM Studio, Ollama или llama.cpp не ответил на стандартных портах этого компьютера.',
+  '{name} at {address}': '{name} по адресу {address}',
+  '{n} models': { one: '{n} модель', few: '{n} модели', many: '{n} моделей', other: '{n} модели' },
+  Added: 'Добавлен',
+  'No providers yet.': 'Провайдеров пока нет.',
+  'Use this provider': 'Использовать этого провайдера',
+  'Remove {name}': 'Убрать «{name}»',
+  'Server address': 'Адрес сервера',
+  Model: 'Модель',
+  'Choose a model': 'Выберите модель',
+  'Checking…': 'Проверка…',
+  'Check connection': 'Проверить подключение',
+  'Time limits (seconds):': 'Ограничения времени (в секундах):',
+  Connect: 'Подключение',
+  'First token': 'Первый токен',
+  'Pause in answer': 'Пауза в ответе',
+  '{label} time limit in seconds': 'Ограничение времени «{label}» в секундах',
+  'Key saved. Type a new one to replace it.': 'Ключ сохранён. Введите новый, чтобы заменить его.',
+  'API key': 'Ключ API',
+  'API token (only if LM Studio requires authentication)': 'Токен API (только если LM Studio требует аутентификацию)',
+  'API key (optional)': 'Ключ API (необязательно)',
+  'Save key': 'Сохранить ключ',
+  'Remove key': 'Удалить ключ',
+
+  // Keyboard shortcuts
+  'Click a shortcut and press the new keys. Esc cancels.': 'Нажмите на сочетание и введите новые клавиши. Esc — отмена.',
+  Filter: 'Фильтр',
+  'Press keys…': 'Нажмите клавиши…',
+  'Not set': 'Не задано',
+  'Clear shortcut': 'Удалить сочетание',
+  'Also used by: {commands}': 'Также используется: {commands}',
+  'Restore default': 'Вернуть по умолчанию',
+
+  // Developer
+  'Adds the Dev Studio button to the toolbar. The panel has page info with SEO and Open Graph tags, console errors, speed figures, an accessibility check, temporary CSS, responsive sizes, visual comparison, colour tools and more.':
+    'Добавляет кнопку Dev Studio на панель инструментов. На панели — сведения о странице с тегами SEO и Open Graph, ошибки консоли, показатели скорости, проверка доступности, временный CSS, адаптивные размеры, визуальное сравнение, инструменты для цвета и многое другое.',
+  'Show Dev Studio': 'Показывать Dev Studio',
+
+  // Import, export and reset
+  'Import, export and reset': 'Импорт, экспорт и сброс',
+  'Export all settings to a file': 'Экспортировать все настройки в файл',
+  'API keys are not included.': 'Ключи API не включаются.',
+  'Export…': 'Экспорт…',
+  'Settings exported': 'Настройки экспортированы',
+  'Import settings from a file': 'Импортировать настройки из файла',
+  'Import…': 'Импорт…',
+  'Settings imported': 'Настройки импортированы',
+  'Reset all settings': 'Сбросить все настройки',
+  'Tabs, history and bookmarks are kept.': 'Вкладки, история и закладки сохранятся.',
+  'Reset all settings to their defaults?': 'Сбросить все настройки до значений по умолчанию?',
+  'Settings reset': 'Настройки сброшены',
 };

@@ -1,6 +1,233 @@
 import type { Dictionary } from '../index';
 
 export const settings: Dictionary = {
+  // Sections
+  General: 'Umumiy',
+  'Interface modes': 'Interfeys rejimlari',
+  'Workspaces & profiles': 'Ish maydonlari va profillar',
+  'Privacy & security': 'Maxfiylik va xavfsizlik',
+  'AI assistant': 'AI yordamchi',
+  'Keyboard shortcuts': 'Tezkor tugmalar',
+  Developer: 'Dasturchilar uchun',
+  'Import & reset': 'Import va tiklash',
+  'Find a section': 'Boʻlimni topish',
+
+  // General
   'Applies to all browser pages, menus and messages. Websites are not translated.':
     'Brauzerning barcha sahifalari, menyulari va xabarlariga taʼsir qiladi. Saytlar tarjima qilinmaydi.',
+  'On startup': 'Ishga tushganda',
+  'Restore tabs from last time': 'Oldingi seans varaqlarini tiklash',
+  'Home page': 'Bosh sahifa',
+  'Opened by the Home button and new windows.': '«Bosh sahifa» tugmasi va yangi oynalarda ochiladi.',
+  'Search engine': 'Qidiruv tizimi',
+  'Used by the address bar and the new tab page.': 'Manzil satri va yangi varaq sahifasida ishlatiladi.',
+  'Custom…': 'Maxsus…',
+  'Custom search address': 'Maxsus qidiruv manzili',
+  'Use %s where the search words go, e.g. https://search.example/?q=%s':
+    'Qidiruv soʻzlari turadigan joyga %s qoʻying, masalan https://search.example/?q=%s',
+  'Show history and bookmark suggestions while typing': 'Yozayotganda tarix va xatchoʻplardan takliflar koʻrsatish',
+  Appearance: 'Koʻrinish',
+  'Themes, colours, transparency, layout and more live in Aether Studio.':
+    'Mavzular, ranglar, shaffoflik, joylashuv va boshqalar Aether Studioʼda sozlanadi.',
+  'Open Aether Studio': 'Aether Studioʼni ochish',
+  Layout: 'Joylashuv',
+  'Show sidebar': 'Yon panelni koʻrsatish',
+  'Show bookmarks bar': 'Xatchoʻplar panelini koʻrsatish',
+  'Sidebar side': 'Yon panel tomoni',
+  Left: 'Chapda',
+  Right: 'Oʻngda',
+
+  // Interface modes
+  'Interface mode': 'Interfeys rejimi',
+  'Window fullscreen, a page’s own fullscreen (like a video) and the interface mode are separate. You can always get back with Esc pressed twice or the exit shortcut.':
+    'Oynaning toʻliq ekrani, sahifaning oʻz toʻliq ekrani (masalan, video) va interfeys rejimi bir-biridan alohida. Esc tugmasini ikki marta bosib yoki chiqish tugmalari bilan har doim qaytishingiz mumkin.',
+  'Exit fullscreen and restore the interface': 'Toʻliq ekrandan chiqish va interfeysni tiklash',
+  'Always works, in every mode.': 'Har doim, istalgan rejimda ishlaydi.',
+  'Reveal hidden panels': 'Yashirin panellarni koʻrsatish',
+  'Toggle window fullscreen': 'Oynani toʻliq ekranga oʻtkazish',
+  Behaviour: 'Xatti-harakat',
+  'Reveal delay': 'Paydo boʻlish kechikishi',
+  'How long the pointer rests at the screen edge before panels appear in Immersive mode.':
+    'Chuqur rejimda panellar paydo boʻlishi uchun koʻrsatkich ekran chetida qancha turishi kerakligi.',
+  '{value} ms': '{value} ms',
+  'Edge sensitivity': 'Chet sezgirligi',
+  'Panel opacity': 'Panellar xiraligi',
+  Animation: 'Animatsiya',
+  Slide: 'Siljish',
+  Fade: 'Erish',
+  Scale: 'Kattalashish',
+  'Remember the mode for each site': 'Har bir sayt uchun rejimni eslab qolish',
+  'Restore the standard interface after leaving window fullscreen':
+    'Oynaning toʻliq ekranidan chiqqach odatiy interfeysni tiklash',
+  'Show a reminder of how to exit': 'Qanday chiqishni eslatib turish',
+  'Custom presets': 'Maxsus toʻplamlar',
+  'New preset': 'Yangi toʻplam',
+  'Add preset': 'Toʻplam qoʻshish',
+  Preset: 'Toʻplam',
+  'Use now': 'Hozir yoqish',
+  'Delete preset': 'Toʻplamni oʻchirish',
+  'Show tabs': 'Varaqlarni koʻrsatish',
+  'Show address bar': 'Manzil satrini koʻrsatish',
+  'Hide panels until revealed': 'Panellarni chaqirilguncha yashirish',
+  'Floating panels': 'Suzuvchi panellar',
+  'Also enter window fullscreen': 'Oynani ham toʻliq ekranga oʻtkazish',
+  'Reveal from edges': 'Chetlardan koʻrsatish',
+  top: 'yuqorida',
+  bottom: 'pastda',
+  left: 'chapda',
+  right: 'oʻngda',
+  Hotkey: 'Tezkor tugma',
+  'Remembered sites': 'Eslab qolingan saytlar',
+  'Forget {host}': '{host} saytini unutish',
+
+  // Workspaces and profiles
+  Workspaces: 'Ish maydonlari',
+  'Each workspace keeps its own tabs, groups, colour, icon and, if you like, theme.':
+    'Har bir ish maydonining oʻz varaqlari, guruhlari, rangi, belgisi va xohlasangiz, mavzusi boʻladi.',
+  'Add from template': 'Shablondan qoʻshish',
+  'Add from template…': 'Shablondan qoʻshish…',
+  'Workspace {n}': 'Ish maydoni {n}',
+  'Add workspace': 'Ish maydoni qoʻshish',
+  Icon: 'Belgi',
+  'Workspace colour': 'Ish maydoni rangi',
+  Theme: 'Mavzu',
+  'Global theme': 'Umumiy mavzu',
+  Profile: 'Profil',
+  '{n} tabs': '{n} ta varaq',
+  'Save these tabs as a set': 'Bu varaqlarni toʻplam sifatida saqlash',
+  'Save tabs of {name}': '«{name}» varaqlarini saqlash',
+  'Archive: keep the tabs as a set and close the workspace': 'Arxivlash: varaqlarni toʻplam sifatida saqlab, ish maydonini yopish',
+  'Archive {name}': '«{name}»ni arxivlash',
+  'Delete {name}': '«{name}»ni oʻchirish',
+  'Changing a workspace’s profile applies to tabs opened afterwards. Tabs that are already open keep their session.':
+    'Ish maydoni profilini oʻzgartirish keyin ochilgan varaqlarga taʼsir qiladi. Allaqachon ochiq varaqlar oʻz seansini saqlab qoladi.',
+  Profiles: 'Profillar',
+  'Profiles keep cookies, logins, cache and site storage completely separate.':
+    'Profillar cookie fayllari, hisobga kirishlar, kesh va sayt maʼlumotlarini butunlay alohida saqlaydi.',
+  'Clear data': 'Maʼlumotlarni tozalash',
+  'New profile name': 'Yangi profil nomi',
+  'Add profile': 'Profil qoʻshish',
+
+  // Saved and archived tabs
+  'Saved and archived tabs': 'Saqlangan va arxivlangan varaqlar',
+  'A saved set keeps the addresses, titles and pins of a workspace’s tabs. Cookies and logins stay in the profile, and a set opens again in the profile it came from.':
+    'Saqlangan toʻplam ish maydoni varaqlarining manzillari, sarlavhalari va mahkamlanganini saqlaydi. Cookie fayllari va hisobga kirishlar profilda qoladi, toʻplam esa oʻzi kelgan profilda qayta ochiladi.',
+  'Default (profile was deleted)': 'Standart (profil oʻchirilgan)',
+  'Imported {n} spaces as saved sets.': '{n} ta ish maydoni saqlangan toʻplam sifatida import qilindi.',
+  'Spaces exported.': 'Ish maydonlari eksport qilindi.',
+  'Search saved sets by name, page title or address': 'Toʻplamlarni nomi, sahifa sarlavhasi yoki manzili boʻyicha qidirish',
+  'Search saved sets': 'Saqlangan toʻplamlardan qidirish',
+  'No saved sets match.': 'Mos toʻplam topilmadi.',
+  'Nothing saved yet. Use the save or archive button on a workspace.':
+    'Hali hech narsa saqlanmagan. Ish maydonidagi saqlash yoki arxivlash tugmasini bosing.',
+  'Set name': 'Toʻplam nomi',
+  archived: 'arxivda',
+  'Open as workspace': 'Ish maydoni sifatida ochish',
+  'Delete saved set {name}': '«{name}» saqlangan toʻplamini oʻchirish',
+
+  // Privacy and security
+  Privacy: 'Maxfiylik',
+  'Ask sites not to sell or share my data': 'Saytlardan maʼlumotlarimni sotmaslik va ulashmaslikni soʻrash',
+  'Sends the Global Privacy Control signal.': 'Global Privacy Control signalini yuboradi.',
+  'Warn before opening sites without HTTPS': 'HTTPSʼsiz saytlarni ochishdan oldin ogohlantirish',
+  'Clear cookies and site data when Aether closes': 'Aether yopilganda cookie fayllari va sayt maʼlumotlarini tozalash',
+  'Cookies and cached files': 'Cookie fayllari va kesh',
+  Cookies: 'Cookie fayllari',
+  '{n} cookies stored': '{n} ta cookie saqlangan',
+  'Clear cookies': 'Cookie fayllarini tozalash',
+  'Cookies cleared': 'Cookie fayllari tozalandi',
+  'Cached images and files': 'Keshdagi rasmlar va fayllar',
+  'Clear cache': 'Keshni tozalash',
+  'Cache cleared': 'Kesh tozalandi',
+  'Browsing history': 'Koʻrish tarixi',
+  'Manage history': 'Tarixni boshqarish',
+  'Site permissions': 'Sayt ruxsatlari',
+  'Sites ask before using your camera, microphone, location or notifications. Your answers are listed here.':
+    'Saytlar kamera, mikrofon, joylashuv yoki bildirishnomalardan foydalanishdan oldin soʻraydi. Javoblaringiz shu yerda.',
+  'Reset all': 'Hammasini tiklash',
+  'No saved permissions.': 'Saqlangan ruxsatlar yoʻq.',
+  Allow: 'Ruxsat berish',
+  Block: 'Bloklash',
+  Ask: 'Soʻrash',
+  'Protections that are always on': 'Har doim yoqiq himoya',
+  'Web pages run in Chromium’s sandbox with context isolation and no Node.js access.':
+    'Veb-sahifalar Chromium qum qutisida kontekst izolyatsiyasi bilan va Node.jsʼga kirishsiz ishlaydi.',
+  'Certificate errors stop the page; Aether has no option to ignore them.':
+    'Sertifikat xatosi sahifani toʻxtatadi; Aetherʼda uni eʼtiborsiz qoldirib boʻlmaydi.',
+  'Pop-ups and new windows can only open web addresses, never local programs.':
+    'Qalqib chiquvchi va yangi oynalar faqat veb-manzillarni ochadi, kompyuterdagi dasturlarni hech qachon.',
+  'API keys are encrypted with your system keychain.': 'API kalitlari tizimning kalitlar omborida shifrlanadi.',
+
+  // Downloads
+  'Ask where to save each file': 'Har bir faylni qayerga saqlashni soʻrash',
+  'Download folder': 'Yuklanmalar jildi',
+  'Your system Downloads folder': 'Tizimdagi «Yuklanmalar» jildi',
+  'Use default': 'Standartini ishlatish',
+
+  // AI assistant
+  'You pick the provider and the model. Aether only sends what you type, and a page’s text only when you choose to include it.':
+    'Provayder va modelni oʻzingiz tanlaysiz. Aether faqat siz yozgan narsani, sahifa matnini esa faqat oʻzingiz qoʻshishni tanlaganingizda yuboradi.',
+  'Ask before sending page content off this computer': 'Sahifa mazmunini bu kompyuterdan tashqariga yuborishdan oldin soʻrash',
+  'Applies to servers on your private network (for example your home PC over Tailscale) and on the internet. A server on this computer keeps everything here.':
+    'Shaxsiy tarmogʻingizdagi (masalan, Tailscale orqali uy kompyuteringiz) va internetdagi serverlarga taʼsir qiladi. Bu kompyuterdagi server hamma narsani shu yerda saqlaydi.',
+  'Longest page text to send': 'Yuboriladigan sahifa matnining eng katta hajmi',
+  '{n} characters': '{n} ta belgi',
+  'System encryption is not available, so API keys cannot be stored on this computer.':
+    'Tizim shifrlashi mavjud emas, shuning uchun API kalitlarini bu kompyuterda saqlab boʻlmaydi.',
+  Connections: 'Ulanishlar',
+  'Find local servers': 'Mahalliy serverlarni topish',
+  'Add provider': 'Provayder qoʻshish',
+  'Add provider…': 'Provayder qoʻshish…',
+  'No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
+    'Bu kompyuterning odatiy portlarida birorta LM Studio, Ollama yoki llama.cpp serveri javob bermadi.',
+  '{name} at {address}': '{name}, manzil: {address}',
+  '{n} models': '{n} ta model',
+  Added: 'Qoʻshilgan',
+  'No providers yet.': 'Hali provayderlar yoʻq.',
+  'Use this provider': 'Shu provayderdan foydalanish',
+  'Remove {name}': '«{name}»ni olib tashlash',
+  'Server address': 'Server manzili',
+  Model: 'Model',
+  'Choose a model': 'Modelni tanlang',
+  'Checking…': 'Tekshirilmoqda…',
+  'Check connection': 'Ulanishni tekshirish',
+  'Time limits (seconds):': 'Vaqt chegaralari (soniyada):',
+  Connect: 'Ulanish',
+  'First token': 'Birinchi token',
+  'Pause in answer': 'Javobdagi pauza',
+  '{label} time limit in seconds': '«{label}» vaqt chegarasi, soniyada',
+  'Key saved. Type a new one to replace it.': 'Kalit saqlangan. Almashtirish uchun yangisini kiriting.',
+  'API key': 'API kaliti',
+  'API token (only if LM Studio requires authentication)': 'API tokeni (faqat LM Studio autentifikatsiya talab qilsa)',
+  'API key (optional)': 'API kaliti (ixtiyoriy)',
+  'Save key': 'Kalitni saqlash',
+  'Remove key': 'Kalitni oʻchirish',
+
+  // Keyboard shortcuts
+  'Click a shortcut and press the new keys. Esc cancels.': 'Tugmalar birikmasini bosing va yangi tugmalarni kiriting. Esc — bekor qilish.',
+  Filter: 'Filtr',
+  'Press keys…': 'Tugmalarni bosing…',
+  'Not set': 'Belgilanmagan',
+  'Clear shortcut': 'Tugmalar birikmasini oʻchirish',
+  'Also used by: {commands}': 'Bunda ham ishlatiladi: {commands}',
+  'Restore default': 'Standartga qaytarish',
+
+  // Developer
+  'Adds the Dev Studio button to the toolbar. The panel has page info with SEO and Open Graph tags, console errors, speed figures, an accessibility check, temporary CSS, responsive sizes, visual comparison, colour tools and more.':
+    'Asboblar paneliga Dev Studio tugmasini qoʻshadi. Panelda SEO va Open Graph teglari bilan sahifa maʼlumotlari, konsol xatolari, tezlik koʻrsatkichlari, qulaylik tekshiruvi, vaqtinchalik CSS, moslashuvchan oʻlchamlar, vizual taqqoslash, rang vositalari va boshqalar bor.',
+  'Show Dev Studio': 'Dev Studioʼni koʻrsatish',
+
+  // Import, export and reset
+  'Import, export and reset': 'Import, eksport va tiklash',
+  'Export all settings to a file': 'Barcha sozlamalarni faylga eksport qilish',
+  'API keys are not included.': 'API kalitlari kiritilmaydi.',
+  'Export…': 'Eksport…',
+  'Settings exported': 'Sozlamalar eksport qilindi',
+  'Import settings from a file': 'Sozlamalarni fayldan import qilish',
+  'Import…': 'Import…',
+  'Settings imported': 'Sozlamalar import qilindi',
+  'Reset all settings': 'Barcha sozlamalarni tiklash',
+  'Tabs, history and bookmarks are kept.': 'Varaqlar, tarix va xatchoʻplar saqlanib qoladi.',
+  'Reset all settings to their defaults?': 'Barcha sozlamalar standart qiymatlarga qaytarilsinmi?',
+  'Settings reset': 'Sozlamalar tiklandi',
 };
