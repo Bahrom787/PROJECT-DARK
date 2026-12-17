@@ -160,9 +160,27 @@ export class AppDatabase {
 
   constructor(private readonly path: string) {
     this.db = new DatabaseSync(path);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
-    this.migrate();
-    this.db.exec('PRAGMA foreign_keys = ON;');
+    try {
+      // Check the version before anything writes to the file: a database from a newer Aether
+      // is left exactly as it is.
+      this.refuseNewer();
+      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
+      this.migrate();
+      this.db.exec('PRAGMA foreign_keys = ON;');
+    } catch (error) {
+      // Release the file, so it is not left locked (on Windows it could not be moved or restored).
+      this.db.close();
+      this.closed = true;
+      throw error;
+    }
+  }
+
+  private refuseNewer(): void {
+    const current = this.version;
+    if (current > MIGRATIONS.length) {
+      // Written by a newer Aether. Do not touch it: an older build could damage it.
+      throw new Error(`The profile database is from a newer version of Aether (schema ${current}).`);
+    }
   }
 
   get version(): number {
@@ -171,10 +189,7 @@ export class AppDatabase {
 
   private migrate(): void {
     const current = this.version;
-    if (current > MIGRATIONS.length) {
-      // Written by a newer Aether. Do not touch it: an older build could damage it.
-      throw new Error(`The profile database is from a newer version of Aether (schema ${current}).`);
-    }
+    this.refuseNewer();
     if (current > 0 && current < MIGRATIONS.length && this.path !== ':memory:') {
       // Keep a copy of the data as it was before the upgrade, next to the database.
       const target = `${this.path}.backup-v${current}`;

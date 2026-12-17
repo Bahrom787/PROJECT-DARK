@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({
@@ -124,7 +125,7 @@ describe('argument validation', () => {
 
 describe('aether:// file serving', () => {
   it('stays inside its folder', () => {
-    expect(safeJoin('/srv/app', 'index.html')).toBe('/srv/app/index.html');
+    expect(safeJoin('/srv/app', 'index.html')).toBe(join('/srv/app', 'index.html'));
     expect(safeJoin('/srv/app', '../secret')).toBeNull();
     expect(safeJoin('/srv/app', '%2e%2e/%2e%2e/etc/passwd')).toBeNull();
     expect(safeJoin('/srv/app', 'a%00.html')).toBeNull();

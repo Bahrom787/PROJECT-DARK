@@ -1,4 +1,5 @@
 /** Bookmarks (tags, favorites, duplicates, HTML import and export), history filters and download helpers. */
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppDatabase } from '../../src/main/db/database';
 import { BookmarkManager, BOOKMARKS_BAR_ID, OTHER_BOOKMARKS_ID } from '../../src/main/managers/bookmark-manager';
@@ -200,7 +201,8 @@ describe('downloads', () => {
   });
 
   it('names a file that already exists with a number', () => {
-    const taken = new Set(['/d/a.zip', '/d/a (1).zip']);
-    expect(uniquePath('/d', 'a.zip', (p) => taken.has(p))).toBe('/d/a (2).zip');
+    // Built with path.join, so the test holds on Windows too, where the separator is a backslash.
+    const taken = new Set([join('/d', 'a.zip'), join('/d', 'a (1).zip')]);
+    expect(uniquePath('/d', 'a.zip', (p) => taken.has(p))).toBe(join('/d', 'a (2).zip'));
   });
 });
