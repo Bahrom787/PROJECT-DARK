@@ -3,24 +3,33 @@ import { ChevronDown, ChevronRight, Download, Folder, FolderPlus, MessageSquare,
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ChatFolder, ChatSummary } from '@shared/ai-chat';
 import { call, on } from '../api';
+import { useT } from '../i18n';
 
 export function useChatList(query: string) {
   const [data, setData] = useState<{ chats: ChatSummary[]; folders: ChatFolder[] }>({ chats: [], folders: [] });
   useEffect(() => {
     let alive = true;
     const load = () => void call('chats:list', query).then((d) => alive && setData(d));
-    const t = setTimeout(load, query ? 150 : 0);
+    const timer = setTimeout(load, query ? 150 : 0);
     const off = on('chats:changed', load);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
       off();
     };
   }, [query]);
   return data;
 }
 
+/** Titles Aether gave by itself (stored in English) are shown in the interface language. */
+function useShownTitle() {
+  const { t } = useT();
+  return (title: string) => (title === 'New chat' ? t('New chat') : title === 'Untitled chat' ? t('Untitled chat') : title);
+}
+
 function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSummary; folders: ChatFolder[]; active: boolean; onOpen: () => void; onDeleted: () => void }) {
+  const { t } = useT();
+  const shown = useShownTitle()(chat.title);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(chat.title);
   const [confirm, setConfirm] = useState(false);
@@ -28,11 +37,11 @@ function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSumma
   return (
     <div className={`rounded-[var(--ae-radius-sm)] ${active ? 'bg-[var(--ae-accent-soft)]' : 'hover:bg-[var(--ae-raised)]'}`}>
       <div className="flex items-center gap-1 pl-2 pr-1 h-8 group">
-        <button className="flex-1 min-w-0 text-left text-[12.5px] truncate flex items-center gap-1.5" onClick={onOpen} title={chat.title} aria-current={active ? 'true' : undefined}>
+        <button className="flex-1 min-w-0 text-left text-[12.5px] truncate flex items-center gap-1.5" onClick={onOpen} title={shown} aria-current={active ? 'true' : undefined}>
           {chat.pinned ? <Pin size={11} className="shrink-0 text-[var(--ae-accent)]" /> : null}
-          <span className="truncate">{chat.title}</span>
+          <span className="truncate">{shown}</span>
         </button>
-        <button className="ae-icon-btn !w-6 !h-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Actions for ${chat.title}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button className="ae-icon-btn !w-6 !h-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={t('Actions for {title}', { title: shown })} aria-expanded={open} onClick={() => setOpen(!open)}>
           <MoreHorizontal size={13} />
         </button>
       </div>
@@ -46,25 +55,25 @@ function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSumma
               void call('chats:update', chat.id, { title });
             }}
           >
-            <input className="ae-input !h-7 !text-[11.5px] flex-1" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Chat name" maxLength={200} />
+            <input className="ae-input !h-7 !text-[11.5px] flex-1" value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('Chat name')} maxLength={200} />
             <button className="ae-btn subtle !h-7 text-[11px]" type="submit" disabled={!title.trim() || title === chat.title}>
-              Rename
+              {t('Rename')}
             </button>
           </form>
           <div className="flex gap-1 flex-wrap">
             <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => void call('chats:update', chat.id, { pinned: !chat.pinned })}>
-              {chat.pinned ? <PinOff size={12} /> : <Pin size={12} />} {chat.pinned ? 'Unpin' : 'Pin'}
+              {chat.pinned ? <PinOff size={12} /> : <Pin size={12} />} {chat.pinned ? t('Unpin') : t('Pin')}
             </button>
             <select
               className="ae-input !h-7 !text-[11px] !w-auto"
               value={chat.folderId ?? ''}
-              aria-label="Folder"
+              aria-label={t('Folder')}
               onChange={(e) => void call('chats:update', chat.id, { folderId: e.target.value || null })}
             >
-              <option value="">No folder</option>
+              <option value="">{t('No folder')}</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name}
+                  {f.name === 'Folder' ? t('Folder') : f.name}
                 </option>
               ))}
             </select>
@@ -72,7 +81,7 @@ function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSumma
               <Download size={12} /> Markdown
             </button>
             <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => void call('chats:export', chat.id, 'txt')}>
-              <Download size={12} /> Text
+              <Download size={12} /> {t('Text')}
             </button>
             {confirm ? (
               <button
@@ -81,11 +90,11 @@ function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSumma
                   void call('chats:delete', chat.id).then(onDeleted);
                 }}
               >
-                <Trash2 size={12} /> Delete for good
+                <Trash2 size={12} /> {t('Delete for good')}
               </button>
             ) : (
               <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => setConfirm(true)}>
-                <Trash2 size={12} /> Delete
+                <Trash2 size={12} /> {t('Delete')}
               </button>
             )}
           </div>
@@ -96,6 +105,7 @@ function ChatRow({ chat, folders, active, onOpen, onDeleted }: { chat: ChatSumma
 }
 
 function FolderGroup({ folder, children, count }: { folder: ChatFolder; children: ReactNode; count: number }) {
+  const { t } = useT();
   const [open, setOpen] = useState(true);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(folder.name);
@@ -105,7 +115,8 @@ function FolderGroup({ folder, children, count }: { folder: ChatFolder; children
         <button className="flex items-center gap-1 flex-1 min-w-0" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           <Folder size={12} />
-          {editing ? null : <span className="truncate">{folder.name}</span>}
+          {/* "Folder" is the name Aether stores for a folder left without one. */}
+          {editing ? null : <span className="truncate">{folder.name === 'Folder' ? t('Folder') : folder.name}</span>}
           <span className="tabular-nums">({count})</span>
         </button>
         {editing ? (
@@ -116,15 +127,19 @@ function FolderGroup({ folder, children, count }: { folder: ChatFolder; children
               void call('chats:folderRename', folder.id, name).then(() => setEditing(false));
             }}
           >
-            <input className="ae-input !h-6 !text-[11px] w-28" value={name} onChange={(e) => setName(e.target.value)} aria-label="Folder name" autoFocus />
+            <input className="ae-input !h-6 !text-[11px] w-28" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Folder name')} autoFocus />
           </form>
         ) : (
           <>
             <button className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px]" onClick={() => setEditing(true)}>
-              Rename
+              {t('Rename')}
             </button>
-            <button className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px]" title="Delete the folder; its chats are kept" onClick={() => void call('chats:folderDelete', folder.id)}>
-              Delete
+            <button
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px]"
+              title={t('Delete the folder; its chats are kept')}
+              onClick={() => void call('chats:folderDelete', folder.id)}
+            >
+              {t('Delete')}
             </button>
           </>
         )}
@@ -135,6 +150,7 @@ function FolderGroup({ folder, children, count }: { folder: ChatFolder; children
 }
 
 export function ChatHistory({ activeId, onOpen }: { activeId: string | null; onOpen: (id: string | null) => void }) {
+  const { t } = useT();
   const [query, setQuery] = useState('');
   const { chats, folders } = useChatList(query);
   const [newFolder, setNewFolder] = useState<string | null>(null);
@@ -146,9 +162,9 @@ export function ChatHistory({ activeId, onOpen }: { activeId: string | null; onO
     <div className="flex flex-col h-full min-h-0">
       <div className="flex gap-1.5 p-2 shrink-0">
         <button className="ae-btn primary !h-8 text-[12px] flex-1" onClick={() => onOpen(null)}>
-          <Plus size={14} /> New chat
+          <Plus size={14} /> {t('New chat')}
         </button>
-        <button className="ae-icon-btn !w-8 !h-8" aria-label="New folder" title="New folder" onClick={() => setNewFolder('')}>
+        <button className="ae-icon-btn !w-8 !h-8" aria-label={t('New folder')} title={t('New folder')} onClick={() => setNewFolder('')}>
           <FolderPlus size={14} />
         </button>
       </div>
@@ -160,24 +176,24 @@ export function ChatHistory({ activeId, onOpen }: { activeId: string | null; onO
             if (newFolder.trim()) void call('chats:folderCreate', newFolder).then(() => setNewFolder(null));
           }}
         >
-          <input className="ae-input !h-7 !text-[12px] flex-1" placeholder="Folder name" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} aria-label="New folder name" autoFocus />
+          <input className="ae-input !h-7 !text-[12px] flex-1" placeholder={t('Folder name')} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} aria-label={t('New folder name')} autoFocus />
           <button className="ae-btn subtle !h-7 text-[11px]" type="submit">
-            Add
+            {t('Add')}
           </button>
           <button className="ae-btn subtle !h-7 text-[11px]" type="button" onClick={() => setNewFolder(null)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </form>
       ) : null}
       <label className="mx-2 mb-2 flex items-center gap-1.5 ae-input !h-8 shrink-0">
         <Search size={13} className="text-muted" />
-        <input className="bg-transparent outline-none flex-1 text-[12px]" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search chats" />
+        <input className="bg-transparent outline-none flex-1 text-[12px]" placeholder={t('Search chats')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search chats')} />
       </label>
       <div className="flex-1 overflow-y-auto px-1.5 pb-2 flex flex-col gap-0.5" data-testid="chat-list">
         {chats.length === 0 ? (
           <div className="text-[12px] text-muted p-3 flex flex-col items-center gap-1.5 text-center">
             <MessageSquare size={18} />
-            {query ? 'No chats match.' : 'Your chats are saved here, separately for each profile.'}
+            {query ? t('No chats match.') : t('Your chats are saved here, separately for each profile.')}
           </div>
         ) : null}
         {folders.map((f) => {

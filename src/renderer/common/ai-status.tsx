@@ -1,7 +1,10 @@
 /** Connection status pieces shared by the assistant panel and Settings → AI assistant. */
+import { Fragment, type ReactNode } from 'react';
+import { translator, type Locale, type Translator } from '@shared/i18n';
 import { isTailscaleHost, networkOfUrl } from '@shared/network';
 import type { AiConnectionStatus } from '@shared/ai';
 import type { AiProviderKind } from '@shared/settings';
+import { useT } from './i18n';
 
 const COLORS: Record<AiConnectionStatus['state'], string> = {
   unknown: 'var(--ae-muted)',
@@ -13,35 +16,47 @@ const COLORS: Record<AiConnectionStatus['state'], string> = {
   error: 'var(--ae-danger)',
 };
 
-export function statusText(status: AiConnectionStatus | null, checking: boolean): string {
-  if (checking && !status) return 'Checking the connection…';
-  if (!status) return 'Not checked yet';
-  const text = baseStatusText(status);
-  return status.state !== 'online' && status.lastOnlineAt ? `${text} · last connected ${formatWhen(status.lastOnlineAt)}` : text;
+/** The status in one line. Pass the interface translator (from useT()); English otherwise. */
+export function statusText(status: AiConnectionStatus | null, checking: boolean, tr: Translator = translator('en')): string {
+  const { t } = tr;
+  if (checking && !status) return t('Checking the connection…');
+  if (!status) return t('Not checked yet');
+  const text = baseStatusText(status, tr);
+  return status.state !== 'online' && status.lastOnlineAt ? `${text} · ${t('last connected {time}', { time: formatWhen(status.lastOnlineAt, Date.now(), tr.locale) })}` : text;
 }
 
-/** "14:05" today, otherwise "17 Dec, 14:05". */
-export function formatWhen(at: number, now = Date.now()): string {
+/** "14:05" today, otherwise "17 Dec, 14:05", in the interface language when given. */
+export function formatWhen(at: number, now = Date.now(), locale?: Locale): string {
+  const lang = locale ? [locale] : [];
   const d = new Date(at);
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return new Date(now).toDateString() === d.toDateString() ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
+  const time = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  return new Date(now).toDateString() === d.toDateString() ? time : `${d.toLocaleDateString(lang, { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
-function baseStatusText(status: AiConnectionStatus): string {
+function baseStatusText(status: AiConnectionStatus, tr: Translator): string {
+  const { t, tp } = tr;
   switch (status.state) {
     case 'online':
-      return `Connected · ${status.models.length} model${status.models.length === 1 ? '' : 's'}${status.latencyMs !== undefined ? ` · ${status.latencyMs} ms` : ''}`;
+      return `${tp(status.models.length, 'Connected · {n} model', 'Connected · {n} models')}${status.latencyMs !== undefined ? ` · ${t('{ms} ms', { ms: status.latencyMs })}` : ''}`;
     case 'no-models':
-      return 'Connected, but no models are available';
+      return t('Connected, but no models are available');
     case 'offline':
-      return 'Not reachable';
+      return t('Not reachable');
     case 'unauthorized':
-      return 'Needs an API token';
+      return t('Needs an API token');
     case 'checking':
-      return 'Checking the connection…';
+      return t('Checking the connection…');
     default:
-      return 'Connection problem';
+      return t('Connection problem');
   }
+}
+
+/** Puts elements (bold text, commands) into a translated sentence at its {placeholders}. */
+export function rich(text: string, parts: Record<string, ReactNode>): ReactNode {
+  return text.split(/(\{\w+\})/).map((piece, i) => {
+    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
+    return <Fragment key={i}>{name && name in parts ? parts[name] : piece}</Fragment>;
+  });
 }
 
 export function StatusDot({ status }: { status: AiConnectionStatus | null }) {
@@ -56,31 +71,26 @@ export function StatusDot({ status }: { status: AiConnectionStatus | null }) {
 
 /** What to do when a local server is not answering. Shown only after a real failed check. */
 export function StartServerSteps({ kind, baseUrl }: { kind: AiProviderKind; baseUrl: string }) {
+  const { t } = useT();
   if (kind === 'lmstudio') {
     return (
       <ol className="list-decimal pl-4 flex flex-col gap-0.5">
-        <li>Open LM Studio on the computer at {hostLabel(baseUrl)}.</li>
-        <li>
-          In the Developer tab, turn on <b>Start server</b> (or run <code>lms server start</code>).
-        </li>
-        <li>
-          Load a model (or run <code>lms load</code>), or turn on just-in-time loading.
-        </li>
-        <li>Make sure the port matches the address above (LM Studio uses 1234 by default).</li>
+        <li>{t('Open LM Studio on the computer at {host}.', { host: hostLabel(baseUrl) })}</li>
+        <li>{rich(t('In the Developer tab, turn on {button} (or run {command}).'), { button: <b>Start server</b>, command: <code>lms server start</code> })}</li>
+        <li>{rich(t('Load a model (or run {command}), or turn on just-in-time loading.'), { command: <code>lms load</code> })}</li>
+        <li>{t('Make sure the port matches the address above (LM Studio uses 1234 by default).')}</li>
       </ol>
     );
   }
   if (kind === 'ollama') {
     return (
       <ol className="list-decimal pl-4 flex flex-col gap-0.5">
-        <li>Start Ollama (or run <code>ollama serve</code>).</li>
-        <li>
-          Download a model with <code>ollama pull</code> if you have none.
-        </li>
+        <li>{rich(t('Start Ollama (or run {command}).'), { command: <code>ollama serve</code> })}</li>
+        <li>{rich(t('Download a model with {command} if you have none.'), { command: <code>ollama pull</code> })}</li>
       </ol>
     );
   }
-  return <p>Start the server and check that the address and port are right.</p>;
+  return <p>{t('Start the server and check that the address and port are right.')}</p>;
 }
 
 function hostLabel(baseUrl: string): string {
@@ -91,24 +101,26 @@ function hostLabel(baseUrl: string): string {
   }
 }
 
-/** Where the server is, and whether Aether's traffic to it is encrypted. */
-export function networkLabel(baseUrl: string): { text: string; warn: boolean } {
+/** Where the server is, and whether Aether's traffic to it is encrypted. English unless a translator is given. */
+export function networkLabel(baseUrl: string, tr: Pick<Translator, 't'> = translator('en')): { text: string; warn: boolean } {
+  const { t } = tr;
   const network = networkOfUrl(baseUrl);
   let url: URL;
   try {
     url = new URL(baseUrl);
   } catch {
-    return { text: 'Invalid address', warn: true };
+    return { text: t('Invalid address'), warn: true };
   }
   const host = url.hostname;
   const http = url.protocol === 'http:';
-  if (network === 'this-device') return { text: 'This computer', warn: false };
-  if (network === 'internet') return { text: 'Internet', warn: false };
-  if (isTailscaleHost(host)) return { text: http ? 'Private network (Tailscale, encrypted by Tailscale)' : 'Private network (Tailscale)', warn: false };
-  return http ? { text: 'Private network, not encrypted (use https or a VPN such as Tailscale)', warn: true } : { text: 'Private network', warn: false };
+  if (network === 'this-device') return { text: t('This computer'), warn: false };
+  if (network === 'internet') return { text: t('Internet'), warn: false };
+  if (isTailscaleHost(host)) return { text: http ? t('Private network (Tailscale, encrypted by Tailscale)') : t('Private network (Tailscale)'), warn: false };
+  return http ? { text: t('Private network, not encrypted (use https or a VPN such as Tailscale)'), warn: true } : { text: t('Private network'), warn: false };
 }
 
 export function NetworkNote({ baseUrl }: { baseUrl: string }) {
-  const { text, warn } = networkLabel(baseUrl);
+  const tr = useT();
+  const { text, warn } = networkLabel(baseUrl, tr);
   return <span className={warn ? 'text-[var(--ae-warning)]' : undefined}>{text}</span>;
 }

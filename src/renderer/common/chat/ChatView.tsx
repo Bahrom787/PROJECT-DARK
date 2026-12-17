@@ -13,9 +13,10 @@ import { networkOfUrl } from '@shared/network';
 import type { TabState } from '@shared/types';
 import { hostOf } from '@shared/url';
 import { call } from '../api';
+import { useT } from '../i18n';
 import { useCore } from '../store';
 import { Empty } from '../ui';
-import { NetworkNote, StartServerSteps, StatusDot, statusText } from '../ai-status';
+import { NetworkNote, StartServerSteps, StatusDot, rich, statusText } from '../ai-status';
 import { CopyButton } from './CopyButton';
 
 // The Markdown renderer (formulas, code highlighting) is large, so it loads with the first answer.
@@ -55,6 +56,8 @@ export interface ChatViewProps {
 }
 
 function ConnectionBar({ connection, onEditConnection }: { connection: Connection; onEditConnection: () => void }) {
+  const tr = useT();
+  const { t } = tr;
   const { provider, providers, status, checking } = connection;
   if (!provider) return null;
   const models = status?.models ?? [];
@@ -63,7 +66,7 @@ function ConnectionBar({ connection, onEditConnection }: { connection: Connectio
     <>
       <div className="flex items-center gap-1.5 px-3 pb-1.5 shrink-0">
         {providers.length > 1 ? (
-          <select className="ae-input !h-7 !text-[12px] max-w-[45%]" value={provider.id} onChange={(e) => connection.setActive(e.target.value)} aria-label="Connection">
+          <select className="ae-input !h-7 !text-[12px] max-w-[45%]" value={provider.id} onChange={(e) => connection.setActive(e.target.value)} aria-label={t('Connection')}>
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -74,11 +77,13 @@ function ConnectionBar({ connection, onEditConnection }: { connection: Connectio
           <span className="text-[12px] text-muted truncate max-w-[40%]">{provider.name}</span>
         )}
         {models.length ? (
-          <select className="ae-input !h-7 !text-[12px] flex-1 min-w-0" value={provider.model} onChange={(e) => connection.setModel(e.target.value)} aria-label="Model">
-            {!models.some((m) => m.id === provider.model) ? <option value={provider.model}>{provider.model ? `${provider.model} (not on the server)` : 'Choose a model'}</option> : null}
+          <select className="ae-input !h-7 !text-[12px] flex-1 min-w-0" value={provider.model} onChange={(e) => connection.setModel(e.target.value)} aria-label={t('Model')}>
+            {!models.some((m) => m.id === provider.model) ? (
+              <option value={provider.model}>{provider.model ? t('{model} (not on the server)', { model: provider.model }) : t('Choose a model')}</option>
+            ) : null}
             {models.map((m) => (
               <option key={m.id} value={m.id}>
-                {modelLabel(m)}
+                {modelLabel(m, tr)}
               </option>
             ))}
           </select>
@@ -87,18 +92,18 @@ function ConnectionBar({ connection, onEditConnection }: { connection: Connectio
             className="ae-input !h-7 !text-[12px] flex-1 min-w-0"
             defaultValue={provider.model}
             key={provider.id}
-            placeholder="Model name"
-            aria-label="Model"
+            placeholder={t('Model name')}
+            aria-label={t('Model')}
             onBlur={(e) => e.target.value.trim() !== provider.model && connection.setModel(e.target.value.trim())}
           />
         )}
-        <button className="ae-icon-btn !w-7 !h-7" title="Check the connection and reload the model list" aria-label="Check connection" onClick={() => void connection.recheck()} disabled={checking}>
+        <button className="ae-icon-btn !w-7 !h-7" title={t('Check the connection and reload the model list')} aria-label={t('Check connection')} onClick={() => void connection.recheck()} disabled={checking}>
           <RefreshCw size={14} className={checking ? 'animate-spin' : ''} />
         </button>
       </div>
-      <div className="flex items-center gap-1.5 px-3 pb-2 text-[11px] text-muted shrink-0" role="status" aria-label="Connection status">
+      <div className="flex items-center gap-1.5 px-3 pb-2 text-[11px] text-muted shrink-0" role="status" aria-label={t('Connection status')}>
         <StatusDot status={status} />
-        <span className="truncate">{statusText(status, checking)}</span>
+        <span className="truncate">{statusText(status, checking, tr)}</span>
         <span className="ml-auto shrink-0 truncate max-w-[50%]" title={provider.baseUrl}>
           <NetworkNote baseUrl={provider.baseUrl} />
         </span>
@@ -113,24 +118,24 @@ function ConnectionBar({ connection, onEditConnection }: { connection: Connectio
           ) : null}
           <div className="flex gap-2">
             <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => void connection.recheck()} disabled={checking}>
-              Check again
+              {t('Check again')}
             </button>
             {problem.state === 'unauthorized' || problem.code === 'bad-address' ? (
               <button className="ae-btn subtle !h-7 text-[11px]" onClick={onEditConnection}>
-                Edit connection
+                {t('Edit connection')}
               </button>
             ) : null}
           </div>
           {problem.state === 'offline' && providers.length > 1 ? (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-              <span>Use another connection:</span>
+              <span>{t('Use another connection:')}</span>
               {providers
                 .filter((p) => p.id !== provider.id)
                 .slice(0, 3)
                 .map((p) => (
                   <button key={p.id} className="ae-btn subtle !h-6 text-[11px]" onClick={() => connection.setActive(p.id)} title={p.baseUrl}>
                     {p.name}
-                    {isPaidService(p) ? ' (paid service)' : ''}
+                    {isPaidService(p) ? ` ${t('(paid service)')}` : ''}
                   </button>
                 ))}
             </div>
@@ -142,12 +147,13 @@ function ConnectionBar({ connection, onEditConnection }: { connection: Connectio
 }
 
 function Elapsed({ since }: { since: number }) {
+  const { t } = useT();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
-  return <span className="tabular-nums">{Math.max(0, Math.round((now - since) / 1000))} s</span>;
+  return <span className="tabular-nums">{t('{seconds} s', { seconds: Math.max(0, Math.round((now - since) / 1000)) })}</span>;
 }
 
 function MessageView({
@@ -163,6 +169,8 @@ function MessageView({
   isLastAnswer: boolean;
   providerId: string | null;
 }) {
+  const tr = useT();
+  const { t } = tr;
   const [editing, setEditing] = useState<string | null>(null);
   const busy = chat.streaming !== null;
   if (m.context) {
@@ -176,7 +184,7 @@ function MessageView({
         </details>
         {!busy ? (
           <button className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px] text-muted mt-1 flex items-center gap-1" onClick={() => chat.remove(m.id)}>
-            <Trash2 size={11} /> Remove
+            <Trash2 size={11} /> {t('Remove')}
           </button>
         ) : null}
       </div>
@@ -192,17 +200,17 @@ function MessageView({
       {reasoning ? (
         <details className="mb-1.5 text-[12px] text-muted">
           <summary className="cursor-pointer flex items-center gap-1 list-none">
-            <ChevronRight size={12} /> Reasoning
+            <ChevronRight size={12} /> {t('Reasoning')}
           </summary>
           <div className="whitespace-pre-wrap break-words select-text mt-1 pl-3 border-l border-ae-border">{reasoning}</div>
         </details>
       ) : null}
       {editing !== null ? (
         <div className="flex flex-col gap-1.5">
-          <textarea className="ae-input !h-auto min-h-[70px] text-[13px]" value={editing} onChange={(e) => setEditing(e.target.value)} aria-label="Edit message" autoFocus />
+          <textarea className="ae-input !h-auto min-h-[70px] text-[13px]" value={editing} onChange={(e) => setEditing(e.target.value)} aria-label={t('Edit message')} autoFocus />
           <div className="flex gap-1.5 justify-end">
             <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => setEditing(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               className="ae-btn primary !h-7 text-[11px]"
@@ -212,7 +220,7 @@ function MessageView({
                 setEditing(null);
               }}
             >
-              Save and send
+              {t('Save and send')}
             </button>
           </div>
         </div>
@@ -228,18 +236,18 @@ function MessageView({
             )
           ) : streaming ? (
             <span className="text-muted">
-              {reasoning ? 'Thinking…' : 'Waiting for the model…'} <Elapsed since={m.createdAt} />
+              {reasoning ? t('Thinking…') : t('Waiting for the model…')} <Elapsed since={m.createdAt} />
             </span>
           ) : null}
         </div>
       ) : (
         <div className="whitespace-pre-wrap break-words select-text">{m.content}</div>
       )}
-      {m.note ? <div className="text-[11px] text-muted mt-1">{m.note}</div> : null}
+      {m.note ? <div className="text-[11px] text-muted mt-1">{t(m.note)}</div> : null}
       {m.stats && m.stats.outcome !== 'error' ? (
         <div className="text-[10.5px] text-muted mt-1 tabular-nums" data-testid="ai-stats">
           {m.model ? `${m.model} · ` : ''}
-          {formatStats(m.stats)}
+          {formatStats(m.stats, tr)}
         </div>
       ) : null}
       {!streaming && editing === null ? (
@@ -248,17 +256,17 @@ function MessageView({
           {m.role === 'user' ? <CopyButton text={m.content} /> : null}
           {m.role === 'user' && !busy ? (
             <button className="flex items-center gap-1 text-[11px] text-muted hover:text-[var(--ae-text)]" onClick={() => setEditing(m.content)}>
-              <Pencil size={11} /> Edit
+              <Pencil size={11} /> {t('Edit')}
             </button>
           ) : null}
           {m.role === 'assistant' && isLastAnswer && !busy && providerId ? (
             <button className="flex items-center gap-1 text-[11px] text-muted hover:text-[var(--ae-text)]" onClick={() => void chat.regenerate(providerId)}>
-              <RotateCcw size={11} /> Regenerate
+              <RotateCcw size={11} /> {t('Regenerate')}
             </button>
           ) : null}
           {!busy ? (
             <button className="flex items-center gap-1 text-[11px] text-muted hover:text-[var(--ae-text)]" onClick={() => chat.remove(m.id)}>
-              <Trash2 size={11} /> Delete
+              <Trash2 size={11} /> {t('Delete')}
             </button>
           ) : null}
         </div>
@@ -268,28 +276,32 @@ function MessageView({
 }
 
 function ContextPreview({ item, onRemove }: { item: PendingContext; onRemove: () => void }) {
+  const tr = useT();
+  const { t, tp, locale } = tr;
   return (
     <div className="rounded-[var(--ae-radius-sm)] bg-[var(--ae-raised)] p-2 text-[11.5px] flex flex-col gap-1" data-testid="context-preview">
       <div className="flex items-center gap-1.5">
         {item.kind === 'page' ? <Globe size={13} /> : <FileText size={13} />}
         <span className="truncate flex-1">{item.label}</span>
-        <span className="text-muted tabular-nums shrink-0">{item.preview.length.toLocaleString()} characters</span>
-        <button className="ae-icon-btn !w-6 !h-6" aria-label={`Remove ${item.label}`} onClick={onRemove}>
+        <span className="text-muted tabular-nums shrink-0">{tp(item.preview.length, '{n} characters', '{n} characters', { n: item.preview.length.toLocaleString(locale) })}</span>
+        <button className="ae-icon-btn !w-6 !h-6" aria-label={t('Remove {label}', { label: item.label })} onClick={onRemove}>
           <X size={12} />
         </button>
       </div>
-      {item.redactions.length ? <div className="text-muted">Removed before sending: {describeRedactions(item.redactions)}.</div> : null}
+      {item.redactions.length ? <div className="text-muted">{t('Removed before sending: {list}.', { list: describeRedactions(item.redactions, tr) })}</div> : null}
       {item.injection.length ? (
         <div className="flex gap-1.5 text-[var(--ae-warning)]" role="note">
           <AlertTriangle size={13} className="shrink-0 mt-0.5" />
           <span>
-            This text contains lines that look like instructions to an AI (for example “{item.injection[0]}”). It is sent as untrusted data and the assistant is told not
-            to follow it, but check the answer with care.
+            {t(
+              'This text contains lines that look like instructions to an AI (for example “{example}”). It is sent as untrusted data and the assistant is told not to follow it, but check the answer with care.',
+              { example: item.injection[0] ?? '' },
+            )}
           </span>
         </div>
       ) : null}
       <details>
-        <summary className="cursor-pointer text-muted">Show exactly what will be sent</summary>
+        <summary className="cursor-pointer text-muted">{t('Show exactly what will be sent')}</summary>
         <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-[11px] select-text">{item.content}</pre>
       </details>
     </div>
@@ -298,6 +310,7 @@ function ContextPreview({ item, onRemove }: { item: PendingContext; onRemove: ()
 
 export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill, compact }: ChatViewProps) {
   const settings = useCore((s) => s.settings);
+  const { t } = useT();
   const { provider } = connection;
   const [input, setInput] = useState('');
   const [contexts, setContexts] = useState<PendingContext[]>([]);
@@ -340,7 +353,7 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
       {
         key: 'selection',
         kind: 'page',
-        label: label ?? `Selected text${tab ? ` from ${hostOf(tab.url)}` : ''}`,
+        label: label ?? (tab ? t('Selected text from {host}', { host: hostOf(tab.url) }) : t('Selected text')),
         preview: prepared.text,
         redactions: prepared.redactions,
         injection: prepared.injection,
@@ -354,11 +367,13 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
     try {
       const page = await call('ai:pageContent', tab.id);
       if (!page.text.trim()) {
-        setError('This page has no text that can be read.');
+        setError(t('This page has no text that can be read.'));
         return;
       }
       const prepared = prepareContext(page.text, redact);
-      const label = `Page: ${page.title || hostOf(page.url)}${page.truncated ? ' (shortened)' : ''}`;
+      const label = page.truncated
+        ? t('Page: {title} (shortened)', { title: page.title || hostOf(page.url) })
+        : t('Page: {title}', { title: page.title || hostOf(page.url) });
       setContexts((list) => [
         ...list.filter((c) => c.key !== `page:${tab.id}`),
         {
@@ -381,15 +396,15 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
     setError(null);
     const list = [...files];
     const room = MAX_ATTACHMENTS - contexts.filter((c) => c.kind === 'file').length;
-    if (list.length > room) setError(`You can attach up to ${MAX_ATTACHMENTS} files to one message.`);
+    if (list.length > room) setError(t('You can attach up to {count} files to one message.', { count: MAX_ATTACHMENTS }));
     const added: PendingContext[] = [];
     for (const file of list.slice(0, Math.max(0, room))) {
       if (!isTextFile(file.name, file.type)) {
-        setError(`${file.name}: only text files (code, Markdown, CSV, JSON, logs…) can be attached. Images and binary files are not sent.`);
+        setError(t('{file}: only text files (code, Markdown, CSV, JSON, logs…) can be attached. Images and binary files are not sent.', { file: file.name }));
         continue;
       }
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        setError(`${file.name} is larger than ${MAX_ATTACHMENT_BYTES / 1024} KB.`);
+        setError(t('{file} is larger than {size} KB.', { file: file.name, size: MAX_ATTACHMENT_BYTES / 1024 }));
         continue;
       }
       const text = await file.text();
@@ -397,7 +412,7 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
       added.push({
         key: `file:${file.name}:${file.size}:${file.lastModified}`,
         kind: 'file',
-        label: `File: ${file.name}`,
+        label: t('File: {name}', { name: file.name }),
         preview: prepared.text,
         redactions: prepared.redactions,
         injection: prepared.injection,
@@ -448,9 +463,10 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
       <ConnectionBar connection={connection} onEditConnection={onEditConnection} />
       <div ref={listRef} className={`flex-1 overflow-y-auto px-3 flex flex-col gap-2.5 pb-3 ${compact ? '' : 'md:px-6'}`} aria-live="polite">
         {chat.messages.length === 0 ? (
-          <Empty icon={<FileText size={22} />} title="Ask anything">
+          <Empty icon={<FileText size={22} />} title={t('Ask anything')}>
             <span className="text-xs">
-              Mode: {mode.name}. {mode.description} You can attach a page or text files; you will see what is sent first.
+              {t('Mode: {name}.', { name: mode.custom ? mode.name : t(mode.name) })} {t(mode.description)}{' '}
+              {t('You can attach a page or text files; you will see what is sent first.')}
             </span>
           </Empty>
         ) : null}
@@ -459,18 +475,21 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
         ))}
       </div>
       {consent && provider ? (
-        <div className="mx-3 mb-2 p-3 rounded-[var(--ae-radius-sm)] bg-[var(--ae-raised)] text-[12px]" role="alertdialog" aria-label="Confirm sending">
+        <div className="mx-3 mb-2 p-3 rounded-[var(--ae-radius-sm)] bg-[var(--ae-raised)] text-[12px]" role="alertdialog" aria-label={t('Confirm sending')}>
           <div className="mb-2">
-            This sends {contexts.map((c) => c.label).join(', ')} to <b>{provider.name}</b> at {hostOf(provider.baseUrl)}
-            {networkOfUrl(provider.baseUrl) === 'private-network' ? ', a computer on your private network' : ', a service on the internet'}. It leaves this computer, so check
-            that your organization allows sending this content there. Send it?
+            {rich(
+              networkOfUrl(provider.baseUrl) === 'private-network'
+                ? t('This sends {items} to {provider} at {host}, a computer on your private network. It leaves this computer, so check that your organization allows sending this content there. Send it?')
+                : t('This sends {items} to {provider} at {host}, a service on the internet. It leaves this computer, so check that your organization allows sending this content there. Send it?'),
+              { items: contexts.map((c) => c.label).join(', '), provider: <b>{provider.name}</b>, host: hostOf(provider.baseUrl) },
+            )}
           </div>
           <div className="flex gap-2 justify-end">
             <button className="ae-btn subtle !h-7" onClick={() => setConsent(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button className="ae-btn primary !h-7" onClick={() => void send(true)}>
-              Send
+              {t('Send')}
             </button>
           </div>
         </div>
@@ -479,7 +498,7 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
         {error ? (
           <div className="text-[11.5px] text-[var(--ae-danger)] mb-1.5 flex items-center gap-1.5" role="alert">
             <span className="flex-1">{error}</span>
-            <button className="ae-icon-btn !w-5 !h-5" aria-label="Dismiss" onClick={() => setError(null)}>
+            <button className="ae-icon-btn !w-5 !h-5" aria-label={t('Dismiss')} onClick={() => setError(null)}>
               <X size={11} />
             </button>
           </div>
@@ -495,8 +514,8 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
           <textarea
             ref={inputRef}
             className="w-full bg-transparent outline-none resize-none text-[13px] min-h-[56px] max-h-[200px]"
-            placeholder={provider ? `Message ${provider.model || provider.name}…` : 'Connect a model first'}
-            aria-label="Message"
+            placeholder={provider ? t('Message {model}…', { model: provider.model || provider.name }) : t('Connect a model first')}
+            aria-label={t('Message')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onPaste={(e) => {
@@ -513,10 +532,10 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
             }}
           />
           <div className="flex items-center gap-1.5 flex-wrap">
-            <select className="ae-input !h-7 !text-[11.5px] !w-auto max-w-[150px]" value={mode.id} onChange={(e) => chat.setMode(e.target.value)} aria-label="Mode" title={mode.description}>
+            <select className="ae-input !h-7 !text-[11.5px] !w-auto max-w-[150px]" value={mode.id} onChange={(e) => chat.setMode(e.target.value)} aria-label={t('Mode')} title={t(mode.description)}>
               {modes.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name}
+                  {m.custom ? m.name : t(m.name)}
                 </option>
               ))}
             </select>
@@ -530,20 +549,20 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
                 e.target.value = '';
               }}
             />
-            <button className="ae-icon-btn !w-7 !h-7" aria-label="Attach text files" title="Attach text files (or drop them here)" onClick={() => fileRef.current?.click()}>
+            <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Attach text files')} title={t('Attach text files (or drop them here)')} onClick={() => fileRef.current?.click()}>
               <Paperclip size={14} />
             </button>
             {pageTabs.length > 1 ? (
               <select
                 className="ae-input !h-7 !text-[11.5px] !w-auto max-w-[160px]"
                 value=""
-                aria-label="Attach a page"
+                aria-label={t('Attach a page')}
                 onChange={(e) => {
                   const tab = pageTabs.find((t) => t.id === e.target.value);
                   if (tab) void attachPage(tab);
                 }}
               >
-                <option value="">Attach a page…</option>
+                <option value="">{t('Attach a page…')}</option>
                 {pageTabs.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.title || hostOf(t.url)}
@@ -554,25 +573,25 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
               <button
                 className="ae-btn subtle !h-7 text-[11px]"
                 disabled={!firstPage}
-                title={firstPage ? `Attach the text of ${hostOf(firstPage.url)}` : 'Open a web page to attach it'}
+                title={firstPage ? t('Attach the text of {host}', { host: hostOf(firstPage.url) }) : t('Open a web page to attach it')}
                 onClick={() => firstPage && void attachPage(firstPage)}
               >
-                <Globe size={13} /> Include this page
+                <Globe size={13} /> {t('Include this page')}
               </button>
             )}
             <span className="ml-auto flex items-center gap-1.5 text-[11px] text-muted">
               {streamingMessage ? (
                 <>
-                  Generating… <Elapsed since={streamingMessage.createdAt} />
+                  {t('Generating…')} <Elapsed since={streamingMessage.createdAt} />
                 </>
               ) : null}
             </span>
             {chat.streaming ? (
-              <button className="ae-icon-btn !w-8 !h-8" aria-label="Stop" title="Stop the answer" onClick={chat.stop}>
+              <button className="ae-icon-btn !w-8 !h-8" aria-label={t('Stop')} title={t('Stop the answer')} onClick={chat.stop}>
                 <Square size={14} />
               </button>
             ) : (
-              <button className="ae-icon-btn !w-8 !h-8 active" aria-label="Send" disabled={!provider || (!input.trim() && !contexts.length)} onClick={() => void send()}>
+              <button className="ae-icon-btn !w-8 !h-8 active" aria-label={t('Send')} disabled={!provider || (!input.trim() && !contexts.length)} onClick={() => void send()}>
                 <Send size={14} />
               </button>
             )}

@@ -4,7 +4,11 @@
  *  - text that looks like instructions to the model is reported, so the user sees it;
  *  - the text is wrapped and labelled as untrusted data, never as instructions.
  * The user sees exactly what will be sent before sending it.
+ *
+ * Everything that goes to the model (placeholders, the untrusted-data wrapper) stays in English
+ * whatever the interface language; only describeRedactions() is interface text.
  */
+import { translator, type Translator } from './i18n';
 
 export type RedactionKind = 'card number' | 'API key or token' | 'password' | 'private key' | 'IBAN';
 
@@ -137,8 +141,25 @@ export function wrapUntrusted(kind: 'web page' | 'file', meta: Record<string, st
     .join('\n');
 }
 
-export function describeRedactions(redactions: Redaction[]): string {
-  return redactions.map((r) => `${r.count} ${r.kind}${r.count === 1 ? '' : 's'}`).join(', ');
+function describeRedaction(r: Redaction, tr: Translator): string {
+  const { tp } = tr;
+  switch (r.kind) {
+    case 'card number':
+      return tp(r.count, '{n} card number', '{n} card numbers');
+    case 'API key or token':
+      return tp(r.count, '{n} API key or token', '{n} API key or tokens');
+    case 'password':
+      return tp(r.count, '{n} password', '{n} passwords');
+    case 'private key':
+      return tp(r.count, '{n} private key', '{n} private keys');
+    case 'IBAN':
+      return tp(r.count, '{n} IBAN', '{n} IBANs');
+  }
+}
+
+/** What was removed, for the interface: "2 passwords, 1 card number". English unless a translator is given. */
+export function describeRedactions(redactions: Redaction[], tr: Translator = translator('en')): string {
+  return redactions.map((r) => describeRedaction(r, tr)).join(', ');
 }
 
 /** File types that can be attached as text. */

@@ -7,8 +7,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { splitThinking } from '@shared/ai';
 import type { ChatMessage } from '@shared/ai-chat';
 import { findMode, systemPromptFor } from '@shared/ai-modes';
+import { msg } from '@shared/i18n';
 import type { AiChatMessage } from '@shared/ipc';
 import { call, on } from '../api';
+import { useT } from '../i18n';
 import { useCore } from '../store';
 import { cleanError, newId } from './useConnection';
 
@@ -48,6 +50,9 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
   const streamTarget = useRef<string | null>(null);
   const savedRef = useRef(onSaved);
   savedRef.current = onSaved;
+  const tr = useT();
+  const trRef = useRef(tr);
+  trRef.current = tr;
 
   const setMessages = (next: ChatMessage[]) => {
     messagesRef.current = next;
@@ -77,18 +82,23 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
         const id = event.requestId;
         switch (event.type) {
           case 'queued':
-            update(id, (m) => ({ ...m, note: 'Waiting for the previous answer to finish…' }));
+            // Notes are stored in English and translated where they are shown.
+            update(id, (m) => ({ ...m, note: msg('Waiting for the previous answer to finish…') }));
             break;
-          case 'started':
+          case 'started': {
+            const { tp } = trRef.current;
             update(id, (m) => {
               const { note: _drop, ...rest } = m;
               return {
                 ...rest,
                 model: event.model,
-                ...(event.trimmed ? { note: `${event.trimmed} older message${event.trimmed === 1 ? ' was' : 's were'} left out to fit the model’s context.` } : {}),
+                ...(event.trimmed
+                  ? { note: tp(event.trimmed, '{n} older message was left out to fit the model’s context.', '{n} older messages were left out to fit the model’s context.') }
+                  : {}),
               };
             });
             break;
+          }
           case 'delta':
             update(id, (m) => ({ ...m, content: m.content + event.text }));
             break;
@@ -108,7 +118,7 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
             void persist();
             break;
           case 'done':
-            update(id, (m) => ({ ...m, ...(event.stats ? { stats: event.stats } : {}), ...(event.cancelled ? { note: 'Stopped.' } : {}) }));
+            update(id, (m) => ({ ...m, ...(event.stats ? { stats: event.stats } : {}), ...(event.cancelled ? { note: msg('Stopped.') } : {}) }));
             streamTarget.current = null;
             setStreaming(null);
             void persist();

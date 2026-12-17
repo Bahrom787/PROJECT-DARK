@@ -3,6 +3,7 @@
  * streamed responses, so they can be unit-tested without network access.
  */
 import type { AiModelInfo } from '@shared/ai';
+import { msg } from '@shared/i18n';
 import { networkOfHost } from '@shared/network';
 import type { AiChatMessage } from '@shared/ipc';
 import type { AiParams, AiProviderKind } from '@shared/settings';
@@ -26,12 +27,12 @@ export function validateBaseUrl(raw: string): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error('Enter a full server address, for example http://127.0.0.1:1234/v1.');
+    throw new Error(msg('Enter a full server address, for example http://127.0.0.1:1234/v1.'));
   }
-  if (url.username || url.password) throw new Error('Put the API token in the token field, not in the address.');
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Use an http:// or https:// address.');
+  if (url.username || url.password) throw new Error(msg('Put the API token in the token field, not in the address.'));
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error(msg('Use an http:// or https:// address.'));
   if (url.protocol === 'http:' && networkOfHost(url.hostname) === 'internet') {
-    throw new Error('Use an https:// address for servers on the internet (http:// is only allowed on this computer and private networks).');
+    throw new Error(msg('Use an https:// address for servers on the internet (http:// is only allowed on this computer and private networks).'));
   }
   url.hash = '';
   return url.toString().replace(/\/+$/, '');
@@ -271,7 +272,7 @@ export function parseStreamData(kind: AiProviderKind, data: string): StreamPart 
   }
   if (json['error']) {
     const err = json['error'] as { message?: string } | string;
-    return { error: typeof err === 'string' ? err : (err.message ?? 'Provider error') };
+    return { error: typeof err === 'string' ? err : (err.message ?? msg('Provider error')) };
   }
   if (kind === 'anthropic') {
     const type = json['type'];
