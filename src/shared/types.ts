@@ -135,6 +135,8 @@ export interface WindowState {
   onBattery: boolean;
   /** WebGL has no graphics acceleration (blocked driver, virtual machine, acceleration turned off). */
   softwareGraphics: boolean;
+  /** The system's preferred languages, most preferred first (BCP 47 tags). */
+  systemLanguages: string[];
   /** Version info shown in About and the developer tools. */
   versions: { app: string; electron: string; chrome: string; node: string };
 }

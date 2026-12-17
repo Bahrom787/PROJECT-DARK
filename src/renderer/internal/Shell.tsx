@@ -5,19 +5,21 @@ import { applyAppearance, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
 import { useEffects } from '@common/effects';
 import { LiquidFilterDefs } from '@common/LiquidLogo';
+import { useDocumentLanguage, useT } from '@common/i18n';
+import { msg } from '@shared/i18n';
 
 const TITLES: Partial<Record<InternalPage, string>> = {
-  newtab: 'New Tab',
-  ai: 'AI Chat',
-  settings: 'Settings',
-  studio: 'Aether Studio',
-  history: 'History',
-  bookmarks: 'Bookmarks',
-  downloads: 'Downloads',
-  about: 'About Aether',
-  performance: 'Performance',
-  extensions: 'Extensions',
-  reader: 'Reader',
+  newtab: msg('New Tab'),
+  ai: msg('AI Chat'),
+  settings: msg('Settings'),
+  studio: msg('Aether Studio'),
+  history: msg('History'),
+  bookmarks: msg('Bookmarks'),
+  downloads: msg('Downloads'),
+  about: msg('About Aether'),
+  performance: msg('Performance'),
+  extensions: msg('Extensions'),
+  reader: msg('Reader'),
 };
 
 /** Pages that talk to the browser: they follow the live theme and settings. */
@@ -25,10 +27,15 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
   const settings = useCore((s) => s.settings);
   const systemDark = useCore((s) => s.systemDark);
   const snapshot = useCore((s) => s.snapshot);
+  const { t } = useT();
+  useDocumentLanguage();
   useEffect(() => {
-    document.title = TITLES[page] ?? 'Aether';
     startCoreSync();
-  }, [page]);
+  }, []);
+  useEffect(() => {
+    const title = TITLES[page];
+    document.title = title ? t(title) : 'Aether';
+  }, [page, t]);
   const workspaceTheme = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId)?.themeId ?? null;
   const effects = useEffects();
   useEffect(() => {

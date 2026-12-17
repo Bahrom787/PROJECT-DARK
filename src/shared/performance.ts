@@ -13,6 +13,7 @@
  * Without acceleration the shader is drawn by the processor (SwiftShader): measured at about
  * 70% of one core at High in docs/PERFORMANCE.md, so "auto" keeps a still background there.
  */
+import { msg } from './i18n';
 import type { Settings } from './settings';
 
 export const EFFECTS_QUALITIES = ['auto', 'high', 'medium', 'low', 'off'] as const;
@@ -39,13 +40,13 @@ export function resolveEffects(performance: Settings['performance'], env: Effect
   const chosen = performance.effectsQuality ?? 'auto';
   if (chosen !== 'auto') return { quality: chosen, reason: '' };
   // The older on/off switch for heavy effects still counts when the user turned it off.
-  if (performance.heavyEffects === false) return { quality: 'low', reason: 'heavy effects are turned off' };
-  if (env.reducedTransparency) return { quality: 'low', reason: 'the system asks for less transparency' };
-  if (env.softwareGraphics) return { quality: 'low', reason: 'no graphics acceleration for animation' };
-  if (performance.mode === 'eco') return { quality: 'low', reason: 'Eco mode' };
-  if (performance.mode === 'performance') return { quality: 'high', reason: 'Performance mode' };
-  if (env.onBattery) return { quality: 'medium', reason: 'running on battery' };
-  return { quality: 'high', reason: 'Balanced mode on mains power' };
+  if (performance.heavyEffects === false) return { quality: 'low', reason: msg('heavy effects are turned off') };
+  if (env.reducedTransparency) return { quality: 'low', reason: msg('the system asks for less transparency') };
+  if (env.softwareGraphics) return { quality: 'low', reason: msg('no graphics acceleration for animation') };
+  if (performance.mode === 'eco') return { quality: 'low', reason: msg('Eco mode') };
+  if (performance.mode === 'performance') return { quality: 'high', reason: msg('Performance mode') };
+  if (env.onBattery) return { quality: 'medium', reason: msg('running on battery') };
+  return { quality: 'high', reason: msg('Balanced mode on mains power') };
 }
 
 /** Frame rate and resolution of the shader background, or null for a still gradient. */

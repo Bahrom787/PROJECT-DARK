@@ -309,6 +309,7 @@ export class AetherController {
         isFocused: Boolean(win && !win.isDestroyed() && win.isFocused()),
         onBattery: powerMonitor.isOnBatteryPower(),
         softwareGraphics: softwareGraphics(),
+        systemLanguages: app.getPreferredSystemLanguages(),
         versions: {
           app: app.getVersion(),
           electron: process.versions.electron,

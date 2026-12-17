@@ -208,6 +208,8 @@ export const aiTimeoutsSchema = z.object({
 
 export const settingsSchema = z.object({
   version: z.literal(1).default(1),
+  /** Interface language: 'auto' follows the system's preferred languages (see src/shared/i18n). */
+  language: z.enum(['auto', 'en', 'ru', 'uz']).default('auto'),
   appearance: appearanceSchema.default(appearanceSchema.parse({})),
   fullscreen: z
     .object({

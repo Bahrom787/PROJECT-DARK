@@ -35,6 +35,8 @@ import { call, on, platform } from '@common/api';
 import { WORKSPACE_ICONS, NamedIcon } from '@common/Icon';
 import { useCore } from '@common/store';
 import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
+import { LOCALES, LOCALE_NAMES, type LanguageSetting } from '@shared/i18n';
+import { useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
 import { AiModesSettings, ModelParameters } from './AiOptions';
 
@@ -56,9 +58,20 @@ const COLORS = ['#7c9cff', '#a78bfa', '#f472b6', '#fb7185', '#fbbf24', '#4ade80'
 function General() {
   const settings = useCore((s) => s.settings);
   const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
   if (!settings) return null;
   return (
     <>
+      <Section title={t('Language')}>
+        <Field label={t('Interface language')} hint={t('Applies to all browser pages, menus and messages. Websites are not translated.')}>
+          <Select<LanguageSetting>
+            value={settings.language}
+            label={t('Interface language')}
+            options={[{ value: 'auto', label: t('Match the system') }, ...LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))]}
+            onChange={(language) => void update({ language })}
+          />
+        </Field>
+      </Section>
       <Section title="On startup">
         <Field label="Restore tabs from last time">
           <Toggle checked={settings.startup.restoreSession} onChange={(v) => void update({ startup: { restoreSession: v } })} />
