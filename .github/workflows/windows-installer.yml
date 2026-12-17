@@ -1,0 +1,39 @@
+name: Windows installer
+
+# Builds the Windows setup wizard (NSIS, x64) and keeps it as a workflow artifact on the run's
+# page. Nothing is published and nothing is signed. Starts when a tag named win-installer-*
+# is pushed (a tag works from any branch), or by hand once this file is on the default branch.
+on:
+  push:
+    tags: ['win-installer-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Windows setup (x64)
+    runs-on: windows-latest
+    env:
+      # No certificate: build unsigned instead of looking for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: Check the Electron fuses of the built app
+        run: npm run check:fuses
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aether-Browser-Windows-setup-x64
+          path: release/*/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30
