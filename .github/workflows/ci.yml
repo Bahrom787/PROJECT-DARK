@@ -44,6 +44,25 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # Typecheck and unit tests on the two desktop systems Aether ships for. The end-to-end
+  # tests need a virtual display and run on Linux above.
+  unit:
+    name: Unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   package:
     name: Package (${{ matrix.name }})
     needs: check
@@ -73,6 +92,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Check the Electron fuses of the built apps
+        run: npm run check:fuses
       - uses: actions/upload-artifact@v4
         with:
           name: aether-${{ matrix.name }}

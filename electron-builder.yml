@@ -10,12 +10,32 @@ files:
   - package.json
   - '!**/*.map'
 asar: true
+# Electron fuses, flipped in the packaged binary (development builds are not affected).
+# Docs: https://www.electronjs.org/docs/latest/tutorial/fuses
+electronFuses:
+  # The app binary cannot be started as a plain Node.js process (ELECTRON_RUN_AS_NODE).
+  runAsNode: false
+  # NODE_OPTIONS / NODE_EXTRA_CA_CERTS and --inspect flags are ignored, so nothing outside
+  # the app can inject code or open a debugger into the main process.
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  # The app is loaded only from app.asar, and on macOS and Windows its contents are checked
+  # against a hash embedded at build time.
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  # Cookies are encrypted at rest with the OS keychain, as in Chrome. One-way: once a
+  # release ships with this on, it must stay on or existing cookies become unreadable.
+  enableCookieEncryption: true
+  # The browser window is loaded from file://, so this stays at Electron's default (true).
+  # Turning it off needs the UI moved to a custom protocol first.
+  grantFileProtocolExtraPrivileges: true
 # Code signing is not configured in this repository on purpose: certificates and
 # passwords come only from CI secrets or the developer's machine, never from git.
 # Nothing is published automatically. The release workflow uploads to a draft
 # GitHub release only when it is started by hand.
 publish: null
 
+# Windows 10 or later (Electron 23+). 64-bit only: Electron 44 removed 32-bit (ia32) Windows.
 win:
   icon: build/icon.png
   target:
@@ -43,6 +63,8 @@ mac:
     - target: zip
       arch: [universal]
   hardenedRuntime: true
+  # Electron 45 (Chromium 156) runs on macOS 13 Ventura and later: Electron 44 dropped macOS 12.
+  minimumSystemVersion: '13.0'
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   # The NS*UsageDescription strings macOS shows when a site asks for the camera,

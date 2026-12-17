@@ -27,7 +27,8 @@
     "dist:mac": "electron-vite build && electron-builder --mac",
     "dist:linux": "electron-vite build && electron-builder --linux",
     "test:all": "npm run typecheck && npm run lint && npm test && npm run test:e2e",
-    "dist:dir": "electron-vite build && electron-builder --dir"
+    "dist:dir": "electron-vite build && electron-builder --dir",
+    "check:fuses": "node scripts/check-fuses.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
