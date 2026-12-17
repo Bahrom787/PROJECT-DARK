@@ -4,16 +4,18 @@
  *  2. Page fullscreen    – a web page called requestFullscreen() (video players).
  *  3. Interface mode     – how much browser UI is shown (standard, compact, immersive...).
  * Interface modes work both inside and outside window fullscreen.
+ * Mode titles, descriptions and preset names are English, marked with msg(); show them with t().
  */
+import { msg } from './i18n';
 
 export type UiMode = 'standard' | 'compact' | 'immersive' | 'pure' | 'custom';
 
 export const UI_MODES: { id: UiMode; title: string; description: string }[] = [
-  { id: 'standard', title: 'Standard', description: 'All panels visible.' },
-  { id: 'compact', title: 'Compact', description: 'Slim tabs, toolbar and sidebar.' },
-  { id: 'immersive', title: 'Immersive', description: 'Panels hide and appear at the screen edge or on a hotkey.' },
-  { id: 'pure', title: 'Pure fullscreen', description: 'Only the page. Press the reveal hotkey to see controls.' },
-  { id: 'custom', title: 'Custom', description: 'Your own preset of visible panels.' },
+  { id: 'standard', title: msg('Standard'), description: msg('All panels visible.') },
+  { id: 'compact', title: msg('Compact'), description: msg('Slim tabs, toolbar and sidebar.') },
+  { id: 'immersive', title: msg('Immersive'), description: msg('Panels hide and appear at the screen edge or on a hotkey.') },
+  { id: 'pure', title: msg('Pure fullscreen'), description: msg('Only the page. Press the reveal hotkey to see controls.') },
+  { id: 'custom', title: msg('Custom'), description: msg('Your own preset of visible panels.') },
 ];
 
 export type RevealAnimation = 'slide' | 'fade' | 'scale' | 'none';
@@ -48,7 +50,7 @@ export interface FullscreenPreset {
 export const DEFAULT_PRESETS: FullscreenPreset[] = [
   {
     id: 'reading',
-    name: 'Reading',
+    name: msg('Reading'),
     showTabs: false,
     showAddressBar: true,
     showSidebar: false,
@@ -65,7 +67,7 @@ export const DEFAULT_PRESETS: FullscreenPreset[] = [
   },
   {
     id: 'focus-coding',
-    name: 'Focus coding',
+    name: msg('Focus coding'),
     showTabs: true,
     showAddressBar: true,
     showSidebar: false,

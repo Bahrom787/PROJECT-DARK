@@ -6,32 +6,34 @@ import { useEffect, useRef, useState } from 'react';
 import type { SuggestionItem, TabState } from '@shared/types';
 import { displayUrl, isInternalUrl } from '@shared/url';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { useOverlay } from '../hooks';
 import { useUi } from '../store';
 
 const KIND_ICON = { history: Clock, bookmark: Bookmark, search: Search, url: Globe, tab: AppWindow } as const;
 
 function SecurityBadge({ tab }: { tab: TabState | null }) {
+  const { t } = useT();
   if (!tab) return <Search size={14} className="text-muted" />;
   switch (tab.security) {
     case 'secure':
-      return <Lock size={13} className="text-muted" aria-label="Secure connection" />;
+      return <Lock size={13} className="text-muted" aria-label={t('Secure connection')} />;
     case 'insecure':
       return (
-        <span className="flex items-center gap-1 text-[11px] text-[var(--ae-warning)]" title="This site does not use HTTPS. Information you send may be visible to others.">
-          <LockOpen size={13} /> Not secure
+        <span className="flex items-center gap-1 text-[11px] text-[var(--ae-warning)]" title={t('This site does not use HTTPS. Information you send may be visible to others.')}>
+          <LockOpen size={13} /> {t('Not secure')}
         </span>
       );
     case 'local':
       return (
-        <span className="flex items-center gap-1 text-[11px] text-muted" title="A server on this computer. The connection is not encrypted, but it does not leave the machine.">
-          <Globe size={13} /> Local
+        <span className="flex items-center gap-1 text-[11px] text-muted" title={t('A server on this computer. The connection is not encrypted, but it does not leave the machine.')}>
+          <Globe size={13} /> {t('Local')}
         </span>
       );
     case 'error':
-      return <ShieldAlert size={14} className="text-[var(--ae-danger)]" aria-label="Connection problem" />;
+      return <ShieldAlert size={14} className="text-[var(--ae-danger)]" aria-label={t('Connection problem')} />;
     case 'internal':
-      return <Sparkles size={13} className="text-[var(--ae-accent)]" aria-label="Aether page" />;
+      return <Sparkles size={13} className="text-[var(--ae-accent)]" aria-label={t('Aether page')} />;
     default:
       return <Globe size={13} className="text-muted" />;
   }
@@ -44,6 +46,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const focusToken = useUi((s) => s.addressFocus);
+  const { t } = useT();
   const open = editing && items.length > 0;
   useOverlay(open);
 
@@ -113,8 +116,8 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
         <input
           ref={inputRef}
           className="flex-1 min-w-0 bg-transparent outline-none text-[13px]"
-          placeholder="Search or enter address"
-          aria-label="Address and search bar"
+          placeholder={t('Search or enter address')}
+          aria-label={t('Address and search bar')}
           spellCheck={false}
           value={editing ? value : tab && !isInternalUrl(tab.url) ? displayUrl(tab.url) : value}
           onFocus={(e) => {
@@ -146,7 +149,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
           }}
         />
         {tab && tab.zoom !== 1 && !editing ? (
-          <button className="text-[11px] text-muted px-1.5 rounded hover:bg-[var(--ae-raised)]" title="Reset zoom" onClick={() => void call('tab:zoom', tab.id, 'reset')}>
+          <button className="text-[11px] text-muted px-1.5 rounded hover:bg-[var(--ae-raised)]" title={t('Reset zoom')} onClick={() => void call('tab:zoom', tab.id, 'reset')}>
             {Math.round(tab.zoom * 100)}%
           </button>
         ) : null}
@@ -170,7 +173,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
                 <Icon size={15} className="text-muted flex-none" />
                 <span className="truncate-1 text-[13px]">{item.kind === 'search' ? item.title : item.title || item.url}</span>
                 <span className="truncate-1 text-[12px] text-muted ml-auto max-w-[45%]">
-                  {item.kind === 'search' ? 'Search' : item.kind === 'tab' ? 'Switch to tab' : displayUrl(item.url)}
+                  {item.kind === 'search' ? t('Search') : item.kind === 'tab' ? t('Switch to tab') : displayUrl(item.url)}
                 </span>
               </div>
             );

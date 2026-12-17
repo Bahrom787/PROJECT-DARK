@@ -12,6 +12,7 @@ import { chromeVisibility, type FullscreenPreset } from '@shared/fullscreen';
 import type { BrowserSnapshot } from '@shared/types';
 import { call, isMac, on } from '@common/api';
 import { useCore } from '@common/store';
+import { useDocumentLanguage, useT } from '@common/i18n';
 import { applyAppearance, motionDuration, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
 import { useEffects } from '@common/effects';
@@ -51,6 +52,7 @@ export async function toggleSplit(snapshot: BrowserSnapshot | null): Promise<voi
 
 /** Drag handle on the left edge of the side panel. Page views are covered while dragging. */
 function SidePanelResizer({ width }: { width: number }) {
+  const { t } = useT();
   const start = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const handle = e.currentTarget;
@@ -79,7 +81,7 @@ function SidePanelResizer({ width }: { width: number }) {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize panel"
+      aria-label={t('Resize panel')}
       aria-valuenow={width}
       aria-valuemin={300}
       aria-valuemax={960}
@@ -195,6 +197,7 @@ export function App() {
   const prompts = useUi((s) => s.prompts);
   const hideTimer = useRef<number | null>(null);
   useCommands();
+  useDocumentLanguage();
 
   const workspace = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId) ?? null;
   const resolved = useMemo(() => (settings ? resolveTheme(settings, systemDark, workspace?.themeId) : null), [settings, systemDark, workspace?.themeId]);

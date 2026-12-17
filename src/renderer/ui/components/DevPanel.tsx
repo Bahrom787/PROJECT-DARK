@@ -9,11 +9,13 @@ import { Accessibility, Braces, Camera, Code2, Copy, Diff, FolderGit2, Gauge, In
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { A11yIssue, PageInfo } from '@shared/types';
 import { isLocalDevUrl, normalizeInput } from '@shared/url';
+import { msg } from '@shared/i18n';
 import { call } from '@common/api';
+import { useLocale, useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { Empty } from '@common/ui';
 import { useTargetTab } from '../hooks';
-import { useUi } from '../store';
+import { uiTranslator, useUi } from '../store';
 import { askAi, CompareTab, ConsoleTab, ContrastSection, PaletteSection, PerformanceTab, SideBySideSection, SocialSection } from './DevStudio';
 
 type DevTab = 'info' | 'a11y' | 'console' | 'perf' | 'css' | 'viewport' | 'compare' | 'tools' | 'projects';
@@ -23,8 +25,8 @@ const DEVICE_PRESETS = [
   { name: 'iPhone 15 Pro', width: 393, height: 852, scale: 3, mobile: true },
   { name: 'Pixel 8', width: 412, height: 915, scale: 2.625, mobile: true },
   { name: 'iPad Air', width: 820, height: 1180, scale: 2, mobile: true },
-  { name: 'Laptop', width: 1366, height: 768, scale: 1, mobile: false },
-  { name: 'Desktop HD', width: 1920, height: 1080, scale: 1, mobile: false },
+  { name: msg('Laptop'), width: 1366, height: 768, scale: 1, mobile: false },
+  { name: msg('Desktop HD'), width: 1920, height: 1080, scale: 1, mobile: false },
 ];
 
 function errorText(e: unknown): string {
@@ -32,7 +34,10 @@ function errorText(e: unknown): string {
 }
 
 function copy(text: string) {
-  void navigator.clipboard.writeText(text).then(() => useUi.getState().notify('success', 'Copied'));
+  void navigator.clipboard.writeText(text).then(() => {
+    const { t } = uiTranslator();
+    useUi.getState().notify('success', t('Copied'));
+  });
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -47,45 +52,55 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function InfoTab({ tabId }: { tabId: string }) {
   const [info, setInfo] = useState<PageInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
+  const locale = useLocale();
   useEffect(() => {
     setInfo(null);
     setError(null);
     call('dev:pageInfo', tabId).then(setInfo, (e) => setError(errorText(e)));
   }, [tabId]);
   if (error) return <div className="p-3 text-[12px] text-[var(--ae-danger)]">{error}</div>;
-  if (!info) return <div className="p-3 text-[12px] text-muted">Reading page…</div>;
-  const t = info.timing;
+  if (!info) return <div className="p-3 text-[12px] text-muted">{t('Reading page…')}</div>;
+  const timing = info.timing;
   return (
     <div className="px-3 pb-3">
-      <Row label="Title">{info.title || '—'}</Row>
+      <Row label={t('Title')}>{info.title || '—'}</Row>
       <Row label="URL">{info.url}</Row>
-      <Row label="Connection">{info.security === 'secure' ? 'Secure (HTTPS)' : info.security === 'insecure' ? 'Not secure' : info.security === 'local' ? 'Local (this computer, not encrypted)' : info.security}</Row>
+      <Row label={t('Connection')}>
+        {info.security === 'secure'
+          ? t('Secure (HTTPS)')
+          : info.security === 'insecure'
+            ? t('Not secure')
+            : info.security === 'local'
+              ? t('Local (this computer, not encrypted)')
+              : info.security}
+      </Row>
       {info.certificate ? (
         <>
-          <Row label="Certificate">{info.certificate.subject}</Row>
-          <Row label="Issued by">{info.certificate.issuer}</Row>
-          <Row label="Valid until">{new Date(info.certificate.validTo * 1000).toLocaleDateString()}</Row>
+          <Row label={t('Certificate')}>{info.certificate.subject}</Row>
+          <Row label={t('Issued by')}>{info.certificate.issuer}</Row>
+          <Row label={t('Valid until')}>{new Date(info.certificate.validTo * 1000).toLocaleDateString(locale)}</Row>
         </>
       ) : null}
-      <Row label="Cookies">{info.cookies}</Row>
-      <Row label="Zoom">{Math.round(info.zoom * 100)}%</Row>
-      <Row label="Language">{info.meta.lang ?? '—'}</Row>
-      <Row label="Viewport meta">{info.meta.viewport ?? '—'}</Row>
-      <Row label="Description">{info.meta.description ?? '—'}</Row>
-      <Row label="Generator">{info.meta.generator ?? '—'}</Row>
-      <Row label="Canonical">{info.meta.canonical ?? '—'}</Row>
+      <Row label={t('Cookies')}>{info.cookies}</Row>
+      <Row label={t('Zoom')}>{Math.round(info.zoom * 100)}%</Row>
+      <Row label={t('Language')}>{info.meta.lang ?? '—'}</Row>
+      <Row label={t('Viewport meta')}>{info.meta.viewport ?? '—'}</Row>
+      <Row label={t('Description')}>{info.meta.description ?? '—'}</Row>
+      <Row label={t('Generator')}>{info.meta.generator ?? '—'}</Row>
+      <Row label={t('Canonical')}>{info.meta.canonical ?? '—'}</Row>
       <Row label="Robots">{info.meta.robots ?? '—'}</Row>
-      {info.meta.keywords ? <Row label="Keywords">{info.meta.keywords}</Row> : null}
-      {info.meta.author ? <Row label="Author">{info.meta.author}</Row> : null}
-      {info.meta.themeColor ? <Row label="Theme colour">{info.meta.themeColor}</Row> : null}
-      {info.meta.manifest ? <Row label="Web app manifest">{info.meta.manifest}</Row> : null}
-      {info.meta.icons.length ? <Row label="Icons">{info.meta.icons.join('\n')}</Row> : null}
-      {t ? (
+      {info.meta.keywords ? <Row label={t('Keywords')}>{info.meta.keywords}</Row> : null}
+      {info.meta.author ? <Row label={t('Author')}>{info.meta.author}</Row> : null}
+      {info.meta.themeColor ? <Row label={t('Theme colour')}>{info.meta.themeColor}</Row> : null}
+      {info.meta.manifest ? <Row label={t('Web app manifest')}>{info.meta.manifest}</Row> : null}
+      {info.meta.icons.length ? <Row label={t('Icons')}>{info.meta.icons.join('\n')}</Row> : null}
+      {timing ? (
         <>
-          <Row label="DOM ready">{Math.round(t.domContentLoaded ?? 0)} ms</Row>
-          <Row label="Load">{Math.round(t.load ?? 0)} ms</Row>
-          {t.firstContentfulPaint ? <Row label="First paint">{Math.round(t.firstContentfulPaint)} ms</Row> : null}
-          {t.transferSize ? <Row label="Transferred">{Math.round(t.transferSize / 1024)} KB</Row> : null}
+          <Row label={t('DOM ready')}>{t('{ms} ms', { ms: Math.round(timing.domContentLoaded ?? 0) })}</Row>
+          <Row label={t('Load')}>{t('{ms} ms', { ms: Math.round(timing.load ?? 0) })}</Row>
+          {timing.firstContentfulPaint ? <Row label={t('First paint')}>{t('{ms} ms', { ms: Math.round(timing.firstContentfulPaint) })}</Row> : null}
+          {timing.transferSize ? <Row label={t('Transferred')}>{t('{size} KB', { size: Math.round(timing.transferSize / 1024) })}</Row> : null}
         </>
       ) : null}
       <SocialSection meta={info.meta} />
@@ -96,6 +111,7 @@ function InfoTab({ tabId }: { tabId: string }) {
 function A11yTab({ tabId }: { tabId: string }) {
   const [issues, setIssues] = useState<A11yIssue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
   const run = () => {
     setIssues(null);
     setError(null);
@@ -106,22 +122,26 @@ function A11yTab({ tabId }: { tabId: string }) {
     <div className="px-3 pb-3">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-[12px] text-muted flex-1">
-          {issues ? `${issues.filter((i) => i.severity === 'error').length} errors, ${issues.filter((i) => i.severity === 'warning').length} warnings` : error ? '' : 'Checking…'}
+          {issues
+            ? t('{errors} errors, {warnings} warnings', { errors: issues.filter((i) => i.severity === 'error').length, warnings: issues.filter((i) => i.severity === 'warning').length })
+            : error
+              ? ''
+              : t('Checking…')}
         </span>
         {issues?.length ? (
           <button
             className="ae-btn subtle !h-7 text-[11px]"
-            onClick={() => askAi(tabId, 'Accessibility findings', issues.map((i) => `[${i.severity}] ${i.rule}: ${i.message}${i.selector ? ` (${i.selector})` : ''}`).join('\n'))}
+            onClick={() => askAi(tabId, t('Accessibility findings'), issues.map((i) => `[${i.severity}] ${i.rule}: ${i.message}${i.selector ? ` (${i.selector})` : ''}`).join('\n'))}
           >
-            Explain with AI
+            {t('Explain with AI')}
           </button>
         ) : null}
         <button className="ae-btn subtle !h-7 text-[12px]" onClick={run}>
-          Run again
+          {t('Run again')}
         </button>
       </div>
       {error ? <div className="text-[12px] text-[var(--ae-danger)]">{error}</div> : null}
-      {issues && issues.length === 0 ? <Empty icon={<Accessibility size={20} />} title="No issues found by the basic checks" /> : null}
+      {issues && issues.length === 0 ? <Empty icon={<Accessibility size={20} />} title={t('No issues found by the basic checks')} /> : null}
       {issues?.map((issue, i) => (
         <div key={i} className="py-2 border-b border-[var(--ae-border)] text-[12px]">
           <div className="flex items-center gap-2">
@@ -129,7 +149,7 @@ function A11yTab({ tabId }: { tabId: string }) {
               className="px-1.5 rounded text-[10px] uppercase"
               style={{ background: issue.severity === 'error' ? 'var(--ae-danger)' : 'var(--ae-warning)', color: '#111' }}
             >
-              {issue.severity}
+              {issue.severity === 'error' ? t('Error') : t('Warning')}
             </span>
             <span className="font-medium">{issue.rule}</span>
           </div>
@@ -137,7 +157,7 @@ function A11yTab({ tabId }: { tabId: string }) {
           {issue.selector ? <code className="text-[11px] text-muted break-all select-text">{issue.selector}</code> : null}
         </div>
       ))}
-      <p className="text-[11px] text-muted mt-3">These are quick automated checks. They do not replace a full accessibility audit.</p>
+      <p className="text-[11px] text-muted mt-3">{t('These are quick automated checks. They do not replace a full accessibility audit.')}</p>
     </div>
   );
 }
@@ -147,6 +167,7 @@ const cssKeys = new Map<string, string>();
 function CssTab({ tabId }: { tabId: string }) {
   const [css, setCss] = useState('');
   const [applied, setApplied] = useState(cssKeys.has(tabId));
+  const { t } = useT();
   const apply = async () => {
     const old = cssKeys.get(tabId);
     if (old) await call('dev:removeCss', tabId, old).catch(() => undefined);
@@ -170,21 +191,21 @@ function CssTab({ tabId }: { tabId: string }) {
   };
   return (
     <div className="px-3 pb-3 flex flex-col gap-2 h-full">
-      <p className="text-[11px] text-muted">CSS is added to this page until you remove it or reload the page. Nothing is saved to the site.</p>
+      <p className="text-[11px] text-muted">{t('CSS is added to this page until you remove it or reload the page. Nothing is saved to the site.')}</p>
       <textarea
         className="ae-input !h-auto min-h-[220px] font-mono !text-[12px] py-2"
         spellCheck={false}
         value={css}
         onChange={(e) => setCss(e.target.value)}
         placeholder={'body {\n  outline: 2px solid red;\n}'}
-        aria-label="Temporary CSS"
+        aria-label={t('Temporary CSS')}
       />
       <div className="flex gap-2">
         <button className="ae-btn primary !h-8" onClick={() => void apply()}>
-          Apply
+          {t('Apply')}
         </button>
         <button className="ae-btn subtle !h-8" disabled={!applied} onClick={() => void remove()}>
-          Remove
+          {t('Remove')}
         </button>
       </div>
     </div>
@@ -195,24 +216,31 @@ function ViewportTab({ tabId }: { tabId: string }) {
   const tab = useCore((s) => s.snapshot?.tabs.find((t) => t.id === tabId));
   const [custom, setCustom] = useState({ width: 390, height: 844, scale: 2, mobile: true });
   const [fit, setFit] = useState(true);
+  const { t } = useT();
   const emulate = (config: { width: number; height: number; scale: number; mobile: boolean } | null) =>
     void call('dev:emulate', tabId, config ? { ...config, fit } : null).catch((e) => useUi.getState().notify('error', errorText(e)));
   return (
     <div className="px-3 pb-3 flex flex-col gap-2">
       <div className="text-[12px] text-muted">
         {tab?.emulation
-          ? `Emulating ${tab.emulation.width}×${tab.emulation.height} @${tab.emulation.scale}x${tab.emulation.mobile ? ', mobile' : ''}${tab.emulation.zoom && tab.emulation.zoom < 1 ? `, shown at ${Math.round(tab.emulation.zoom * 100)}%` : ''}`
-          : 'No emulation'}
+          ? [
+              t('Emulating {size}', { size: `${tab.emulation.width}×${tab.emulation.height} @${tab.emulation.scale}x` }),
+              tab.emulation.mobile ? t('mobile') : '',
+              tab.emulation.zoom && tab.emulation.zoom < 1 ? t('shown at {percent}%', { percent: Math.round(tab.emulation.zoom * 100) }) : '',
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : t('No emulation')}
       </div>
       <label className="flex items-center gap-1.5 text-[12px]">
-        <input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} /> Shrink to fit the window (responsive design mode)
+        <input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} /> {t('Shrink to fit the window (responsive design mode)')}
       </label>
       <div className="grid grid-cols-2 gap-1.5">
         {DEVICE_PRESETS.map((d) => (
           <button key={d.name} className="ae-btn subtle !justify-start text-[12px]" onClick={() => emulate(d)}>
             {d.mobile ? <Smartphone size={14} /> : <Monitor size={14} />}
             <span className="truncate-1">
-              {d.name} <span className="text-muted">{d.width}×{d.height}</span>
+              {t(d.name)} <span className="text-muted">{d.width}×{d.height}</span>
             </span>
           </button>
         ))}
@@ -220,7 +248,7 @@ function ViewportTab({ tabId }: { tabId: string }) {
       <div className="flex items-end gap-1.5 mt-2">
         {(['width', 'height'] as const).map((k) => (
           <label key={k} className="flex flex-col gap-1 text-[11px] text-muted">
-            {k}
+            {k === 'width' ? t('width') : t('height')}
             <input
               type="number"
               className="ae-input !h-7 w-20"
@@ -232,19 +260,19 @@ function ViewportTab({ tabId }: { tabId: string }) {
           </label>
         ))}
         <label className="flex flex-col gap-1 text-[11px] text-muted">
-          scale
+          {t('scale')}
           <input type="number" step={0.25} min={0.5} max={4} className="ae-input !h-7 w-16" value={custom.scale} onChange={(e) => setCustom({ ...custom, scale: Number(e.target.value) })} />
         </label>
         <label className="flex items-center gap-1 text-[11px] text-muted pb-1.5">
-          <input type="checkbox" checked={custom.mobile} onChange={(e) => setCustom({ ...custom, mobile: e.target.checked })} /> mobile
+          <input type="checkbox" checked={custom.mobile} onChange={(e) => setCustom({ ...custom, mobile: e.target.checked })} /> {t('mobile')}
         </label>
       </div>
       <div className="flex gap-2">
         <button className="ae-btn primary !h-8" onClick={() => emulate(custom)}>
-          Apply size
+          {t('Apply size')}
         </button>
         <button className="ae-btn subtle !h-8" onClick={() => emulate(null)}>
-          Reset
+          {t('Reset')}
         </button>
       </div>
       <SideBySideSection tabId={tabId} />
@@ -285,12 +313,13 @@ function ToolsTab({ tabId }: { tabId: string }) {
   const [json, setJson] = useState('');
   const [jsonOut, setJsonOut] = useState<{ ok: boolean; text: string } | null>(null);
   const [shot, setShot] = useState<{ path: string; dataUrl: string } | null>(null);
+  const { t } = useT();
   const gradientCss = grad.type === 'linear' ? `linear-gradient(${grad.angle}deg, ${grad.a}, ${grad.b})` : `radial-gradient(circle, ${grad.a}, ${grad.b})`;
 
   const pick = async () => {
     const Ctor = (window as unknown as { EyeDropper?: new () => EyeDropperLike }).EyeDropper;
     if (!Ctor) {
-      useUi.getState().notify('warning', 'The colour picker is not available on this system.');
+      useUi.getState().notify('warning', t('The colour picker is not available on this system.'));
       return;
     }
     try {
@@ -313,11 +342,11 @@ function ToolsTab({ tabId }: { tabId: string }) {
     <div className="px-3 pb-3 flex flex-col gap-4 text-[12px]">
       <section>
         <div className="font-medium mb-1.5 flex items-center gap-1.5">
-          <Pipette size={14} /> Colour picker
+          <Pipette size={14} /> {t('Colour picker')}
         </div>
         <div className="flex items-center gap-2">
           <button className="ae-btn subtle !h-8" onClick={() => void pick()}>
-            Pick a colour
+            {t('Pick a colour')}
           </button>
           {color ? (
             <>
@@ -331,7 +360,7 @@ function ToolsTab({ tabId }: { tabId: string }) {
               </div>
             </>
           ) : (
-            <span className="text-muted">Click, then click anywhere on screen.</span>
+            <span className="text-muted">{t('Click, then click anywhere on screen.')}</span>
           )}
         </div>
       </section>
@@ -341,18 +370,18 @@ function ToolsTab({ tabId }: { tabId: string }) {
 
       <section>
         <div className="font-medium mb-1.5 flex items-center gap-1.5">
-          <Palette size={14} /> Gradient generator
+          <Palette size={14} /> {t('Gradient generator')}
         </div>
         <div className="h-16 rounded-[var(--ae-radius-sm)] mb-2" style={{ background: gradientCss }} />
         <div className="flex items-center gap-2 flex-wrap">
-          <input type="color" value={grad.a} onChange={(e) => setGrad({ ...grad, a: e.target.value })} aria-label="First colour" />
-          <input type="color" value={grad.b} onChange={(e) => setGrad({ ...grad, b: e.target.value })} aria-label="Second colour" />
+          <input type="color" value={grad.a} onChange={(e) => setGrad({ ...grad, a: e.target.value })} aria-label={t('First colour')} />
+          <input type="color" value={grad.b} onChange={(e) => setGrad({ ...grad, b: e.target.value })} aria-label={t('Second colour')} />
           <select className="ae-input !h-7 !w-auto" value={grad.type} onChange={(e) => setGrad({ ...grad, type: e.target.value as 'linear' | 'radial' })}>
-            <option value="linear">Linear</option>
-            <option value="radial">Radial</option>
+            <option value="linear">{t('Linear')}</option>
+            <option value="radial">{t('Radial')}</option>
           </select>
           {grad.type === 'linear' ? (
-            <input type="range" className="ae-range flex-1" min={0} max={360} value={grad.angle} onChange={(e) => setGrad({ ...grad, angle: Number(e.target.value) })} aria-label="Angle" />
+            <input type="range" className="ae-range flex-1" min={0} max={360} value={grad.angle} onChange={(e) => setGrad({ ...grad, angle: Number(e.target.value) })} aria-label={t('Angle')} />
           ) : null}
         </div>
         <button className="mt-1.5 font-mono text-left hover:underline break-all" onClick={() => copy(`background: ${gradientCss};`)}>
@@ -362,7 +391,7 @@ function ToolsTab({ tabId }: { tabId: string }) {
 
       <section>
         <div className="font-medium mb-1.5 flex items-center gap-1.5">
-          <Braces size={14} /> JSON formatter
+          <Braces size={14} /> {t('JSON formatter')}
         </div>
         <textarea
           className="ae-input !h-auto min-h-[90px] font-mono !text-[11px] py-2"
@@ -370,14 +399,14 @@ function ToolsTab({ tabId }: { tabId: string }) {
           value={json}
           onChange={(e) => setJson(e.target.value)}
           placeholder='{"paste": "JSON here"}'
-          aria-label="JSON input"
+          aria-label={t('JSON input')}
         />
         <div className="flex gap-2 mt-1.5">
           <button className="ae-btn subtle !h-7" onClick={() => formatJson(json, 2)}>
-            Format
+            {t('Format')}
           </button>
           <button className="ae-btn subtle !h-7" onClick={() => formatJson(json, 0)}>
-            Minify
+            {t('Minify')}
           </button>
           <button
             className="ae-btn subtle !h-7"
@@ -391,14 +420,14 @@ function ToolsTab({ tabId }: { tabId: string }) {
               }
             }}
           >
-            From page
+            {t('From page')}
           </button>
         </div>
         {jsonOut ? (
           <div className="mt-1.5 relative">
             <pre className={`max-h-56 overflow-auto p-2 rounded-md bg-[var(--ae-raised)] text-[11px] select-text ${jsonOut.ok ? '' : 'text-[var(--ae-danger)]'}`}>{jsonOut.text}</pre>
             {jsonOut.ok ? (
-              <button className="ae-icon-btn !w-6 !h-6 absolute top-1 right-1" aria-label="Copy JSON" onClick={() => copy(jsonOut.text)}>
+              <button className="ae-icon-btn !w-6 !h-6 absolute top-1 right-1" aria-label={t('Copy JSON')} onClick={() => copy(jsonOut.text)}>
                 <Copy size={12} />
               </button>
             ) : null}
@@ -408,7 +437,7 @@ function ToolsTab({ tabId }: { tabId: string }) {
 
       <section>
         <div className="font-medium mb-1.5 flex items-center gap-1.5">
-          <Camera size={14} /> Screenshot
+          <Camera size={14} /> {t('Screenshot')}
         </div>
         <div className="flex gap-2">
           {[false, true].map((full) => (
@@ -424,14 +453,14 @@ function ToolsTab({ tabId }: { tabId: string }) {
                 }
               }}
             >
-              {full ? 'Full page' : 'Visible area'}
+              {full ? t('Full page') : t('Visible area')}
             </button>
           ))}
         </div>
         {shot ? (
           <div className="mt-2">
-            <img src={shot.dataUrl} alt="Screenshot preview" className="rounded-md border border-[var(--ae-border)] max-h-40" />
-            <div className="text-[11px] text-muted mt-1 break-all">Saved to {shot.path}</div>
+            <img src={shot.dataUrl} alt={t('Screenshot preview')} className="rounded-md border border-[var(--ae-border)] max-h-40" />
+            <div className="text-[11px] text-muted mt-1 break-all">{t('Saved to {path}', { path: shot.path })}</div>
           </div>
         ) : null}
       </section>
@@ -443,25 +472,26 @@ function ProjectsTab() {
   const settings = useCore((s) => s.settings);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('http://localhost:5173');
+  const { t } = useT();
   if (!settings) return null;
   const projects = settings.developer.projects;
   const save = (next: typeof projects) => void useCore.getState().replaceSection('developer', { ...settings.developer, projects: next });
   return (
     <div className="px-3 pb-3 flex flex-col gap-2 text-[12px]">
-      {projects.length === 0 ? <Empty icon={<FolderGit2 size={20} />} title="No local projects yet" /> : null}
+      {projects.length === 0 ? <Empty icon={<FolderGit2 size={20} />} title={t('No local projects yet')} /> : null}
       {projects.map((p) => (
         <div key={p.id} className="flex items-center gap-2 py-1.5 border-b border-[var(--ae-border)]">
           <button className="flex-1 text-left min-w-0" onClick={() => void call('tab:create', { url: p.url, activate: true })}>
             <div className="truncate-1">{p.name}</div>
             <div className="text-muted truncate-1">{p.url}</div>
           </button>
-          <button className="ae-icon-btn !w-7 !h-7" aria-label={`Remove ${p.name}`} onClick={() => save(projects.filter((x) => x.id !== p.id))}>
+          <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Remove {name}', { name: p.name })} onClick={() => save(projects.filter((x) => x.id !== p.id))}>
             <Trash2 size={14} />
           </button>
         </div>
       ))}
       <div className="flex flex-col gap-1.5 mt-1">
-        <input className="ae-input !h-8" placeholder="Project name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="ae-input !h-8" placeholder={t('Project name')} value={name} onChange={(e) => setName(e.target.value)} />
         <input className="ae-input !h-8" placeholder="http://localhost:3000" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} />
         <button
           className="ae-btn primary !h-8 self-start"
@@ -469,14 +499,14 @@ function ProjectsTab() {
           onClick={() => {
             const normalized = normalizeInput(url.trim());
             if (!isLocalDevUrl(normalized)) {
-              useUi.getState().notify('warning', 'Use a localhost, 127.0.0.1 or .local address for a local project.');
+              useUi.getState().notify('warning', t('Use a localhost, 127.0.0.1 or .local address for a local project.'));
               return;
             }
             save([...projects, { id: Math.random().toString(36).slice(2, 10), name: name.trim() || new URL(normalized).host, url: normalized }]);
             setName('');
           }}
         >
-          <Plus size={14} /> Add project
+          <Plus size={14} /> {t('Add project')}
         </button>
       </div>
     </div>
@@ -486,18 +516,19 @@ function ProjectsTab() {
 export function DevPanel() {
   const tab = useTargetTab();
   const [view, setView] = useState<DevTab>('info');
+  const { t } = useT();
   const tabs = useMemo(
     () =>
       [
-        ['info', 'Page', Info],
-        ['a11y', 'A11y', Accessibility],
-        ['console', 'Console', SquareTerminal],
-        ['perf', 'Speed', Gauge],
+        ['info', msg('Page'), Info],
+        ['a11y', msg('A11y'), Accessibility],
+        ['console', msg('Console'), SquareTerminal],
+        ['perf', msg('Speed'), Gauge],
         ['css', 'CSS', Code2],
-        ['viewport', 'Viewport', Smartphone],
-        ['compare', 'Compare', Diff],
-        ['tools', 'Tools', Palette],
-        ['projects', 'Local', FolderGit2],
+        ['viewport', msg('Viewport'), Smartphone],
+        ['compare', msg('Compare'), Diff],
+        ['tools', msg('Tools'), Palette],
+        ['projects', msg('Local'), FolderGit2],
       ] as const,
     [],
   );
@@ -507,17 +538,17 @@ export function DevPanel() {
       <div className="flex items-center gap-2 px-3 h-11 shrink-0">
         <Code2 size={16} className="text-[var(--ae-accent)]" />
         <span className="font-medium text-[13px] flex-1">Dev Studio</span>
-        <button className="ae-btn subtle !h-7 text-[12px]" disabled={!tab} title="Network requests, sources and profiling" onClick={() => tab && void call('tab:devtools', tab.id)}>
+        <button className="ae-btn subtle !h-7 text-[12px]" disabled={!tab} title={t('Network requests, sources and profiling')} onClick={() => tab && void call('tab:devtools', tab.id)}>
           DevTools
         </button>
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Close developer panel" onClick={() => useUi.getState().set({ sidePanel: null })}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Close developer panel')} onClick={() => useUi.getState().set({ sidePanel: null })}>
           <X size={15} />
         </button>
       </div>
       <div className="flex gap-0.5 px-2 pb-2 shrink-0 flex-wrap" role="tablist">
         {tabs.map(([id, label, Icon]) => (
           <button key={id} role="tab" aria-selected={view === id} className={`ae-btn !h-7 !px-2 text-[11px] ${view === id ? 'primary' : 'subtle'}`} onClick={() => setView(id)}>
-            <Icon size={13} /> {label}
+            <Icon size={13} /> {t(label)}
           </button>
         ))}
       </div>
@@ -527,7 +558,7 @@ export function DevPanel() {
         ) : view === 'tools' && tab ? (
           <ToolsTab tabId={tab.id} key={tab.id} />
         ) : !webPage || !tab ? (
-          <Empty icon={<Code2 size={20} />} title="Open a web page to inspect it" />
+          <Empty icon={<Code2 size={20} />} title={t('Open a web page to inspect it')} />
         ) : view === 'info' ? (
           <InfoTab tabId={tab.id} key={`${tab.id}:${tab.url}`} />
         ) : view === 'a11y' ? (

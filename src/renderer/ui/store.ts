@@ -4,7 +4,9 @@
 import { create } from 'zustand';
 import type { AppNotice, DownloadInfo, PermissionPrompt } from '@shared/types';
 import type { ContextAction } from '@shared/ipc';
+import { resolveLocale, translator, type Translator } from '@shared/i18n';
 import { call, on } from '@common/api';
+import { useCore } from '@common/store';
 
 export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | null;
 
@@ -59,6 +61,12 @@ export const useUi = create<UiState>((set, get) => ({
   },
 }));
 
+/** t() and tp() for code outside components (notices, clipboard helpers), in the current interface language. */
+export function uiTranslator(): Translator {
+  const core = useCore.getState();
+  return translator(resolveLocale(core.settings?.language, core.snapshot?.window.systemLanguages ?? navigator.languages));
+}
+
 let overlayRequest = 0;
 
 /** Hides the page views (showing a still image of the page) while something overlaps them. */
@@ -94,6 +102,9 @@ export function startUiSync(): void {
   void call('downloads:list').then((downloads) => useUi.getState().set({ downloads }));
   on('ext:panelClosed', () => useUi.getState().set({ extensionsOpen: false }));
   on('notice', (notice) => useUi.getState().notify(notice.kind, notice.message));
-  on('download:started', (d) => useUi.getState().notify('info', `Downloading ${d.filename}`));
+  on('download:started', (d) => {
+    const { t } = uiTranslator();
+    useUi.getState().notify('info', t('Downloading {filename}', { filename: d.filename }));
+  });
   on('context:action', (action) => useUi.getState().set({ sidePanel: 'ai', pendingAiText: action }));
 }

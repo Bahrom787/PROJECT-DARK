@@ -8,10 +8,13 @@ import type { BookmarkNode, PermissionPrompt, TabState } from '@shared/types';
 import { formatAccelerator } from '@shared/commands';
 import { effectiveKeybindings } from '@shared/settings';
 import { displayUrl } from '@shared/url';
+import { msg } from '@shared/i18n';
 import { call, platform } from '@common/api';
+import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { useOverlay } from '../hooks';
 import { useUi } from '../store';
+import { rich } from '../rich';
 
 function faviconFor(url: string | null): string | null {
   if (!url || !/^https?:/.test(url)) return null;
@@ -24,6 +27,7 @@ function faviconFor(url: string | null): string | null {
 
 function BookmarkFolder({ folder, all }: { folder: BookmarkNode; all: BookmarkNode[] }) {
   const [open, setOpen] = useState(false);
+  const { t } = useT();
   useOverlay(open);
   const children = all.filter((b) => b.parentId === folder.id).sort((a, b) => a.position - b.position);
   return (
@@ -33,7 +37,7 @@ function BookmarkFolder({ folder, all }: { folder: BookmarkNode; all: BookmarkNo
       </button>
       {open ? (
         <div className="absolute top-full left-0 mt-1 glass-solid rounded-[var(--ae-radius-sm)] p-1 min-w-[220px] max-h-[360px] overflow-y-auto z-50">
-          {children.length === 0 ? <div className="text-xs text-muted px-3 py-2">Empty folder</div> : null}
+          {children.length === 0 ? <div className="text-xs text-muted px-3 py-2">{t('Empty folder')}</div> : null}
           {children.map((b) =>
             b.type === 'bookmark' && b.url ? (
               <button
@@ -62,6 +66,7 @@ function BookmarkFolder({ folder, all }: { folder: BookmarkNode; all: BookmarkNo
 export function BookmarksBar() {
   const [items, setItems] = useState<BookmarkNode[]>([]);
   const snapshot = useCore((s) => s.snapshot);
+  const { t } = useT();
   useEffect(() => {
     void call('bookmarks:list').then(setItems);
   }, [snapshot?.tabs.length]);
@@ -77,7 +82,7 @@ export function BookmarksBar() {
   const bar = items.filter((b) => b.parentId === 'bar').sort((a, b) => a.position - b.position);
   return (
     <div className="flex items-center gap-0.5 h-7 px-2 overflow-hidden no-drag">
-      {bar.length === 0 ? <span className="text-[11px] text-muted px-1">Bookmarks you add to the bar appear here.</span> : null}
+      {bar.length === 0 ? <span className="text-[11px] text-muted px-1">{t('Bookmarks you add to the bar appear here.')}</span> : null}
       {bar.map((b) =>
         b.type === 'folder' ? (
           <BookmarkFolder key={b.id} folder={b} all={items} />
@@ -101,6 +106,7 @@ export function BookmarksBar() {
 export function FindBar({ tab }: { tab: TabState }) {
   const [text, setText] = useState(() => useUi.getState().findText);
   const [matchCase, setMatchCase] = useState(false);
+  const { t } = useT();
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     // Opened from "search the text of open tabs": highlight the words straight away.
@@ -132,8 +138,8 @@ export function FindBar({ tab }: { tab: TabState }) {
       <input
         ref={inputRef}
         className="ae-input !h-7 max-w-[320px]"
-        placeholder="Find in page"
-        aria-label="Find in page"
+        placeholder={t('Find in page')}
+        aria-label={t('Find in page')}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -145,68 +151,70 @@ export function FindBar({ tab }: { tab: TabState }) {
         }}
       />
       <span className="text-xs text-muted tabular-nums min-w-[56px]">{tab.find ? `${tab.find.activeMatchOrdinal}/${tab.find.matches}` : text ? '0/0' : ''}</span>
-      <button className="ae-icon-btn !w-7 !h-7" aria-label="Previous match" onClick={() => find(text, false, true)}>
+      <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Previous match')} onClick={() => find(text, false, true)}>
         <ChevronUp size={15} />
       </button>
-      <button className="ae-icon-btn !w-7 !h-7" aria-label="Next match" onClick={() => find(text, true, true)}>
+      <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Next match')} onClick={() => find(text, true, true)}>
         <ChevronDown size={15} />
       </button>
       <label className="flex items-center gap-1.5 text-xs text-muted">
-        <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> Match case
+        <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> {t('Match case')}
       </label>
-      <button className="ae-icon-btn !w-7 !h-7 ml-auto" aria-label="Close find bar" onClick={close}>
+      <button className="ae-icon-btn !w-7 !h-7 ml-auto" aria-label={t('Close find bar')} onClick={close}>
         <X size={15} />
       </button>
     </div>
   );
 }
 
+/** Whole sentences, so each language can place the site name where it fits; {origin} is shown in bold. */
 const PERMISSION_TEXT: Record<string, { label: string; icon: typeof Bell }> = {
-  media: { label: 'use your camera and microphone', icon: Camera },
-  geolocation: { label: 'know your location', icon: MapPin },
-  notifications: { label: 'show notifications', icon: Bell },
-  'display-capture': { label: 'share your screen', icon: MonitorUp },
-  'clipboard-read': { label: 'see text and images in your clipboard', icon: Info },
-  midi: { label: 'use MIDI devices', icon: Info },
-  midiSysex: { label: 'get full control of MIDI devices', icon: Info },
-  'idle-detection': { label: 'know when you are actively using this device', icon: Info },
-  openExternal: { label: 'open an external application', icon: Info },
-  hid: { label: 'connect to HID devices', icon: Info },
-  serial: { label: 'connect to serial ports', icon: Info },
-  usb: { label: 'connect to USB devices', icon: Info },
+  media: { label: msg('{origin} wants to use your camera and microphone'), icon: Camera },
+  geolocation: { label: msg('{origin} wants to know your location'), icon: MapPin },
+  notifications: { label: msg('{origin} wants to show notifications'), icon: Bell },
+  'display-capture': { label: msg('{origin} wants to share your screen'), icon: MonitorUp },
+  'clipboard-read': { label: msg('{origin} wants to see text and images in your clipboard'), icon: Info },
+  midi: { label: msg('{origin} wants to use MIDI devices'), icon: Info },
+  midiSysex: { label: msg('{origin} wants to get full control of MIDI devices'), icon: Info },
+  'idle-detection': { label: msg('{origin} wants to know when you are actively using this device'), icon: Info },
+  openExternal: { label: msg('{origin} wants to open an external application'), icon: Info },
+  hid: { label: msg('{origin} wants to connect to HID devices'), icon: Info },
+  serial: { label: msg('{origin} wants to connect to serial ports'), icon: Info },
+  usb: { label: msg('{origin} wants to connect to USB devices'), icon: Info },
 };
 
 function promptText(prompt: PermissionPrompt): { label: string; icon: typeof Bell } {
   if (prompt.permission === 'media') {
     const wantsVideo = prompt.mediaTypes.includes('video');
     const wantsAudio = prompt.mediaTypes.includes('audio');
-    if (wantsVideo && !wantsAudio) return { label: 'use your camera', icon: Camera };
-    if (wantsAudio && !wantsVideo) return { label: 'use your microphone', icon: Mic };
+    if (wantsVideo && !wantsAudio) return { label: msg('{origin} wants to use your camera'), icon: Camera };
+    if (wantsAudio && !wantsVideo) return { label: msg('{origin} wants to use your microphone'), icon: Mic };
   }
-  return PERMISSION_TEXT[prompt.permission] ?? { label: `use "${prompt.permission}"`, icon: Info };
+  return PERMISSION_TEXT[prompt.permission] ?? { label: msg('{origin} wants to use "{permission}"'), icon: Info };
 }
 
 export function PermissionBar({ prompt }: { prompt: PermissionPrompt }) {
   const [remember, setRemember] = useState(true);
+  const { t } = useT();
   const { label, icon: Icon } = promptText(prompt);
   const respond = (decision: 'allow' | 'deny') => {
     void call('permissions:respond', prompt.id, decision, remember);
     useUi.getState().set({ prompts: useUi.getState().prompts.filter((p) => p.id !== prompt.id) });
   };
   return (
-    <div role="alertdialog" aria-label="Permission request" className="flex items-center gap-3 px-3 h-11 no-drag">
+    <div role="alertdialog" aria-label={t('Permission request')} className="flex items-center gap-3 px-3 h-11 no-drag">
       <Icon size={16} className="text-[var(--ae-accent)]" />
       <span className="text-[13px] truncate-1">
-        <b>{displayUrl(prompt.origin)}</b> wants to {label}
+        {rich(t(label, { permission: prompt.permission }), { origin: <b>{displayUrl(prompt.origin)}</b> })}
       </span>
       <label className="flex items-center gap-1.5 text-xs text-muted ml-auto">
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember for this site
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t('Remember for this site')}
       </label>
       <button className="ae-btn subtle !h-7" onClick={() => respond('deny')}>
-        Block
+        {t('Block')}
       </button>
       <button className="ae-btn primary !h-7" onClick={() => respond('allow')}>
-        Allow
+        {t('Allow')}
       </button>
     </div>
   );
@@ -236,6 +244,7 @@ export function Notices() {
 export function ExitHint({ mode }: { mode: string }) {
   const settings = useCore((s) => s.settings);
   const [visible, setVisible] = useState(true);
+  const { t } = useT();
   useEffect(() => {
     setVisible(true);
     const timer = setTimeout(() => setVisible(false), 3500);
@@ -246,11 +255,14 @@ export function ExitHint({ mode }: { mode: string }) {
   return (
     <div className="flex items-center justify-center gap-3 h-8 text-[12px] text-muted no-drag">
       <span>
-        Press <span className="ae-kbd">Esc</span> twice or <span className="ae-kbd">{formatAccelerator(keys['fullscreen.exit'], platform)}</span> to restore the interface
+        {rich(t('Press {esc} twice or {keys} to restore the interface'), {
+          esc: <span className="ae-kbd">Esc</span>,
+          keys: <span className="ae-kbd">{formatAccelerator(keys['fullscreen.exit'], platform)}</span>,
+        })}
       </span>
       {keys['ui.reveal'] ? (
         <span>
-          · <span className="ae-kbd">{formatAccelerator(keys['ui.reveal'], platform)}</span> shows it temporarily
+          · {rich(t('{keys} shows it temporarily'), { keys: <span className="ae-kbd">{formatAccelerator(keys['ui.reveal'], platform)}</span> })}
         </span>
       ) : null}
     </div>

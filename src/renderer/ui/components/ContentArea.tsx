@@ -7,22 +7,25 @@ import { AlertTriangle, Columns2, Grid2x2, Maximize, Minimize, Moon, Rows2, X } 
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SplitLayout, TabState, ViewPlacement } from '@shared/types';
 import { displayUrl } from '@shared/url';
+import { msg } from '@shared/i18n';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { Favicon } from '@common/ui';
 import { useCore } from '@common/store';
 import { activeTabOf, splitOf, useSnapshot } from '../hooks';
 import { useUi } from '../store';
 
 function Placeholder({ tab }: { tab: TabState }) {
+  const { t } = useT();
   if (tab.crashed) {
     return (
       <div className="absolute inset-0 grid place-items-center text-center p-6">
         <div className="flex flex-col items-center gap-3">
           <AlertTriangle size={34} className="text-[var(--ae-warning)]" />
-          <div className="text-[15px] font-semibold">This page stopped working</div>
-          <div className="text-xs text-muted max-w-sm">The page's process ended unexpectedly. Other tabs are not affected.</div>
+          <div className="text-[15px] font-semibold">{t('This page stopped working')}</div>
+          <div className="text-xs text-muted max-w-sm">{t("The page's process ended unexpectedly. Other tabs are not affected.")}</div>
           <button className="ae-btn primary" onClick={() => void call('tab:reload', tab.id, false)}>
-            Reload page
+            {t('Reload page')}
           </button>
         </div>
       </div>
@@ -33,7 +36,7 @@ function Placeholder({ tab }: { tab: TabState }) {
       <div className="absolute inset-0 grid place-items-center text-muted">
         <div className="flex flex-col items-center gap-2 text-xs">
           <Moon size={22} />
-          Waking up {displayUrl(tab.url)}…
+          {t('Waking up {address}…', { address: displayUrl(tab.url) })}
         </div>
       </div>
     );
@@ -150,10 +153,11 @@ function Resizers({ split, container }: { split: SplitLayout; container: React.R
 export function SplitBar({ split }: { split: SplitLayout }) {
   const maximized = useUi((s) => s.maximizedPane);
   const setMaximized = (id: string | null) => useUi.getState().set({ maximizedPane: id });
+  const { t } = useT();
   const modes = [
-    { mode: 'horizontal' as const, icon: Columns2, label: 'Side by side' },
-    { mode: 'vertical' as const, icon: Rows2, label: 'Stacked' },
-    { mode: 'grid' as const, icon: Grid2x2, label: 'Grid (4 panes)' },
+    { mode: 'horizontal' as const, icon: Columns2, label: msg('Side by side') },
+    { mode: 'vertical' as const, icon: Rows2, label: msg('Stacked') },
+    { mode: 'grid' as const, icon: Grid2x2, label: msg('Grid (4 panes)') },
   ];
   return (
     <div className="flex items-center gap-1 text-xs no-drag">
@@ -161,18 +165,18 @@ export function SplitBar({ split }: { split: SplitLayout }) {
         <button
           key={mode}
           className={`ae-icon-btn !w-7 !h-7 ${split.mode === mode ? 'active' : ''}`}
-          title={label}
-          aria-label={label}
+          title={t(label)}
+          aria-label={t(label)}
           disabled={mode === 'grid' && split.tabIds.length < 4}
           onClick={() => void call('split:update', split.id, { mode })}
         >
           <Icon size={14} />
         </button>
       ))}
-      <button className="ae-icon-btn !w-7 !h-7" title={maximized ? 'Show all panes' : 'Maximize focused pane'} aria-label="Maximize pane" onClick={() => setMaximized(maximized ? null : split.focusedTabId)}>
+      <button className="ae-icon-btn !w-7 !h-7" title={maximized ? t('Show all panes') : t('Maximize focused pane')} aria-label={t('Maximize pane')} onClick={() => setMaximized(maximized ? null : split.focusedTabId)}>
         {maximized ? <Minimize size={14} /> : <Maximize size={14} />}
       </button>
-      <button className="ae-icon-btn !w-7 !h-7" title="Close split view" aria-label="Close split view" onClick={() => void call('split:remove', split.id)}>
+      <button className="ae-icon-btn !w-7 !h-7" title={t('Close split view')} aria-label={t('Close split view')} onClick={() => void call('split:remove', split.id)}>
         <X size={14} />
       </button>
     </div>

@@ -7,34 +7,42 @@
 import { Bot, Columns3, Gauge, Diff, RefreshCw, SquareTerminal, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { contrastGrades, parseColor, toHex } from '@shared/color';
+import { msg, type Translator } from '@shared/i18n';
 import type { ConsoleEntry, PageMeta, PagePerformance, PaletteColor, VisualDiff } from '@shared/types';
 import { hostOf } from '@shared/url';
 import { call } from '@common/api';
+import { useLocale, useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { Empty } from '@common/ui';
-import { useUi } from '../store';
+import { uiTranslator, useUi } from '../store';
+import { rich } from '../rich';
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e);
 }
 
 function copy(text: string) {
-  void navigator.clipboard.writeText(text).then(() => useUi.getState().notify('success', 'Copied'));
+  void navigator.clipboard.writeText(text).then(() => {
+    const { t } = uiTranslator();
+    useUi.getState().notify('success', t('Copied'));
+  });
 }
 
-/** Opens the assistant with diagnostics attached; the user reviews and sends. */
+/** Opens the assistant with diagnostics attached; the user reviews and sends. `label` is already translated. */
 export function askAi(tabId: string, label: string, text: string): void {
   const tab = useCore.getState().snapshot?.tabs.find((t) => t.id === tabId);
+  const { t } = uiTranslator();
   useUi.getState().set({
     sidePanel: 'ai',
-    pendingAiText: { kind: 'ai', action: 'dev-diagnose', text: text.slice(0, 60_000), tabId, label: `${label}${tab ? ` from ${hostOf(tab.url)}` : ''}` },
+    pendingAiText: { kind: 'ai', action: 'dev-diagnose', text: text.slice(0, 60_000), tabId, label: tab ? t('{label} from {host}', { label, host: hostOf(tab.url) }) : label },
   });
 }
 
 function AskAiButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  const { t } = useT();
   return (
-    <button className="ae-btn subtle !h-7 text-[11px]" onClick={onClick} disabled={disabled} title="Opens the assistant with this attached. You see what will be sent first.">
-      <Bot size={13} /> Explain with AI
+    <button className="ae-btn subtle !h-7 text-[11px]" onClick={onClick} disabled={disabled} title={t('Opens the assistant with this attached. You see what will be sent first.')}>
+      <Bot size={13} /> {t('Explain with AI')}
     </button>
   );
 }
@@ -44,6 +52,7 @@ function AskAiButton({ onClick, disabled }: { onClick: () => void; disabled?: bo
 export function ConsoleTab({ tabId }: { tabId: string }) {
   const [entries, setEntries] = useState<ConsoleEntry[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const { t } = useT();
   const load = useCallback(() => {
     call('dev:console', tabId).then(setEntries, () => setEntries([]));
   }, [tabId]);
@@ -52,19 +61,22 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
     const t = setInterval(load, 2000);
     return () => clearInterval(t);
   }, [load]);
-  if (!entries) return <div className="p-3 text-[12px] text-muted">Reading the console…</div>;
+  if (!entries) return <div className="p-3 text-[12px] text-muted">{t('Reading the console…')}</div>;
   const chosen = picked.size ? entries.filter((_, i) => picked.has(i)) : entries.filter((e) => e.level === 'error');
   const describe = (e: ConsoleEntry) => `[${e.level}] ${e.message}${e.source ? `\n    at ${e.source}${e.line ? `:${e.line}` : ''}` : ''}`;
   return (
     <div className="px-3 pb-3 text-[12px]">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-muted flex-1">
-          {entries.filter((e) => e.level === 'error').length} errors, {entries.filter((e) => e.level === 'warning').length} warnings since the page loaded
+          {t('{errors} errors, {warnings} warnings since the page loaded', {
+            errors: entries.filter((e) => e.level === 'error').length,
+            warnings: entries.filter((e) => e.level === 'warning').length,
+          })}
         </span>
-        <AskAiButton disabled={!chosen.length} onClick={() => askAi(tabId, picked.size ? 'Selected console messages' : 'Console errors', chosen.map(describe).join('\n\n'))} />
+        <AskAiButton disabled={!chosen.length} onClick={() => askAi(tabId, picked.size ? t('Selected console messages') : t('Console errors'), chosen.map(describe).join('\n\n'))} />
         <button
           className="ae-icon-btn !w-7 !h-7"
-          aria-label="Clear console list"
+          aria-label={t('Clear console list')}
           onClick={() => {
             setPicked(new Set());
             void call('dev:clearConsole', tabId).then(load);
@@ -73,7 +85,7 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
           <Trash2 size={13} />
         </button>
       </div>
-      {entries.length === 0 ? <Empty icon={<SquareTerminal size={20} />} title="No errors or warnings" /> : null}
+      {entries.length === 0 ? <Empty icon={<SquareTerminal size={20} />} title={t('No errors or warnings')} /> : null}
       <div className="flex flex-col" data-testid="console-list">
         {entries.map((e, i) => (
           <label key={i} className="flex gap-2 py-1.5 border-b border-[var(--ae-border)] cursor-pointer">
@@ -87,7 +99,7 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
                 else next.delete(i);
                 setPicked(next);
               }}
-              aria-label={`Choose message ${i + 1}`}
+              aria-label={t('Choose message {number}', { number: i + 1 })}
             />
             <span className="flex-1 min-w-0">
               <span className={`font-mono break-words select-text ${e.level === 'error' ? 'text-[var(--ae-danger)]' : 'text-[var(--ae-warning)]'}`}>{e.message}</span>
@@ -102,7 +114,7 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
         ))}
       </div>
       <p className="text-[11px] text-muted mt-3">
-        Network requests, all console levels and stack traces are in DevTools. Choose messages to explain only those; otherwise all errors are attached.
+        {t('Network requests, all console levels and stack traces are in DevTools. Choose messages to explain only those; otherwise all errors are attached.')}
       </p>
     </div>
   );
@@ -110,42 +122,50 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
 
 // ---------------- performance ----------------
 
-const kb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
+const kb = (bytes: number, { t, locale }: Translator) =>
+  bytes >= 1024 * 1024
+    ? t('{size} MB', { size: (bytes / 1024 / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+    : t('{size} KB', { size: Math.round(bytes / 1024) });
+
+/** The English grade is also used to pick its colour; it is translated where it is shown. */
+const GRADE = { good: msg('good'), work: msg('needs work'), poor: msg('poor'), large: msg('large') } as const;
 
 function grade(value: number | null, good: number, poor: number): string {
   if (value === null) return '';
-  return value <= good ? 'good' : value <= poor ? 'needs work' : 'poor';
+  return value <= good ? GRADE.good : value <= poor ? GRADE.work : GRADE.poor;
 }
 
 export function PerformanceTab({ tabId, timing }: { tabId: string; timing?: Record<string, number> | null }) {
   const [data, setData] = useState<PagePerformance | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const tr = useT();
+  const { t } = tr;
   const run = useCallback(() => {
     setError(null);
     call('dev:performance', tabId).then(setData, (e) => setError(errorText(e)));
   }, [tabId]);
   useEffect(run, [run]);
   if (error) return <div className="p-3 text-[12px] text-[var(--ae-danger)]">{error}</div>;
-  if (!data) return <div className="p-3 text-[12px] text-muted">Reading what the page recorded…</div>;
+  if (!data) return <div className="p-3 text-[12px] text-muted">{t('Reading what the page recorded…')}</div>;
   const rows: [string, string, string][] = [
-    ['Largest paint (LCP)', data.lcp === null ? 'not recorded' : `${data.lcp} ms`, grade(data.lcp, 2500, 4000)],
-    ['First paint (FCP)', data.fcp === null ? 'not recorded' : `${data.fcp} ms`, grade(data.fcp, 1800, 3000)],
-    ['Layout shift (CLS)', String(data.cls), grade(data.cls, 0.1, 0.25)],
-    ['DOM elements', String(data.domNodes), data.domNodes > 1500 ? 'large' : ''],
-    ['JavaScript memory', data.heapUsed === null ? 'not available' : kb(data.heapUsed), ''],
+    [t('Largest paint (LCP)'), data.lcp === null ? t('not recorded') : t('{ms} ms', { ms: data.lcp }), grade(data.lcp, 2500, 4000)],
+    [t('First paint (FCP)'), data.fcp === null ? t('not recorded') : t('{ms} ms', { ms: data.fcp }), grade(data.fcp, 1800, 3000)],
+    [t('Layout shift (CLS)'), String(data.cls), grade(data.cls, 0.1, 0.25)],
+    [t('DOM elements'), String(data.domNodes), data.domNodes > 1500 ? GRADE.large : ''],
+    [t('JavaScript memory'), data.heapUsed === null ? t('not available') : kb(data.heapUsed, tr), ''],
   ];
   const resources = Object.entries(data.resources).sort((a, b) => b[1].bytes - a[1].bytes);
   const summary = [
-    ...rows.map(([k, v, g]) => `${k}: ${v}${g ? ` (${g})` : ''}`),
-    ...resources.map(([type, r]) => `${type}: ${r.count} files, ${kb(r.bytes)}, slowest ${r.slowest} ms`),
+    ...rows.map(([k, v, g]) => `${k}: ${v}${g ? ` (${t(g)})` : ''}`),
+    ...resources.map(([type, r]) => t('{type}: {count} files, {size}, slowest {ms} ms', { type, count: r.count, size: kb(r.bytes, tr), ms: r.slowest })),
     ...(timing ? Object.entries(timing).map(([k, v]) => `${k}: ${v}`) : []),
   ].join('\n');
   return (
     <div className="px-3 pb-3 text-[12px]" data-testid="perf-report">
       <div className="flex items-center gap-2 mb-2">
-        <span className="text-muted flex-1">Measured by the page since it loaded. Reload the page for a fresh run.</span>
-        <AskAiButton onClick={() => askAi(tabId, 'Performance figures', summary)} />
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Measure again" onClick={run}>
+        <span className="text-muted flex-1">{t('Measured by the page since it loaded. Reload the page for a fresh run.')}</span>
+        <AskAiButton onClick={() => askAi(tabId, t('Performance figures'), summary)} />
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Measure again')} onClick={run}>
           <RefreshCw size={13} />
         </button>
       </div>
@@ -153,17 +173,17 @@ export function PerformanceTab({ tabId, timing }: { tabId: string; timing?: Reco
         <div key={k} className="flex gap-3 py-1.5 border-b border-[var(--ae-border)]">
           <span className="w-36 shrink-0 text-muted">{k}</span>
           <span className="flex-1">{v}</span>
-          {g ? <span className={g === 'good' ? 'text-[var(--ae-success)]' : g === 'poor' || g === 'large' ? 'text-[var(--ae-danger)]' : 'text-[var(--ae-warning)]'}>{g}</span> : null}
+          {g ? <span className={g === GRADE.good ? 'text-[var(--ae-success)]' : g === GRADE.poor || g === GRADE.large ? 'text-[var(--ae-danger)]' : 'text-[var(--ae-warning)]'}>{t(g)}</span> : null}
         </div>
       ))}
       {resources.length ? (
         <table className="w-full mt-3 text-[11.5px]">
           <thead>
             <tr className="text-muted text-left">
-              <th className="font-normal">Resources</th>
-              <th className="font-normal">Files</th>
-              <th className="font-normal">Transferred</th>
-              <th className="font-normal">Slowest</th>
+              <th className="font-normal">{t('Resources')}</th>
+              <th className="font-normal">{t('Files')}</th>
+              <th className="font-normal">{t('Transferred')}</th>
+              <th className="font-normal">{t('Slowest')}</th>
             </tr>
           </thead>
           <tbody>
@@ -171,14 +191,14 @@ export function PerformanceTab({ tabId, timing }: { tabId: string; timing?: Reco
               <tr key={type}>
                 <td>{type}</td>
                 <td>{r.count}</td>
-                <td>{kb(r.bytes)}</td>
-                <td>{r.slowest} ms</td>
+                <td>{kb(r.bytes, tr)}</td>
+                <td>{t('{ms} ms', { ms: r.slowest })}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : null}
-      <p className="text-[11px] text-muted mt-3">Thresholds follow Google’s Core Web Vitals. For a full profile, use the Performance panel in DevTools.</p>
+      <p className="text-[11px] text-muted mt-3">{t('Thresholds follow Google’s Core Web Vitals. For a full profile, use the Performance panel in DevTools.')}</p>
     </div>
   );
 }
@@ -190,6 +210,8 @@ export function CompareTab({ tabId }: { tabId: string }) {
   const [diff, setDiff] = useState<VisualDiff | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
+  const locale = useLocale();
   const take = async () => {
     setBusy(true);
     setError(null);
@@ -215,28 +237,34 @@ export function CompareTab({ tabId }: { tabId: string }) {
   };
   return (
     <div className="px-3 pb-3 text-[12px] flex flex-col gap-2">
-      <p className="text-muted">Take a “before” picture of the visible area, change the page (edit CSS, switch a branch, reload), then compare.</p>
+      <p className="text-muted">{t('Take a “before” picture of the visible area, change the page (edit CSS, switch a branch, reload), then compare.')}</p>
       <div className="flex gap-2">
         <button className="ae-btn subtle !h-8" onClick={() => void take()} disabled={busy}>
-          {baseline ? 'Retake “before”' : 'Take “before”'}
+          {baseline ? t('Retake “before”') : t('Take “before”')}
         </button>
         <button className="ae-btn primary !h-8" onClick={() => void compare()} disabled={busy || !baseline}>
-          <Diff size={14} /> Compare now
+          <Diff size={14} /> {t('Compare now')}
         </button>
       </div>
       {error ? <div className="text-[var(--ae-danger)]">{error}</div> : null}
-      {baseline && !diff ? <img src={baseline.dataUrl} alt="Before" className="rounded-md border border-[var(--ae-border)] max-h-40 self-start" /> : null}
+      {baseline && !diff ? <img src={baseline.dataUrl} alt={t('Before')} className="rounded-md border border-[var(--ae-border)] max-h-40 self-start" /> : null}
       {diff ? (
         <div className="flex flex-col gap-1.5" data-testid="visual-diff">
           <div>
-            <strong>{diff.changedPixels === 0 ? 'No visible change' : `${(diff.changedRatio * 100).toFixed(2)}% of pixels changed`}</strong>
+            <strong>
+              {diff.changedPixels === 0
+                ? t('No visible change')
+                : t('{percent}% of pixels changed', { percent: (diff.changedRatio * 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+            </strong>
             <span className="text-muted">
               {' '}
-              ({diff.changedPixels.toLocaleString()} of {(diff.width * diff.height).toLocaleString()}){diff.sizeChanged ? ', the view changed size, so only the overlap was compared' : ''}
+              {diff.sizeChanged
+                ? t('({changed} of {total}), the view changed size, so only the overlap was compared', { changed: diff.changedPixels.toLocaleString(locale), total: (diff.width * diff.height).toLocaleString(locale) })
+                : t('({changed} of {total})', { changed: diff.changedPixels.toLocaleString(locale), total: (diff.width * diff.height).toLocaleString(locale) })}
             </span>
           </div>
-          <img src={diff.diffDataUrl} alt="Changed pixels in red" className="rounded-md border border-[var(--ae-border)]" />
-          <span className="text-[11px] text-muted">Changed pixels are red over a faded copy of the current view.</span>
+          <img src={diff.diffDataUrl} alt={t('Changed pixels in red')} className="rounded-md border border-[var(--ae-border)]" />
+          <span className="text-[11px] text-muted">{t('Changed pixels are red over a faded copy of the current view.')}</span>
         </div>
       ) : null}
     </div>
@@ -248,16 +276,17 @@ export function CompareTab({ tabId }: { tabId: string }) {
 export function PaletteSection({ tabId }: { tabId: string }) {
   const [colors, setColors] = useState<PaletteColor[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
   return (
     <section>
       <div className="font-medium mb-1.5 flex items-center gap-2">
-        <span className="flex-1">Page palette</span>
+        <span className="flex-1">{t('Page palette')}</span>
         <button className="ae-btn subtle !h-7 text-[11px]" onClick={() => call('dev:palette', tabId).then(setColors, (e) => setError(errorText(e)))}>
-          {colors ? 'Read again' : 'Read colours'}
+          {colors ? t('Read again') : t('Read colours')}
         </button>
       </div>
       {error ? <div className="text-[var(--ae-danger)]">{error}</div> : null}
-      {colors && colors.length === 0 ? <div className="text-muted">No colours found.</div> : null}
+      {colors && colors.length === 0 ? <div className="text-muted">{t('No colours found.')}</div> : null}
       {colors?.length ? (
         <>
           <div className="grid grid-cols-6 gap-1" data-testid="palette">
@@ -266,14 +295,14 @@ export function PaletteSection({ tabId }: { tabId: string }) {
                 key={c.color}
                 className="h-9 rounded-md border border-[var(--ae-border)]"
                 style={{ background: c.color }}
-                title={`${c.color} · used ${c.count}× as ${c.uses.join(', ')} · click to copy`}
-                aria-label={`Copy ${c.color}`}
+                title={t('{color} · used {count}× as {uses} · click to copy', { color: c.color, count: c.count, uses: c.uses.join(', ') })}
+                aria-label={t('Copy {color}', { color: c.color })}
                 onClick={() => copy(c.color)}
               />
             ))}
           </div>
           <button className="text-[11px] text-muted hover:underline mt-1" onClick={() => copy(colors.map((c, i) => `--color-${i + 1}: ${c.color};`).join('\n'))}>
-            Copy as CSS variables
+            {t('Copy as CSS variables')}
           </button>
         </>
       ) : null}
@@ -287,42 +316,43 @@ export function ContrastSection() {
   const a = parseColor(fg);
   const b = parseColor(bg);
   const g = a && b ? contrastGrades(a, b) : null;
-  const mark = (ok: boolean) => <span className={ok ? 'text-[var(--ae-success)]' : 'text-[var(--ae-danger)]'}>{ok ? 'pass' : 'fail'}</span>;
+  const { t } = useT();
+  const mark = (ok: boolean) => <span className={ok ? 'text-[var(--ae-success)]' : 'text-[var(--ae-danger)]'}>{ok ? t('pass') : t('fail')}</span>;
   return (
     <section>
-      <div className="font-medium mb-1.5">Contrast checker</div>
+      <div className="font-medium mb-1.5">{t('Contrast checker')}</div>
       <div className="flex items-center gap-2 mb-2">
         {(
           [
-            ['Text', fg, setFg],
-            ['Background', bg, setBg],
+            ['text', t('Text colour'), t('Text colour value'), fg, setFg],
+            ['background', t('Background colour'), t('Background colour value'), bg, setBg],
           ] as const
-        ).map(([label, value, set]) => (
-          <label key={label} className="flex items-center gap-1 text-[11px] text-muted">
-            <input type="color" value={parseColor(value) ? toHex(parseColor(value)!) : '#000000'} onChange={(e) => set(e.target.value)} aria-label={`${label} colour`} />
-            <input className="ae-input !h-7 w-24 font-mono" value={value} onChange={(e) => set(e.target.value)} aria-label={`${label} colour value`} spellCheck={false} />
+        ).map(([key, label, valueLabel, value, set]) => (
+          <label key={key} className="flex items-center gap-1 text-[11px] text-muted">
+            <input type="color" value={parseColor(value) ? toHex(parseColor(value)!) : '#000000'} onChange={(e) => set(e.target.value)} aria-label={label} />
+            <input className="ae-input !h-7 w-24 font-mono" value={value} onChange={(e) => set(e.target.value)} aria-label={valueLabel} spellCheck={false} />
           </label>
         ))}
       </div>
       {g ? (
         <div className="flex items-center gap-3">
           <div className="px-3 py-2 rounded-md border border-[var(--ae-border)]" style={{ color: toHex(a!), background: toHex(b!) }}>
-            Aa Sample
+            {t('Aa Sample')}
           </div>
           <div className="text-[11.5px] leading-5" data-testid="contrast-result">
             <div>
               <strong>{g.ratio.toFixed(2)}:1</strong>
             </div>
             <div>
-              AA text {mark(g.aaNormal)} · AA large {mark(g.aaLarge)}
+              {rich(t('AA text {normal} · AA large {large}'), { normal: mark(g.aaNormal), large: mark(g.aaLarge) })}
             </div>
             <div>
-              AAA text {mark(g.aaaNormal)} · AAA large {mark(g.aaaLarge)}
+              {rich(t('AAA text {normal} · AAA large {large}'), { normal: mark(g.aaaNormal), large: mark(g.aaaLarge) })}
             </div>
           </div>
         </div>
       ) : (
-        <div className="text-muted">Enter colours as #hex or rgb().</div>
+        <div className="text-muted">{t('Enter colours as #hex or rgb().')}</div>
       )}
     </section>
   );
@@ -336,20 +366,21 @@ export function SocialSection({ meta }: { meta: PageMeta }) {
   const description = get('og:description') ?? get('twitter:description') ?? meta.description;
   const image = get('og:image') ?? get('twitter:image');
   const site = get('og:site_name');
+  const { t } = useT();
   return (
     <div className="mt-3">
-      <div className="font-medium text-[12px] mb-1.5">Link preview (Open Graph)</div>
+      <div className="font-medium text-[12px] mb-1.5">{t('Link preview (Open Graph)')}</div>
       {title || image ? (
         <div className="rounded-[var(--ae-radius-sm)] border border-[var(--ae-border)] overflow-hidden text-[12px] mb-2" data-testid="og-preview">
           {image && /^https:\/\//.test(image) ? <img src={image} alt="" className="w-full max-h-40 object-cover" referrerPolicy="no-referrer" /> : null}
           <div className="p-2">
             {site ? <div className="text-[11px] text-muted uppercase">{site}</div> : null}
-            <div className="font-medium">{title ?? '(no og:title)'}</div>
+            <div className="font-medium">{title ?? t('(no og:title)')}</div>
             {description ? <div className="text-muted line-clamp-2">{description}</div> : null}
           </div>
         </div>
       ) : (
-        <div className="text-[12px] text-muted mb-2">This page has no Open Graph title or image, so shared links show only the address.</div>
+        <div className="text-[12px] text-muted mb-2">{t('This page has no Open Graph title or image, so shared links show only the address.')}</div>
       )}
       {meta.social.length ? (
         <div className="text-[11.5px]">
@@ -370,20 +401,21 @@ export function SocialSection({ meta }: { meta: PageMeta }) {
 // ---------------- side-by-side sizes ----------------
 
 const SIDE_BY_SIDE = [
-  { name: 'Phone', width: 390, height: 844, scale: 3, mobile: true },
-  { name: 'Tablet', width: 820, height: 1180, scale: 2, mobile: true },
-  { name: 'Desktop', width: 1440, height: 900, scale: 1, mobile: false },
+  { name: msg('Phone'), width: 390, height: 844, scale: 3, mobile: true },
+  { name: msg('Tablet'), width: 820, height: 1180, scale: 2, mobile: true },
+  { name: msg('Desktop'), width: 1440, height: 900, scale: 1, mobile: false },
 ];
 
 export function SideBySideSection({ tabId }: { tabId: string }) {
   const [chosen, setChosen] = useState<string[]>(SIDE_BY_SIDE.map((s) => s.name));
   const sizes = SIDE_BY_SIDE.filter((s) => chosen.includes(s.name));
+  const { t } = useT();
   return (
     <section className="mt-3 pt-3 border-t border-[var(--ae-border)]">
       <div className="font-medium text-[12px] mb-1 flex items-center gap-1.5">
-        <Columns3 size={14} /> Several sizes side by side
+        <Columns3 size={14} /> {t('Several sizes side by side')}
       </div>
-      <p className="text-[11px] text-muted mb-1.5">Opens copies of this page in split view, each at one size and shrunk to fit. Copies use the same profile and cookies.</p>
+      <p className="text-[11px] text-muted mb-1.5">{t('Opens copies of this page in split view, each at one size and shrunk to fit. Copies use the same profile and cookies.')}</p>
       <div className="flex gap-3 mb-2 text-[12px]">
         {SIDE_BY_SIDE.map((s) => (
           <label key={s.name} className="flex items-center gap-1">
@@ -392,7 +424,7 @@ export function SideBySideSection({ tabId }: { tabId: string }) {
               checked={chosen.includes(s.name)}
               onChange={(e) => setChosen(e.target.checked ? [...chosen, s.name] : chosen.filter((n) => n !== s.name))}
             />
-            {s.name} <span className="text-muted">{s.width}</span>
+            {t(s.name)} <span className="text-muted">{s.width}</span>
           </label>
         ))}
       </div>
@@ -401,7 +433,7 @@ export function SideBySideSection({ tabId }: { tabId: string }) {
         disabled={sizes.length < 2}
         onClick={() => void call('dev:multiView', tabId, sizes).catch((e) => useUi.getState().notify('error', errorText(e)))}
       >
-        <Gauge size={14} /> Show side by side
+        <Gauge size={14} /> {t('Show side by side')}
       </button>
     </section>
   );

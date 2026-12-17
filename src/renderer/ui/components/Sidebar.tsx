@@ -4,6 +4,7 @@
 import { Plus, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { NamedIcon } from '@common/Icon';
 import { useSnapshot } from '../hooks';
 import { TabList, draggedTabId } from './Tabs';
@@ -11,6 +12,7 @@ import { TabList, draggedTabId } from './Tabs';
 export function WorkspaceSwitcher({ vertical }: { vertical: boolean }) {
   const snapshot = useSnapshot();
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const { t, tp } = useT();
   if (!snapshot) return null;
   const workspaces = [...snapshot.workspaces].sort((a, b) => a.order - b.order);
   return (
@@ -22,8 +24,8 @@ export function WorkspaceSwitcher({ vertical }: { vertical: boolean }) {
           <button
             key={w.id}
             className={`ae-icon-btn relative ${active ? 'active' : ''}`}
-            title={`${w.name} · ${count} tab${count === 1 ? '' : 's'}`}
-            aria-label={`Workspace ${w.name}`}
+            title={`${w.name} · ${tp(count, '{n} tab', '{n} tabs')}`}
+            aria-label={t('Workspace {name}', { name: w.name })}
             aria-pressed={active}
             onClick={() => void call('workspace:activate', w.id)}
             onDragOver={(e) => {
@@ -45,10 +47,10 @@ export function WorkspaceSwitcher({ vertical }: { vertical: boolean }) {
       })}
       <button
         className="ae-icon-btn text-muted"
-        aria-label="New workspace"
-        title="New workspace"
+        aria-label={t('New workspace')}
+        title={t('New workspace')}
         onClick={async () => {
-          const id = await call('workspace:create', { name: `Workspace ${workspaces.length + 1}`, icon: 'layers', color: '#a78bfa' });
+          const id = await call('workspace:create', { name: t('Workspace {number}', { number: workspaces.length + 1 }), icon: 'layers', color: '#a78bfa' });
           await call('workspace:activate', id);
         }}
       >
@@ -61,13 +63,14 @@ export function WorkspaceSwitcher({ vertical }: { vertical: boolean }) {
 export function Sidebar({ iconsOnly }: { iconsOnly: boolean }) {
   const snapshot = useSnapshot();
   const workspace = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId);
+  const { t } = useT();
   return (
     <div className="flex flex-col h-full min-h-0 gap-2">
       {!iconsOnly && workspace ? (
         <div className="flex items-center gap-2 px-2 pt-1 text-[12px] font-semibold">
           <span className="w-2 h-2 rounded-full" style={{ background: workspace.color }} />
           <span className="truncate-1 flex-1">{workspace.name}</span>
-          <button className="ae-icon-btn !w-6 !h-6 text-muted no-drag" aria-label="Edit workspaces" title="Edit workspaces" onClick={() => void call('tab:create', { url: 'aether://settings/#workspaces' })}>
+          <button className="ae-icon-btn !w-6 !h-6 text-muted no-drag" aria-label={t('Edit workspaces')} title={t('Edit workspaces')} onClick={() => void call('tab:create', { url: 'aether://settings/#workspaces' })}>
             <Settings2 size={14} />
           </button>
         </div>

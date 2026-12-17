@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { COMMANDS, formatAccelerator, type CommandId } from '@shared/commands';
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
+import { msg } from '@shared/i18n';
 import { fuzzyMatch } from '@shared/fuzzy';
 import { effectiveKeybindings } from '@shared/settings';
 import { BUILT_IN_THEMES } from '@shared/themes';
@@ -14,6 +15,7 @@ import type { TabTextMatch } from '@shared/tab-search';
 import type { BookmarkNode, HistoryEntry } from '@shared/types';
 import { displayUrl } from '@shared/url';
 import { call, platform } from '@common/api';
+import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { Favicon } from '@common/ui';
 import { NamedIcon } from '@common/Icon';
@@ -33,6 +35,28 @@ interface PaletteItem {
   run: () => void | Promise<void>;
 }
 
+/** Group names; the English name also sets the order of groups. */
+const GROUP = {
+  tabs: msg('Open tabs'),
+  text: msg('Text in open tabs'),
+  commands: msg('Commands'),
+  mode: msg('Interface mode'),
+  workspaces: msg('Workspaces'),
+  themes: msg('Themes'),
+  bookmarks: msg('Bookmarks'),
+  history: msg('History'),
+  go: msg('Go'),
+  search: msg('Search'),
+} as const;
+
+const MODE_TITLE: Record<UiMode, string> = {
+  standard: msg('Standard mode'),
+  compact: msg('Compact mode'),
+  immersive: msg('Immersive mode'),
+  pure: msg('Pure fullscreen mode'),
+  custom: msg('Custom mode'),
+};
+
 function score(query: string, ...texts: string[]): number | null {
   if (!query) return 0;
   let best: number | null = null;
@@ -48,6 +72,7 @@ export function CommandPalette() {
   const initialQuery = useUi((s) => s.paletteQuery);
   const snapshot = useCore((s) => s.snapshot);
   const settings = useCore((s) => s.settings);
+  const { t, tp } = useT();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const [bookmarks, setBookmarks] = useState<BookmarkNode[]>([]);
@@ -101,7 +126,7 @@ export function CommandPalette() {
         add(
           {
             key: `tab:${tab.id}`,
-            group: 'Open tabs',
+            group: GROUP.tabs,
             title: tab.title || displayUrl(tab.url),
             subtitle: `${displayUrl(tab.url)}${ws && snapshot.workspaces.length > 1 ? ` · ${ws.name}` : ''}`,
             icon: <Favicon url={tab.favicon} />,
@@ -120,14 +145,15 @@ export function CommandPalette() {
         add(
           {
             key: `mode:${mode.id}`,
-            group: 'Interface mode',
-            title: `${mode.title} mode`,
-            subtitle: mode.description,
+            group: GROUP.mode,
+            title: t(MODE_TITLE[mode.id]),
+            subtitle: t(mode.description),
             icon: <Monitor size={16} />,
             shortcut: formatAccelerator(keys[`mode.${mode.id}` as CommandId] ?? null, platform),
             run: () => call('ui:setMode', mode.id as UiMode),
           },
           mode.title,
+          t(MODE_TITLE[mode.id]),
           'mode fullscreen',
         );
       }
@@ -135,13 +161,14 @@ export function CommandPalette() {
         add(
           {
             key: `preset:${preset.id}`,
-            group: 'Interface mode',
-            title: `Preset: ${preset.name}`,
-            subtitle: 'Custom mode with this preset',
+            group: GROUP.mode,
+            title: t('Preset: {name}', { name: t(preset.name) }),
+            subtitle: t('Custom mode with this preset'),
             icon: <Monitor size={16} />,
             run: () => call('ui:setMode', 'custom', preset.id),
           },
           preset.name,
+          t(preset.name),
           'preset custom',
         );
       }
@@ -151,9 +178,9 @@ export function CommandPalette() {
         add(
           {
             key: `ws:${ws.id}`,
-            group: 'Workspaces',
+            group: GROUP.workspaces,
             title: ws.name,
-            subtitle: ws.id === snapshot.activeWorkspaceId ? 'Current workspace' : 'Switch workspace',
+            subtitle: ws.id === snapshot.activeWorkspaceId ? t('Current workspace') : t('Switch workspace'),
             icon: <NamedIcon name={ws.icon} />,
             run: () => call('workspace:activate', ws.id),
           },
@@ -168,9 +195,9 @@ export function CommandPalette() {
         add(
           {
             key: `theme:${theme.id}`,
-            group: 'Themes',
+            group: GROUP.themes,
             title: theme.name,
-            subtitle: theme.id === settings.appearance.themeId ? 'Current theme' : 'Apply theme',
+            subtitle: theme.id === settings.appearance.themeId ? t('Current theme') : t('Apply theme'),
             icon: <Palette size={16} />,
             run: () => useCore.getState().updateSettings({ appearance: { themeId: theme.id } }),
           },
@@ -184,15 +211,17 @@ export function CommandPalette() {
         add(
           {
             key: `cmd:${c.id}`,
-            group: 'Commands',
-            title: c.title,
-            subtitle: c.category,
+            group: GROUP.commands,
+            title: t(c.title),
+            subtitle: t(c.category),
             icon: <Command size={16} />,
             shortcut: formatAccelerator(keys[c.id], platform),
             run: () => call('command:run', c.id),
           },
           c.title,
+          t(c.title),
           c.category,
+          t(c.category),
         );
       }
       for (const b of bookmarks) {
@@ -201,7 +230,7 @@ export function CommandPalette() {
         add(
           {
             key: `bm:${b.id}`,
-            group: 'Bookmarks',
+            group: GROUP.bookmarks,
             title: b.title || displayUrl(url),
             subtitle: displayUrl(url),
             icon: <Bookmark size={16} />,
@@ -214,7 +243,7 @@ export function CommandPalette() {
       for (const h of history) {
         out.push({
           key: `h:${h.id}`,
-          group: 'History',
+          group: GROUP.history,
           title: h.title || displayUrl(h.url),
           subtitle: displayUrl(h.url),
           icon: <History size={16} />,
@@ -228,9 +257,9 @@ export function CommandPalette() {
       for (const hit of textHits.hits) {
         out.push({
           key: `text:${hit.tabId}`,
-          group: 'Text in open tabs',
+          group: GROUP.text,
           title: hit.title || displayUrl(hit.url),
-          subtitle: `${hit.count >= 99 ? '99+' : hit.count} ${hit.count === 1 ? 'match' : 'matches'} · ${hit.before}${hit.match}${hit.after}`,
+          subtitle: `${tp(hit.count, '{n} match', '{n} matches', hit.count >= 99 ? { n: '99+' } : undefined)} · ${hit.before}${hit.match}${hit.after}`,
           icon: <FileSearch size={16} />,
           score: hit.count,
           run: async () => {
@@ -243,20 +272,20 @@ export function CommandPalette() {
       }
     }
     // Rank by score inside each group, groups in a fixed order, and cap the list.
-    const order = ['Open tabs', 'Text in open tabs', 'Commands', 'Interface mode', 'Workspaces', 'Themes', 'Bookmarks', 'History'];
+    const order: string[] = [GROUP.tabs, GROUP.text, GROUP.commands, GROUP.mode, GROUP.workspaces, GROUP.themes, GROUP.bookmarks, GROUP.history];
     out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || b.score - a.score);
     const perGroup = new Map<string, number>();
     const limited = out.filter((item) => {
       const n = (perGroup.get(item.group) ?? 0) + 1;
       perGroup.set(item.group, n);
-      return n <= (text ? 8 : item.group === 'Commands' ? 12 : 6);
+      return n <= (text ? 8 : item.group === GROUP.commands ? 12 : 6);
     });
     if (text && scope === null) {
       limited.unshift({
         key: 'go',
-        group: 'Go',
-        title: `Open "${text}"`,
-        subtitle: 'Search or go to address',
+        group: GROUP.go,
+        title: t('Open "{text}"', { text }),
+        subtitle: t('Search or go to address'),
         icon: /\.|:\/\//.test(text) ? <Globe size={16} /> : <Search size={16} />,
         score: 0,
         run: () => call('tab:create', { url: text, activate: true }).then(() => undefined),
@@ -267,9 +296,16 @@ export function CommandPalette() {
       const done = textHits?.query === textQuery && textHits.hits !== null;
       limited.push({
         key: 'text-search',
-        group: 'Search',
-        title: searching ? `Searching the text of open tabs for “${textQuery}”…` : done ? `Search the text of open tabs again for “${textQuery}”` : `Search the text of open tabs for “${textQuery}”`,
-        subtitle: done && textHits?.hits?.length === 0 ? 'No open tab has this text. Sleeping tabs are not searched.' : 'Reads the pages that are open now. Sleeping tabs are not searched.',
+        group: GROUP.search,
+        title: searching
+          ? t('Searching the text of open tabs for “{query}”…', { query: textQuery })
+          : done
+            ? t('Search the text of open tabs again for “{query}”', { query: textQuery })
+            : t('Search the text of open tabs for “{query}”', { query: textQuery }),
+        subtitle:
+          done && textHits?.hits?.length === 0
+            ? t('No open tab has this text. Sleeping tabs are not searched.')
+            : t('Reads the pages that are open now. Sleeping tabs are not searched.'),
         icon: searching ? <Loader2 size={16} className="ae-spin" /> : <FileSearch size={16} />,
         score: 0,
         keepOpen: true,
@@ -281,7 +317,7 @@ export function CommandPalette() {
       });
     }
     return limited;
-  }, [snapshot, settings, query, bookmarks, history, textHits]);
+  }, [snapshot, settings, query, bookmarks, history, textHits, t, tp]);
 
   // When text results arrive, select the first one so Enter opens it.
   useEffect(() => {
@@ -331,7 +367,7 @@ export function CommandPalette() {
       <div className="absolute inset-0 bg-black/30" />
       <motion.div
         role="dialog"
-        aria-label="Command palette"
+        aria-label={t('Command palette')}
         initial={{ opacity: 0, y: -8, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.14 }}
@@ -343,8 +379,8 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             className="flex-1 bg-transparent outline-none text-[15px]"
-            placeholder="Search commands, tabs, themes, modes…  (try “mode”, “theme”, “tab”)"
-            aria-label="Command palette search"
+            placeholder={t('Search commands, tabs, themes, modes…  (try “mode”, “theme”, “tab”)')}
+            aria-label={t('Command palette search')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -367,7 +403,7 @@ export function CommandPalette() {
           {items.length === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-muted">
               <Layers size={20} className="mx-auto mb-2 opacity-60" />
-              Nothing matches “{query}”.
+              {t('Nothing matches “{query}”.', { query })}
             </div>
           ) : null}
           {items.map((item, index) => {
@@ -375,7 +411,7 @@ export function CommandPalette() {
             lastGroup = item.group;
             return (
               <div key={item.key}>
-                {header && header !== 'Go' ? <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-muted">{header}</div> : null}
+                {header && header !== GROUP.go ? <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-muted">{t(header)}</div> : null}
                 <button
                   data-index={index}
                   role="option"
@@ -398,17 +434,17 @@ export function CommandPalette() {
         {previewTab ? (
           <div className="flex items-center gap-3 px-3 py-2 border-t border-[var(--ae-border)]" data-testid="tab-preview">
             {preview?.image ? (
-              <img src={preview.image} alt={`Preview of ${previewTab.title}`} className="w-40 rounded-[var(--ae-radius-sm)] border border-[var(--ae-border)]" />
+              <img src={preview.image} alt={t('Preview of {title}', { title: previewTab.title })} className="w-40 rounded-[var(--ae-radius-sm)] border border-[var(--ae-border)]" />
             ) : (
               <div className="w-40 h-24 flex items-center justify-center rounded-[var(--ae-radius-sm)] border border-dashed border-[var(--ae-border)] text-[11px] text-muted text-center px-2">
-                {previewTab.sleeping ? 'Sleeping: the page loads when you open it' : 'No picture yet'}
+                {previewTab.sleeping ? t('Sleeping: the page loads when you open it') : t('No picture yet')}
               </div>
             )}
             <div className="min-w-0 text-[12px]">
               <div className="truncate-1 font-medium">{previewTab.title || displayUrl(previewTab.url)}</div>
               <div className="truncate-1 text-muted">{displayUrl(previewTab.url)}</div>
               <div className="text-muted">
-                {[previewTab.pinned ? 'Pinned' : '', previewTab.audible ? 'Playing sound' : '', previewTab.muted ? 'Muted' : '', previewTab.sleeping ? 'Sleeping' : ''].filter(Boolean).join(' · ')}
+                {[previewTab.pinned ? t('Pinned') : '', previewTab.audible ? t('Playing sound') : '', previewTab.muted ? t('Muted') : '', previewTab.sleeping ? t('Sleeping') : ''].filter(Boolean).join(' · ')}
               </div>
             </div>
           </div>

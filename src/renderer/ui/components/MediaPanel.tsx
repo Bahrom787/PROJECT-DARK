@@ -10,16 +10,18 @@ import { ArrowUpRight, Music, Pause, PictureInPicture2, Play, Video, Volume2, Vo
 import type { MediaAction, MediaInfo } from '@shared/types';
 import { formatTime } from '@shared/media';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { Empty } from '@common/ui';
 import { useSnapshot } from '../hooks';
 import { useUi } from '../store';
 
 function MediaRow({ m, muted, onChange }: { m: MediaInfo; muted: boolean; onChange: () => void }) {
   const notify = useUi((s) => s.notify);
+  const { t } = useT();
   const act = (action: MediaAction, value?: number) =>
     void call('media:control', m.tabId, action, value)
       .then(onChange)
-      .catch((err: unknown) => notify('error', err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'The page did not accept that.'));
+      .catch((err: unknown) => notify('error', err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : t('The page did not accept that.')));
   return (
     <div className="rounded-[var(--ae-radius-sm)] px-3 py-2.5 hover:bg-[var(--ae-raised)]" data-testid="media-row" data-tab={m.tabId}>
       <div className="flex items-center gap-2.5">
@@ -30,23 +32,23 @@ function MediaRow({ m, muted, onChange }: { m: MediaInfo; muted: boolean; onChan
         )}
         <div className="flex-1 min-w-0">
           <div className="truncate-1 text-[13px]" data-testid="media-title">
-            {m.title || 'Untitled'}
+            {m.title || t('Untitled')}
           </div>
           <div className="truncate-1 text-[11px] text-muted">{[m.artist, m.site].filter(Boolean).join(' · ')}</div>
         </div>
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Go to tab" title="Go to tab" onClick={() => void call('tab:activate', m.tabId)}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Go to tab')} title={t('Go to tab')} onClick={() => void call('tab:activate', m.tabId)}>
           <ArrowUpRight size={14} />
         </button>
       </div>
       <div className="flex items-center gap-1 mt-2">
-        <button className="ae-icon-btn !w-8 !h-8" aria-label={m.playing ? 'Pause' : 'Play'} data-testid="media-play" onClick={() => act(m.playing ? 'pause' : 'play')}>
+        <button className="ae-icon-btn !w-8 !h-8" aria-label={m.playing ? t('Pause') : t('Play')} data-testid="media-play" onClick={() => act(m.playing ? 'pause' : 'play')}>
           {m.playing ? <Pause size={16} /> : <Play size={16} />}
         </button>
         <span className="text-[11px] text-muted tabular-nums w-10 text-right">{formatTime(m.currentTime)}</span>
         <input
           type="range"
           className="flex-1 min-w-0"
-          aria-label="Position"
+          aria-label={t('Position')}
           min={0}
           max={m.duration ?? 0}
           step={1}
@@ -57,13 +59,13 @@ function MediaRow({ m, muted, onChange }: { m: MediaInfo; muted: boolean; onChan
         <span className="text-[11px] text-muted tabular-nums w-10">{formatTime(m.duration)}</span>
       </div>
       <div className="flex items-center gap-1 mt-1">
-        <button className="ae-icon-btn !w-7 !h-7" aria-label={muted ? 'Unmute tab' : 'Mute tab'} data-testid="media-mute" onClick={() => void call('tab:mute', m.tabId, !muted).then(onChange)}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={muted ? t('Unmute tab') : t('Mute tab')} data-testid="media-mute" onClick={() => void call('tab:mute', m.tabId, !muted).then(onChange)}>
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
         </button>
         <input
           type="range"
           className="w-24"
-          aria-label="Volume"
+          aria-label={t('Volume')}
           data-testid="media-volume"
           min={0}
           max={100}
@@ -75,8 +77,8 @@ function MediaRow({ m, muted, onChange }: { m: MediaInfo; muted: boolean; onChan
         {m.hasVideo ? (
           <button
             className={`ae-icon-btn !w-7 !h-7 ${m.inPip ? 'active' : ''}`}
-            aria-label={m.inPip ? 'Leave picture-in-picture' : 'Picture-in-picture'}
-            title={m.canPip ? (m.inPip ? 'Leave picture-in-picture' : 'Picture-in-picture') : 'This site does not allow picture-in-picture'}
+            aria-label={m.inPip ? t('Leave picture-in-picture') : t('Picture-in-picture')}
+            title={m.canPip ? (m.inPip ? t('Leave picture-in-picture') : t('Picture-in-picture')) : t('This site does not allow picture-in-picture')}
             data-testid="media-pip"
             disabled={!m.canPip && !m.inPip}
             onClick={() => act('pip')}
@@ -92,6 +94,7 @@ function MediaRow({ m, muted, onChange }: { m: MediaInfo; muted: boolean; onChan
 export function MediaPanel() {
   const snapshot = useSnapshot();
   const [list, setList] = useState<MediaInfo[] | null>(null);
+  const { t } = useT();
   const refresh = useCallback(() => void call('media:list').then(setList).catch(() => setList([])), []);
   useEffect(() => {
     refresh();
@@ -102,19 +105,21 @@ export function MediaPanel() {
   return (
     <div className="flex flex-col h-full" data-testid="media-panel">
       <div className="flex items-center gap-2 px-3 h-11 shrink-0">
-        <span className="font-medium text-[13px] flex-1">Media</span>
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Close media" onClick={() => useUi.getState().set({ sidePanel: null })}>
+        <span className="font-medium text-[13px] flex-1">{t('Media')}</span>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Close media')} onClick={() => useUi.getState().set({ sidePanel: null })}>
           <X size={15} />
         </button>
       </div>
       <div className="flex-1 overflow-y-auto px-1.5 pb-2">
-        {list && list.length === 0 ? <Empty icon={<Music size={22} />} title="Nothing is playing">
-            Tabs that play audio or video show up here.
+        {list && list.length === 0 ? <Empty icon={<Music size={22} />} title={t('Nothing is playing')}>
+            {t('Tabs that play audio or video show up here.')}
           </Empty> : null}
         {list?.map((m) => (
           <MediaRow key={m.tabId} m={m} muted={mutedOf(m.tabId)} onChange={refresh} />
         ))}
-        <p className="text-[11px] text-muted px-3 pt-3">Keyboard media keys and the system media controls go to the page through Chromium’s Media Session support. Tabs are not put to sleep while they play.</p>
+        <p className="text-[11px] text-muted px-3 pt-3">
+          {t('Keyboard media keys and the system media controls go to the page through Chromium’s Media Session support. Tabs are not put to sleep while they play.')}
+        </p>
       </div>
     </div>
   );

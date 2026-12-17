@@ -2,6 +2,7 @@
  * Pure helpers for spaces: workspace templates, the tab list kept in a saved set, and the
  * checks applied to a spaces export before anything from it is stored.
  */
+import { msg } from './i18n';
 import type { SavedTab, SpacesExport } from './types';
 
 export const TAB_SET_LIMITS = { sets: 500, tabs: 500, importSpaces: 200 } as const;
@@ -13,14 +14,14 @@ export interface SpaceTemplate {
   color: string;
 }
 
-/** Starting points for a new workspace; each one is only a name, icon and colour. */
+/** Starting points for a new workspace; each one is only a name, icon and colour. Names are English; show them with t(name). */
 export const SPACE_TEMPLATES: SpaceTemplate[] = [
-  { id: 'development', name: 'Development', icon: 'code', color: '#38bdf8' },
-  { id: 'study', name: 'Study', icon: 'education', color: '#a78bfa' },
-  { id: 'work', name: 'Work', icon: 'briefcase', color: '#7c9cff' },
-  { id: 'reading', name: 'Reading', icon: 'book', color: '#fbbf24' },
-  { id: 'projects', name: 'Projects', icon: 'rocket', color: '#2dd4bf' },
-  { id: 'personal', name: 'Personal', icon: 'user', color: '#f472b6' },
+  { id: 'development', name: msg('Development'), icon: 'code', color: '#38bdf8' },
+  { id: 'study', name: msg('Study'), icon: 'education', color: '#a78bfa' },
+  { id: 'work', name: msg('Work'), icon: 'briefcase', color: '#7c9cff' },
+  { id: 'reading', name: msg('Reading'), icon: 'book', color: '#fbbf24' },
+  { id: 'projects', name: msg('Projects'), icon: 'rocket', color: '#2dd4bf' },
+  { id: 'personal', name: msg('Personal'), icon: 'user', color: '#f472b6' },
 ];
 
 /** Keeps web and Aether addresses only, with short titles; drops anything else. */
@@ -56,17 +57,17 @@ export function parseSpacesExport(json: string): ImportedSpace[] {
   try {
     data = JSON.parse(json);
   } catch {
-    throw new Error('That file is not an Aether spaces export.');
+    throw new Error(msg('That file is not an Aether spaces export.'));
   }
   const d = data as Partial<SpacesExport> | null;
-  if (!d || typeof d !== 'object' || d.format !== 'aether-spaces' || !Array.isArray(d.spaces)) throw new Error('That file is not an Aether spaces export.');
-  if (typeof d.version !== 'number' || d.version > 1) throw new Error('This export was made by a newer version of Aether.');
+  if (!d || typeof d !== 'object' || d.format !== 'aether-spaces' || !Array.isArray(d.spaces)) throw new Error(msg('That file is not an Aether spaces export.'));
+  if (typeof d.version !== 'number' || d.version > 1) throw new Error(msg('This export was made by a newer version of Aether.'));
   const out: ImportedSpace[] = [];
   for (const raw of d.spaces.slice(0, TAB_SET_LIMITS.importSpaces)) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as unknown as Record<string, unknown>;
     out.push({
-      name: typeof r['name'] === 'string' && r['name'].trim() ? r['name'].trim().slice(0, 60) : 'Imported',
+      name: typeof r['name'] === 'string' && r['name'].trim() ? r['name'].trim().slice(0, 60) : msg('Imported'),
       icon: typeof r['icon'] === 'string' ? r['icon'].slice(0, 40) : 'layers',
       color: typeof r['color'] === 'string' && COLOR.test(r['color']) ? r['color'] : '#7c9cff',
       themeId: typeof r['themeId'] === 'string' ? r['themeId'].slice(0, 64) : null,

@@ -2,7 +2,9 @@
  * Browser command registry and keyboard accelerator matching.
  * Accelerators use Electron syntax ("CmdOrCtrl+Shift+T"). They are matched in the main
  * process against `before-input-event`, so shortcuts work no matter which web page has focus.
+ * Titles and categories are English and marked with msg(); show them with t(title).
  */
+import { msg } from './i18n';
 
 export type CommandId =
   | 'tab.new'
@@ -68,10 +70,13 @@ export type CommandId =
   | 'mode.custom'
   | 'ui.reveal';
 
+/** Command groups, in English; translate where shown with t(category). */
+export const COMMAND_CATEGORIES = [msg('Tabs'), msg('Navigation'), msg('Page'), msg('View'), msg('Fullscreen'), msg('Tools'), msg('Workspaces')] as const;
+
 export interface CommandDefinition {
   id: CommandId;
   title: string;
-  category: 'Tabs' | 'Navigation' | 'Page' | 'View' | 'Fullscreen' | 'Tools' | 'Workspaces';
+  category: (typeof COMMAND_CATEGORIES)[number];
   /** Default accelerator on Windows/Linux. */
   defaultKey: string | null;
   /** Default accelerator on macOS, when it differs. */
@@ -79,68 +84,68 @@ export interface CommandDefinition {
 }
 
 export const COMMANDS: CommandDefinition[] = [
-  { id: 'tab.new', title: 'New tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+T' },
-  { id: 'tab.close', title: 'Close tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+W' },
-  { id: 'tab.reopen', title: 'Reopen closed tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+T' },
-  { id: 'tab.next', title: 'Next tab', category: 'Tabs', defaultKey: 'Ctrl+Tab' },
-  { id: 'tab.previous', title: 'Previous tab', category: 'Tabs', defaultKey: 'Ctrl+Shift+Tab' },
-  { id: 'tab.duplicate', title: 'Duplicate tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+D' },
-  { id: 'tab.pin', title: 'Pin or unpin tab', category: 'Tabs', defaultKey: null },
-  { id: 'tab.mute', title: 'Mute or unmute tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+M' },
-  { id: 'tab.select1', title: 'Go to tab 1', category: 'Tabs', defaultKey: 'CmdOrCtrl+1' },
-  { id: 'tab.select2', title: 'Go to tab 2', category: 'Tabs', defaultKey: 'CmdOrCtrl+2' },
-  { id: 'tab.select3', title: 'Go to tab 3', category: 'Tabs', defaultKey: 'CmdOrCtrl+3' },
-  { id: 'tab.select4', title: 'Go to tab 4', category: 'Tabs', defaultKey: 'CmdOrCtrl+4' },
-  { id: 'tab.select5', title: 'Go to tab 5', category: 'Tabs', defaultKey: 'CmdOrCtrl+5' },
-  { id: 'tab.select6', title: 'Go to tab 6', category: 'Tabs', defaultKey: 'CmdOrCtrl+6' },
-  { id: 'tab.select7', title: 'Go to tab 7', category: 'Tabs', defaultKey: 'CmdOrCtrl+7' },
-  { id: 'tab.select8', title: 'Go to tab 8', category: 'Tabs', defaultKey: 'CmdOrCtrl+8' },
-  { id: 'tab.selectLast', title: 'Go to last tab', category: 'Tabs', defaultKey: 'CmdOrCtrl+9' },
-  { id: 'nav.back', title: 'Back', category: 'Navigation', defaultKey: 'Alt+Left', macKey: 'Cmd+[' },
-  { id: 'nav.forward', title: 'Forward', category: 'Navigation', defaultKey: 'Alt+Right', macKey: 'Cmd+]' },
-  { id: 'nav.reload', title: 'Reload', category: 'Navigation', defaultKey: 'CmdOrCtrl+R' },
-  { id: 'nav.hardReload', title: 'Reload ignoring cache', category: 'Navigation', defaultKey: 'CmdOrCtrl+Shift+R' },
-  { id: 'nav.stop', title: 'Stop loading', category: 'Navigation', defaultKey: null },
-  { id: 'nav.home', title: 'Home page', category: 'Navigation', defaultKey: 'Alt+Home', macKey: 'Cmd+Shift+H' },
-  { id: 'address.focus', title: 'Focus address bar', category: 'Navigation', defaultKey: 'CmdOrCtrl+L' },
-  { id: 'find.open', title: 'Find in page', category: 'Page', defaultKey: 'CmdOrCtrl+F' },
-  { id: 'find.next', title: 'Find next', category: 'Page', defaultKey: 'CmdOrCtrl+G' },
-  { id: 'find.previous', title: 'Find previous', category: 'Page', defaultKey: 'CmdOrCtrl+Shift+G' },
-  { id: 'zoom.in', title: 'Zoom in', category: 'Page', defaultKey: 'CmdOrCtrl+=' },
-  { id: 'zoom.out', title: 'Zoom out', category: 'Page', defaultKey: 'CmdOrCtrl+-' },
-  { id: 'zoom.reset', title: 'Reset zoom', category: 'Page', defaultKey: 'CmdOrCtrl+0' },
-  { id: 'palette.open', title: 'Command palette', category: 'Tools', defaultKey: 'CmdOrCtrl+K' },
-  { id: 'devtools.toggle', title: 'Developer tools', category: 'Tools', defaultKey: 'F12', macKey: 'Cmd+Alt+I' },
-  { id: 'page.print', title: 'Print page', category: 'Page', defaultKey: 'CmdOrCtrl+P' },
-  { id: 'page.save', title: 'Save page as', category: 'Page', defaultKey: 'CmdOrCtrl+S' },
-  { id: 'page.viewSource', title: 'View page source', category: 'Page', defaultKey: 'CmdOrCtrl+U', macKey: 'Cmd+Alt+U' },
-  { id: 'page.screenshot', title: 'Take screenshot of page', category: 'Page', defaultKey: 'CmdOrCtrl+Shift+S' },
-  { id: 'bookmark.toggle', title: 'Bookmark this page', category: 'Page', defaultKey: 'CmdOrCtrl+D' },
-  { id: 'bookmarksBar.toggle', title: 'Show or hide bookmarks bar', category: 'View', defaultKey: 'CmdOrCtrl+Shift+B' },
-  { id: 'history.open', title: 'History', category: 'Tools', defaultKey: 'CmdOrCtrl+H', macKey: 'Cmd+Y' },
-  { id: 'downloads.open', title: 'Downloads', category: 'Tools', defaultKey: 'CmdOrCtrl+J', macKey: 'Cmd+Shift+J' },
-  { id: 'bookmarks.open', title: 'Bookmark manager', category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+O', macKey: 'Cmd+Alt+B' },
-  { id: 'settings.open', title: 'Settings', category: 'Tools', defaultKey: 'CmdOrCtrl+,' },
-  { id: 'studio.open', title: 'Aether Studio', category: 'View', defaultKey: 'CmdOrCtrl+Shift+,' },
-  { id: 'sidebar.toggle', title: 'Show or hide sidebar', category: 'View', defaultKey: 'CmdOrCtrl+Shift+L' },
-  { id: 'ai.toggle', title: 'AI Assistant', category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+Space' },
-  { id: 'ai.open', title: 'AI Chat in a tab', category: 'Tools', defaultKey: null },
-  { id: 'devmode.toggle', title: 'Dev Studio panel', category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+E' },
-  { id: 'media.panel', title: 'Media Center', category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+M' },
-  { id: 'reader.toggle', title: 'Reader mode', category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+R' },
-  { id: 'extensions.panel', title: 'Extensions panel', category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+X' },
-  { id: 'workspace.next', title: 'Next workspace', category: 'Workspaces', defaultKey: 'Ctrl+Alt+Right' },
-  { id: 'workspace.previous', title: 'Previous workspace', category: 'Workspaces', defaultKey: 'Ctrl+Alt+Left' },
-  { id: 'split.toggle', title: 'Split view with next tab', category: 'View', defaultKey: 'CmdOrCtrl+\\' },
-  { id: 'split.close', title: 'Close split view', category: 'View', defaultKey: 'CmdOrCtrl+Shift+\\' },
-  { id: 'fullscreen.window', title: 'Toggle window fullscreen', category: 'Fullscreen', defaultKey: 'F11', macKey: 'Ctrl+Cmd+F' },
-  { id: 'fullscreen.exit', title: 'Exit fullscreen and restore interface', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Shift+F' },
-  { id: 'mode.standard', title: 'Standard mode', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+1' },
-  { id: 'mode.compact', title: 'Compact mode', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+2' },
-  { id: 'mode.immersive', title: 'Immersive mode', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+3' },
-  { id: 'mode.pure', title: 'Pure fullscreen mode', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+4' },
-  { id: 'mode.custom', title: 'Custom fullscreen mode', category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+5' },
-  { id: 'ui.reveal', title: 'Reveal hidden interface', category: 'Fullscreen', defaultKey: 'Alt+Space' },
+  { id: 'tab.new', title: msg('New tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+T' },
+  { id: 'tab.close', title: msg('Close tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+W' },
+  { id: 'tab.reopen', title: msg('Reopen closed tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+T' },
+  { id: 'tab.next', title: msg('Next tab'), category: 'Tabs', defaultKey: 'Ctrl+Tab' },
+  { id: 'tab.previous', title: msg('Previous tab'), category: 'Tabs', defaultKey: 'Ctrl+Shift+Tab' },
+  { id: 'tab.duplicate', title: msg('Duplicate tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+D' },
+  { id: 'tab.pin', title: msg('Pin or unpin tab'), category: 'Tabs', defaultKey: null },
+  { id: 'tab.mute', title: msg('Mute or unmute tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+Shift+M' },
+  { id: 'tab.select1', title: msg('Go to tab 1'), category: 'Tabs', defaultKey: 'CmdOrCtrl+1' },
+  { id: 'tab.select2', title: msg('Go to tab 2'), category: 'Tabs', defaultKey: 'CmdOrCtrl+2' },
+  { id: 'tab.select3', title: msg('Go to tab 3'), category: 'Tabs', defaultKey: 'CmdOrCtrl+3' },
+  { id: 'tab.select4', title: msg('Go to tab 4'), category: 'Tabs', defaultKey: 'CmdOrCtrl+4' },
+  { id: 'tab.select5', title: msg('Go to tab 5'), category: 'Tabs', defaultKey: 'CmdOrCtrl+5' },
+  { id: 'tab.select6', title: msg('Go to tab 6'), category: 'Tabs', defaultKey: 'CmdOrCtrl+6' },
+  { id: 'tab.select7', title: msg('Go to tab 7'), category: 'Tabs', defaultKey: 'CmdOrCtrl+7' },
+  { id: 'tab.select8', title: msg('Go to tab 8'), category: 'Tabs', defaultKey: 'CmdOrCtrl+8' },
+  { id: 'tab.selectLast', title: msg('Go to last tab'), category: 'Tabs', defaultKey: 'CmdOrCtrl+9' },
+  { id: 'nav.back', title: msg('Back'), category: 'Navigation', defaultKey: 'Alt+Left', macKey: 'Cmd+[' },
+  { id: 'nav.forward', title: msg('Forward'), category: 'Navigation', defaultKey: 'Alt+Right', macKey: 'Cmd+]' },
+  { id: 'nav.reload', title: msg('Reload'), category: 'Navigation', defaultKey: 'CmdOrCtrl+R' },
+  { id: 'nav.hardReload', title: msg('Reload ignoring cache'), category: 'Navigation', defaultKey: 'CmdOrCtrl+Shift+R' },
+  { id: 'nav.stop', title: msg('Stop loading'), category: 'Navigation', defaultKey: null },
+  { id: 'nav.home', title: msg('Home page'), category: 'Navigation', defaultKey: 'Alt+Home', macKey: 'Cmd+Shift+H' },
+  { id: 'address.focus', title: msg('Focus address bar'), category: 'Navigation', defaultKey: 'CmdOrCtrl+L' },
+  { id: 'find.open', title: msg('Find in page'), category: 'Page', defaultKey: 'CmdOrCtrl+F' },
+  { id: 'find.next', title: msg('Find next'), category: 'Page', defaultKey: 'CmdOrCtrl+G' },
+  { id: 'find.previous', title: msg('Find previous'), category: 'Page', defaultKey: 'CmdOrCtrl+Shift+G' },
+  { id: 'zoom.in', title: msg('Zoom in'), category: 'Page', defaultKey: 'CmdOrCtrl+=' },
+  { id: 'zoom.out', title: msg('Zoom out'), category: 'Page', defaultKey: 'CmdOrCtrl+-' },
+  { id: 'zoom.reset', title: msg('Reset zoom'), category: 'Page', defaultKey: 'CmdOrCtrl+0' },
+  { id: 'palette.open', title: msg('Command palette'), category: 'Tools', defaultKey: 'CmdOrCtrl+K' },
+  { id: 'devtools.toggle', title: msg('Developer tools'), category: 'Tools', defaultKey: 'F12', macKey: 'Cmd+Alt+I' },
+  { id: 'page.print', title: msg('Print page'), category: 'Page', defaultKey: 'CmdOrCtrl+P' },
+  { id: 'page.save', title: msg('Save page as'), category: 'Page', defaultKey: 'CmdOrCtrl+S' },
+  { id: 'page.viewSource', title: msg('View page source'), category: 'Page', defaultKey: 'CmdOrCtrl+U', macKey: 'Cmd+Alt+U' },
+  { id: 'page.screenshot', title: msg('Take screenshot of page'), category: 'Page', defaultKey: 'CmdOrCtrl+Shift+S' },
+  { id: 'bookmark.toggle', title: msg('Bookmark this page'), category: 'Page', defaultKey: 'CmdOrCtrl+D' },
+  { id: 'bookmarksBar.toggle', title: msg('Show or hide bookmarks bar'), category: 'View', defaultKey: 'CmdOrCtrl+Shift+B' },
+  { id: 'history.open', title: msg('History'), category: 'Tools', defaultKey: 'CmdOrCtrl+H', macKey: 'Cmd+Y' },
+  { id: 'downloads.open', title: msg('Downloads'), category: 'Tools', defaultKey: 'CmdOrCtrl+J', macKey: 'Cmd+Shift+J' },
+  { id: 'bookmarks.open', title: msg('Bookmark manager'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+O', macKey: 'Cmd+Alt+B' },
+  { id: 'settings.open', title: msg('Settings'), category: 'Tools', defaultKey: 'CmdOrCtrl+,' },
+  { id: 'studio.open', title: msg('Aether Studio'), category: 'View', defaultKey: 'CmdOrCtrl+Shift+,' },
+  { id: 'sidebar.toggle', title: msg('Show or hide sidebar'), category: 'View', defaultKey: 'CmdOrCtrl+Shift+L' },
+  { id: 'ai.toggle', title: msg('AI Assistant'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+Space' },
+  { id: 'ai.open', title: msg('AI Chat in a tab'), category: 'Tools', defaultKey: null },
+  { id: 'devmode.toggle', title: msg('Dev Studio panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+E' },
+  { id: 'media.panel', title: msg('Media Center'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+M' },
+  { id: 'reader.toggle', title: msg('Reader mode'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+R' },
+  { id: 'extensions.panel', title: msg('Extensions panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+X' },
+  { id: 'workspace.next', title: msg('Next workspace'), category: 'Workspaces', defaultKey: 'Ctrl+Alt+Right' },
+  { id: 'workspace.previous', title: msg('Previous workspace'), category: 'Workspaces', defaultKey: 'Ctrl+Alt+Left' },
+  { id: 'split.toggle', title: msg('Split view with next tab'), category: 'View', defaultKey: 'CmdOrCtrl+\\' },
+  { id: 'split.close', title: msg('Close split view'), category: 'View', defaultKey: 'CmdOrCtrl+Shift+\\' },
+  { id: 'fullscreen.window', title: msg('Toggle window fullscreen'), category: 'Fullscreen', defaultKey: 'F11', macKey: 'Ctrl+Cmd+F' },
+  { id: 'fullscreen.exit', title: msg('Exit fullscreen and restore interface'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Shift+F' },
+  { id: 'mode.standard', title: msg('Standard mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+1' },
+  { id: 'mode.compact', title: msg('Compact mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+2' },
+  { id: 'mode.immersive', title: msg('Immersive mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+3' },
+  { id: 'mode.pure', title: msg('Pure fullscreen mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+4' },
+  { id: 'mode.custom', title: msg('Custom fullscreen mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+5' },
+  { id: 'ui.reveal', title: msg('Reveal hidden interface'), category: 'Fullscreen', defaultKey: 'Alt+Space' },
 ];
 
 export const COMMAND_IDS = COMMANDS.map((c) => c.id);

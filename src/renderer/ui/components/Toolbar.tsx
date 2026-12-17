@@ -23,6 +23,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { ToolbarItem } from '@shared/settings';
 import type { ExtensionInfo, TabState } from '@shared/types';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { useSnapshot } from '../hooks';
 import { useUi } from '../store';
@@ -77,6 +78,7 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
   const ui = useUi();
   const [bookmarked, toggleBookmark] = useBookmarked(tab);
   const pinnedExtensions = usePinnedExtensions();
+  const { t } = useT();
   if (!settings) return null;
   const items = settings.appearance.toolbarItems;
   const activeDownloads = ui.downloads.filter((d) => d.status === 'progressing').length;
@@ -113,25 +115,25 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
   const render = (item: ToolbarItem) => {
     switch (item) {
       case 'back':
-        return button('back', 'Back', <ArrowLeft />, () => tab && void call('tab:back', tab.id), { disabled: !tab?.canGoBack });
+        return button('back', t('Back'), <ArrowLeft />, () => tab && void call('tab:back', tab.id), { disabled: !tab?.canGoBack });
       case 'forward':
-        return button('forward', 'Forward', <ArrowRight />, () => tab && void call('tab:forward', tab.id), { disabled: !tab?.canGoForward });
+        return button('forward', t('Forward'), <ArrowRight />, () => tab && void call('tab:forward', tab.id), { disabled: !tab?.canGoForward });
       case 'reload':
         return tab?.loading
-          ? button('reload', 'Stop', <X />, () => void call('tab:stop', tab.id))
-          : button('reload', 'Reload', <RotateCw />, () => tab && void call('tab:reload', tab.id, false), { disabled: !tab });
+          ? button('reload', t('Stop'), <X />, () => void call('tab:stop', tab.id))
+          : button('reload', t('Reload'), <RotateCw />, () => tab && void call('tab:reload', tab.id, false), { disabled: !tab });
       case 'home':
-        return button('home', 'Home', <Home />, () => void call('tab:navigate', tab?.id ?? null, settings.startup.homepage || 'aether://newtab/'));
+        return button('home', t('Home'), <Home />, () => void call('tab:navigate', tab?.id ?? null, settings.startup.homepage || 'aether://newtab/'));
       case 'address':
         return settings.appearance.addressBarPosition === 'sidebar' ? null : <Omnibox key="address" tab={tab} compact={compact} />;
       case 'bookmark':
-        return button('bookmark', bookmarked ? 'Remove bookmark' : 'Bookmark this page', <Star fill={bookmarked ? 'currentColor' : 'none'} />, toggleBookmark, {
+        return button('bookmark', bookmarked ? t('Remove bookmark') : t('Bookmark this page'), <Star fill={bookmarked ? 'currentColor' : 'none'} />, toggleBookmark, {
           active: bookmarked,
           disabled: !tab || tab.url.startsWith('aether://'),
         });
       case 'reader': {
         const inReader = Boolean(tab?.url.startsWith('aether://reader/?'));
-        return button('reader', inReader ? 'Leave reader mode' : 'Reader mode', <BookOpen />, () => void call('command:run', 'reader.toggle'), {
+        return button('reader', inReader ? t('Leave reader mode') : t('Reader mode'), <BookOpen />, () => void call('command:run', 'reader.toggle'), {
           active: inReader,
           disabled: !tab || (!inReader && !/^https?:/.test(tab.url)),
         });
@@ -140,24 +142,24 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
         const playing = snapshot?.tabs.filter((t) => t.mediaPlaying || t.audible).length ?? 0;
         const hasMedia = Boolean(snapshot?.tabs.some((t) => t.mediaAt !== null && !t.sleeping));
         if (!hasMedia && ui.sidePanel !== 'media') return null;
-        return button('media', 'Media Center', <Music />, () => ui.togglePanel('media'), { active: ui.sidePanel === 'media', badge: playing });
+        return button('media', t('Media Center'), <Music />, () => ui.togglePanel('media'), { active: ui.sidePanel === 'media', badge: playing });
       }
       case 'downloads':
-        return button('downloads', 'Downloads', <Download />, () => ui.togglePanel('downloads'), { active: ui.sidePanel === 'downloads', badge: activeDownloads });
+        return button('downloads', t('Downloads'), <Download />, () => ui.togglePanel('downloads'), { active: ui.sidePanel === 'downloads', badge: activeDownloads });
       case 'split':
-        return button('split', inSplit ? 'Split view settings' : 'Split view', <Columns2 />, () => window.dispatchEvent(new CustomEvent('aether:split-toggle')), { active: inSplit });
+        return button('split', inSplit ? t('Split view settings') : t('Split view'), <Columns2 />, () => window.dispatchEvent(new CustomEvent('aether:split-toggle')), { active: inSplit });
       case 'ai':
-        return button('ai', 'AI assistant', <Bot />, () => ui.togglePanel('ai'), { active: ui.sidePanel === 'ai' });
+        return button('ai', t('AI assistant'), <Bot />, () => ui.togglePanel('ai'), { active: ui.sidePanel === 'ai' });
       case 'devmode':
         return button('devmode', 'Dev Studio', <Wrench />, () => ui.togglePanel('devmode'), { active: ui.sidePanel === 'devmode' });
       case 'extensions':
-        return button('extensions', 'Extensions', <Puzzle />, () => ui.set({ extensionsOpen: !ui.extensionsOpen, paletteOpen: false }), { active: ui.extensionsOpen });
+        return button('extensions', t('Extensions'), <Puzzle />, () => ui.set({ extensionsOpen: !ui.extensionsOpen, paletteOpen: false }), { active: ui.extensionsOpen });
       case 'mode':
-        return button('mode', 'Interface mode', <Maximize2 />, () => ui.set({ paletteOpen: true, paletteQuery: 'mode ' }));
+        return button('mode', t('Interface mode'), <Maximize2 />, () => ui.set({ paletteOpen: true, paletteQuery: 'mode ' }));
       case 'palette':
-        return button('palette', 'Command palette', <Command />, () => ui.set({ paletteOpen: true, paletteQuery: '' }));
+        return button('palette', t('Command palette'), <Command />, () => ui.set({ paletteOpen: true, paletteQuery: '' }));
       case 'menu':
-        return button('menu', 'Menu', <MoreHorizontal />, () => {
+        return button('menu', t('Menu'), <MoreHorizontal />, () => {
           const el = document.activeElement as HTMLElement | null;
           el?.blur();
           const rect = document.querySelector('[data-menu-anchor]')?.getBoundingClientRect();

@@ -8,6 +8,7 @@ import { useState, type DragEvent } from 'react';
 import type { TabGroup, TabState } from '@shared/types';
 import { displayUrl } from '@shared/url';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { Favicon } from '@common/ui';
 import { useCore } from '@common/store';
 import { motionDuration } from '@common/theme';
@@ -42,8 +43,9 @@ interface TabItemProps {
 
 function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps) {
   const [dropSide, setDropSide] = useState<'before' | 'after' | null>(null);
+  const { t } = useT();
   const compact = shape === 'icon' || (shape === 'horizontal' && tab.pinned);
-  const title = tab.title || displayUrl(tab.url) || 'New Tab';
+  const title = tab.title || displayUrl(tab.url) || t('New Tab');
   return (
     <div
       role="tab"
@@ -100,11 +102,11 @@ function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps
       ) : null}
       <TabIcon tab={tab} />
       {!compact ? <span className="flex-1 truncate-1 text-[12.5px]">{title}</span> : null}
-      {inSplit && !compact ? <span className="text-[10px] px-1 rounded bg-[var(--ae-accent-soft)] text-[var(--ae-accent)]">split</span> : null}
+      {inSplit && !compact ? <span className="text-[10px] px-1 rounded bg-[var(--ae-accent-soft)] text-[var(--ae-accent)]">{t('split')}</span> : null}
       {(tab.audible || tab.muted) && !compact ? (
         <button
           className="ae-icon-btn !w-5 !h-5"
-          aria-label={tab.muted ? 'Unmute tab' : 'Mute tab'}
+          aria-label={tab.muted ? t('Unmute tab') : t('Mute tab')}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => void call('tab:mute', tab.id, !tab.muted)}
         >
@@ -114,7 +116,7 @@ function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps
       {!compact && !tab.pinned ? (
         <button
           className={`ae-icon-btn !w-5 !h-5 ${active ? 'opacity-80' : 'opacity-0 group-hover:opacity-80'}`}
-          aria-label="Close tab"
+          aria-label={t('Close tab')}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => void call('tab:close', tab.id)}
         >
@@ -137,9 +139,10 @@ function useDropHandler(tabs: TabState[]) {
 
 function GroupHeader({ group, count }: { group: TabGroup; count: number }) {
   const [editing, setEditing] = useState(false);
+  const { t } = useT();
   return (
     <div className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide no-drag" style={{ color: group.color }}>
-      <button className="ae-icon-btn !w-5 !h-5" aria-label={group.collapsed ? 'Expand group' : 'Collapse group'} onClick={() => void call('group:update', group.id, { collapsed: !group.collapsed })}>
+      <button className="ae-icon-btn !w-5 !h-5" aria-label={group.collapsed ? t('Expand group') : t('Collapse group')} onClick={() => void call('group:update', group.id, { collapsed: !group.collapsed })}>
         {group.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
       </button>
       {editing ? (
@@ -158,10 +161,10 @@ function GroupHeader({ group, count }: { group: TabGroup; count: number }) {
         />
       ) : (
         <span className="flex-1 truncate-1" onDoubleClick={() => setEditing(true)}>
-          {group.name || 'Group'} <span className="opacity-60">· {count}</span>
+          {group.name || t('Group')} <span className="opacity-60">· {count}</span>
         </span>
       )}
-      <button className="ae-icon-btn !w-5 !h-5 opacity-60" aria-label="Ungroup" title="Ungroup" onClick={() => void call('group:remove', group.id, false)}>
+      <button className="ae-icon-btn !w-5 !h-5 opacity-60" aria-label={t('Ungroup')} title={t('Ungroup')} onClick={() => void call('group:remove', group.id, false)}>
         <X size={12} />
       </button>
     </div>
@@ -175,6 +178,7 @@ export function TabList({ shape }: { shape: 'horizontal' | 'vertical' | 'icon' }
   const active = activeTabOf(snapshot);
   const activeSplit = splitOf(snapshot, active?.id);
   const onDropTab = useDropHandler(tabs);
+  const { t } = useT();
   if (!snapshot) return null;
   const groups = snapshot.groups;
   const duration = motionDuration(settings, 0.18);
@@ -211,7 +215,7 @@ export function TabList({ shape }: { shape: 'horizontal' | 'vertical' | 'icon' }
   }
 
   const newTab = (
-    <button className="ae-icon-btn no-drag flex-none" aria-label="New tab" title="New tab" onClick={() => void call('tab:create', {})}>
+    <button className="ae-icon-btn no-drag flex-none" aria-label={t('New tab')} title={t('New tab')} onClick={() => void call('tab:create', {})}>
       <Plus />
     </button>
   );
@@ -228,7 +232,7 @@ export function TabList({ shape }: { shape: 'horizontal' | 'vertical' | 'icon' }
     <div role="tablist" aria-orientation="vertical" className={`flex flex-col gap-0.5 ${shape === 'icon' ? 'items-center' : ''}`}>
       {shape === 'vertical' ? (
         <button className="ae-btn no-drag justify-start w-full text-muted !px-2.5" onClick={() => void call('tab:create', {})}>
-          <Plus /> New tab
+          <Plus /> {t('New tab')}
         </button>
       ) : (
         newTab

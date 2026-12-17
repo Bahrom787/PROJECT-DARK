@@ -10,6 +10,7 @@ import { findAiAction } from '@shared/ai-actions';
 import { isInternalUrl } from '@shared/url';
 import type { ChatPrefill } from '@common/chat/ChatView';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { ChatView } from '@common/chat/ChatView';
 import { ChatHistory } from '@common/chat/ChatHistory';
@@ -29,6 +30,7 @@ export function AiPanel() {
   const chat = useChat();
   const [view, setView] = useState<'chat' | 'history' | 'monitor' | 'setup-new' | 'setup-edit'>('chat');
   const [prefill, setPrefill] = useState<ChatPrefill | null>(null);
+  const { t } = useT();
 
   // Text sent here from the page context menu: prefill, never send automatically.
   useEffect(() => {
@@ -64,14 +66,14 @@ export function AiPanel() {
   const header = (
     <div className="flex items-center gap-1 px-3 h-11 shrink-0">
       <Bot size={16} className="text-[var(--ae-accent)]" />
-      <span className="font-medium text-[13px] flex-1 truncate">AI Assistant</span>
-      <button className={`ae-icon-btn !w-7 !h-7 ${view === 'history' ? 'active' : ''}`} aria-label="Chat history" title="Chat history" onClick={() => setView(view === 'history' ? 'chat' : 'history')}>
+      <span className="font-medium text-[13px] flex-1 truncate">{t('AI Assistant')}</span>
+      <button className={`ae-icon-btn !w-7 !h-7 ${view === 'history' ? 'active' : ''}`} aria-label={t('Chat history')} title={t('Chat history')} onClick={() => setView(view === 'history' ? 'chat' : 'history')}>
         <History size={15} />
       </button>
       <button
         className="ae-icon-btn !w-7 !h-7"
-        aria-label="New chat"
-        title="New chat"
+        aria-label={t('New chat')}
+        title={t('New chat')}
         onClick={() => {
           void chat.open(null);
           setView('chat');
@@ -79,21 +81,21 @@ export function AiPanel() {
       >
         <Plus size={15} />
       </button>
-      <button className={`ae-icon-btn !w-7 !h-7 ${view === 'monitor' ? 'active' : ''}`} aria-label="AI performance" title="AI performance" onClick={() => setView(view === 'monitor' ? 'chat' : 'monitor')}>
+      <button className={`ae-icon-btn !w-7 !h-7 ${view === 'monitor' ? 'active' : ''}`} aria-label={t('AI performance')} title={t('AI performance')} onClick={() => setView(view === 'monitor' ? 'chat' : 'monitor')}>
         <Activity size={15} />
       </button>
-      <button className="ae-icon-btn !w-7 !h-7" aria-label="Open in a tab" title="Open in a tab" onClick={() => void openInTab()}>
+      <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Open in a tab')} title={t('Open in a tab')} onClick={() => void openInTab()}>
         <ExternalLink size={15} />
       </button>
-      <button className="ae-icon-btn !w-7 !h-7" aria-label="Open beside the page" title="Open beside the page" onClick={() => void openBeside()}>
+      <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Open beside the page')} title={t('Open beside the page')} onClick={() => void openBeside()}>
         <Columns2 size={15} />
       </button>
       {provider ? (
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Connection settings" title="Connection settings" onClick={() => setView('setup-edit')}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Connection settings')} title={t('Connection settings')} onClick={() => setView('setup-edit')}>
           <Settings2 size={15} />
         </button>
       ) : null}
-      <button className="ae-icon-btn !w-7 !h-7" aria-label="Close assistant" onClick={() => useUi.getState().set({ sidePanel: null })}>
+      <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Close assistant')} onClick={() => useUi.getState().set({ sidePanel: null })}>
         <X size={15} />
       </button>
     </div>
@@ -109,7 +111,7 @@ export function AiPanel() {
               <ProviderSetup existing={provider} onDone={() => setView('chat')} />
               <div className="px-3 pb-3 flex gap-2">
                 <button className="ae-btn subtle text-[12px]" onClick={() => setView('setup-new')}>
-                  <Plus size={14} /> Add another connection
+                  <Plus size={14} /> {t('Add another connection')}
                 </button>
                 <button
                   className="ae-btn danger text-[12px]"
@@ -120,7 +122,7 @@ export function AiPanel() {
                     setView('chat');
                   }}
                 >
-                  <Trash2 size={14} /> Remove
+                  <Trash2 size={14} /> {t('Remove')}
                 </button>
               </div>
             </>
@@ -128,8 +130,9 @@ export function AiPanel() {
             <ProviderSetup onDone={() => setView('chat')} />
           )}
           <p className="px-3 pb-4 text-[11px] text-muted leading-relaxed">
-            You choose the server and model. Messages go only to that server. Page text and files are sent only when you attach them, you see what is sent first, and Aether
-            asks before sending them off this computer.
+            {t(
+              'You choose the server and model. Messages go only to that server. Page text and files are sent only when you attach them, you see what is sent first, and Aether asks before sending them off this computer.',
+            )}
           </p>
         </div>
       </div>
