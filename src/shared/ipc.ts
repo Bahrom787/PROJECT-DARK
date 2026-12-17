@@ -339,6 +339,8 @@ export interface EventMap {
   'ext:pageClosed': true;
   /** The panel should open this extension page (a pinned toolbar button was pressed). */
   'ext:open': { id: string; page: ExtensionPage };
+  /** Sent to the browser UI: show the extensions panel (an extension's options page was asked for). */
+  'ext:showPanel': true;
 }
 
 export type EventChannel = keyof EventMap;
@@ -607,6 +609,7 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ext:remove',
   'ext:setEnabled',
   'ext:setPinned',
+  'ext:requestPage',
   'media:pickWallpaper',
   'app:info',
   'update:status',
@@ -632,6 +635,7 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'notice',
   'devmode:color',
   'ext:panelClosed',
+  'ext:showPanel',
 ];
 
 export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'chats:changed'];
@@ -668,6 +672,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'ext:setPinned': ['extensions'],
   'ext:remove': ['extensions'],
   'ext:load': ['extensions'],
+  'ext:requestPage': ['extensions'],
   'spaces:list': ['settings', 'newtab'],
   'spaces:saveTabs': ['settings'],
   'spaces:archive': ['settings'],

@@ -6,6 +6,21 @@ All notable changes to Aether Browser are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Interface languages: Russian and Uzbek (Latin script) besides English, or "Match the system"
+  (Settings → General → Language). Every browser page, menu, dialog, notice and AI message is
+  translated; dates and numbers follow the language without needing Chromium's locale data.
+- Backup and restore (Settings → Backup, import & reset): pick settings, themes, shortcuts, AI
+  modes and connections, workspaces and bookmarks, save them to one file, preview a file before
+  restoring and choose which parts to restore. API keys and tokens are never written to the file
+  and are stripped from files on import. A restore merges and adds; it removes nothing, and
+  "Undo restore" puts back the settings as they were before.
+- Electron fuses for packaged builds: no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no
+  `--inspect`, the app loads only from its own ASAR archive with integrity checks, and cookies
+  are encrypted. `npm run check:fuses` checks the built apps, in CI and in the release workflow.
+- CI runs the unit tests on Windows and macOS as well as Linux.
+- Documentation: docs/AI_SETUP.md, docs/PLATFORMS.md, docs/TROUBLESHOOTING.md, docs/RELEASING.md,
+  docs/SECURITY_AUDIT.md, CONTRIBUTING.md, SECURITY.md, ROADMAP.md, LICENSE, CLAUDE.md, and real
+  screenshots in the README.
 - Extensions panel (Ctrl+Shift+X / ⌘⇧X and the command palette): a floating panel over the
   page that opens extension popups and options pages in every interface mode, Immersive, Pure
   and Custom included, without leaving full screen. It does not move focus from the page.
@@ -137,7 +152,24 @@ All notable changes to Aether Browser are listed here. The format follows
   is copied to `aether.db.backup-v4` before the upgrade; existing bookmarks keep everything they
   had and start with no tags.
 
+### Security
+- A security audit found ten problems, all fixed (details in docs/SECURITY_AUDIT.md):
+  - AI keys are bound to the server they were saved for and are not sent to a new address;
+    existing keys are bound to their current server at start-up, and none are deleted.
+  - Links to dangerous external schemes (for example `ms-msdt:`, `search-ms:`, `file:`) are
+    refused; other external apps are asked about per scheme.
+  - More file types count as able to run programs and get a download warning.
+  - The error page and the JSON viewer get no bridge to the browser.
+  - `AETHER_DEBUG` no longer logs typed keys.
+  - Pages cannot change the extension list or move the downloads folder.
+  - Fewer internal pages can reach each sensitive channel.
+  - The context menu opens only http(s) links from web pages.
+  - Packaged builds ignore `ELECTRON_RENDERER_URL`.
+  - Websites must ask before reading the layout of all screens (`window-management`).
+
 ### Changed
+- macOS 13 Ventura is now the minimum (Electron 44 dropped macOS 12), and electron-builder
+  writes it into the app.
 - History, address bar suggestions, top sites, bookmarks and site permissions now belong to a
   profile, like cookies and cache already did. The database moves to schema version 2 on first
   start: everything already saved goes to the Default profile, and a copy of the old database is
@@ -161,6 +193,15 @@ All notable changes to Aether Browser are listed here. The format follows
   found, out of memory, context too long, token needed, time limit reached.
 
 ### Fixed
+- A profile database from a newer version of Aether is now left byte for byte as it was and released at once; before, it was switched to WAL mode and kept open, which on Windows left the file locked.
+- Unit tests that compared file paths with forward slashes now pass on Windows (found by the first Windows build).
+- The options button on the Extensions page did nothing: its request was refused. It now opens
+  the extension's options page in the extensions panel.
+- The old "Export all settings" and "Import settings" buttons only covered appearance; they are
+  now called "Export appearance to a file" and "Import appearance from a file".
+- An AI error message had a stray capital letter ("or Pick another model").
+- "Remove duplicates" in Bookmarks could keep the newer copy when both were imported at the same
+  moment; it now always keeps the one added first.
 - The profile picked for a workspace in Settings was not saved.
 - A tab playing a video with the sound off could be put to sleep in the background, which
   stopped the video.

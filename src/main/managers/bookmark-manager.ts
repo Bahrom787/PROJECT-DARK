@@ -134,7 +134,13 @@ export class BookmarkManager {
       const key = duplicateKey(n.url);
       groups.set(key, [...(groups.get(key) ?? []), n]);
     }
-    return [...groups.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => a.createdAt - b.createdAt));
+    // Oldest first; bookmarks added in the same millisecond (an import) keep the order they
+    // were added in (SQLite's rowid), not the list order, which follows random folder ids.
+    const added = new Map(
+      this.db.all<{ id: string }>("SELECT id FROM bookmarks WHERE type = 'bookmark' AND profile_id = ? ORDER BY created_at, rowid", profileId).map((r, i) => [r.id, i]),
+    );
+    const rank = (n: BookmarkNode) => added.get(n.id) ?? Number.MAX_SAFE_INTEGER;
+    return [...groups.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => rank(a) - rank(b)));
   }
 
   /**

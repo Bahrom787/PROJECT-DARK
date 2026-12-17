@@ -221,7 +221,8 @@ test('the extensions panel opens over the page in immersive mode without leaving
     await address.fill(site);
     await address.press('Enter');
     const page = await tabPage(ctx.app, site);
-    await expect(page.getByRole('heading', { name: 'Panel test site' })).toBeVisible();
+    // Under a full test run the new tab can take longer than the default 5 s to be laid out.
+    await expect(page.getByRole('heading', { name: 'Panel test site' })).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => page.evaluate(() => (globalThis as unknown as PageGlobals).document.documentElement.dataset['aetherSample'] ?? null), { timeout: 5000 })
       .toBe('content-script-ran')

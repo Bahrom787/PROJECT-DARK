@@ -3,11 +3,17 @@
  * Checks the Electron fuses of every packaged app under release/ (Windows .exe in
  * win-*-unpacked, macOS .app bundles, Linux linux-*-unpacked) against electron-builder.yml.
  * Run after `electron-builder`; exits with 1 if a fuse is not as expected or no app is found.
- * Uses the @electron/fuses CLI that electron-builder already installs.
+ * Uses the @electron/fuses CLI that electron-builder already installs. It is run with this Node
+ * and no shell, so a path with spaces ("Aether Browser.exe") reaches it as one argument.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const pkg = require.resolve('@electron/fuses/package.json');
+const fusesCli = join(dirname(pkg), require(pkg).bin['electron-fuses']);
 
 const EXPECTED = {
   RunAsNode: 'Disabled',
@@ -40,7 +46,7 @@ if (!apps.length) {
 
 let failed = false;
 for (const app of apps) {
-  const out = execFileSync('npx', ['--no-install', '@electron/fuses', 'read', '--app', app], { encoding: 'utf8', shell: process.platform === 'win32' });
+  const out = execFileSync(process.execPath, [fusesCli, 'read', '--app', app], { encoding: 'utf8' });
   for (const [fuse, want] of Object.entries(EXPECTED)) {
     const got = new RegExp(`${fuse} is (Enabled|Disabled)`).exec(out)?.[1] ?? 'missing';
     if (got !== want) {

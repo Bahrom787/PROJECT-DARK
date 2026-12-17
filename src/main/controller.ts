@@ -1586,7 +1586,13 @@ export class AetherController {
       await this.extensions.setEnabled(key, bool(enabled));
     });
     router.handle('ext:setPinned', (_s, path, pinned) => this.extensions.setPinned(str(path, 4096), bool(pinned)));
-    router.handle('ext:requestPage', (_s, id, page) => this.extensionPanel.request(str(id, 64), oneOf(page, ['popup', 'options'] as const)));
+    router.handle('ext:requestPage', (sender, id, page) => {
+      // The browser UI opens popups from pinned buttons and shows the panel itself. The
+      // Extensions page may only ask for an options page, and the panel is shown for it.
+      const which = sender.kind === 'ui' ? oneOf(page, ['popup', 'options'] as const) : oneOf(page, ['options'] as const);
+      this.extensionPanel.request(str(id, 64), which);
+      if (sender.kind !== 'ui') this.broadcaster.toUi('ext:showPanel', true);
+    });
     router.handle('ext:takePending', () => this.extensionPanel.takePending());
     const rect = (value: unknown) => {
       if (value === null) return null;

@@ -1,4 +1,5 @@
 /** Bookmarks (tags, favorites, duplicates, HTML import and export), history filters and download helpers. */
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppDatabase } from '../../src/main/db/database';
 import { BookmarkManager, BOOKMARKS_BAR_ID, OTHER_BOOKMARKS_ID } from '../../src/main/managers/bookmark-manager';
@@ -90,6 +91,22 @@ describe('bookmark library', () => {
     expect(b.get(second)).toBeNull();
     expect(b.get(first)).toMatchObject({ tags: ['keep'], favorite: true });
     expect(b.duplicates()).toEqual([]);
+  });
+
+  it('keeps the one added first when duplicates were added in the same millisecond', () => {
+    // Folder ids are random, so the list order of two folders is not the order they were made in.
+    // Run it with many folder pairs so a tie broken by list order would show.
+    for (let i = 0; i < 20; i++) {
+      const b = new BookmarkManager(db);
+      const folderA = b.add({ parentId: OTHER_BOOKMARKS_ID, title: `A${i}`, url: null, type: 'folder' });
+      const folderB = b.add({ parentId: OTHER_BOOKMARKS_ID, title: `B${i}`, url: null, type: 'folder' });
+      const first = b.add({ parentId: folderA, title: 'First', url: `https://tie${i}.test/`, type: 'bookmark' });
+      const later = b.add({ parentId: folderB, title: 'Later', url: `https://tie${i}.test/#more`, type: 'bookmark' });
+      db.run('UPDATE bookmarks SET created_at = 5 WHERE id IN (?, ?)', first, later);
+      b.removeDuplicates();
+      expect(b.get(first)).not.toBeNull();
+      expect(b.get(later)).toBeNull();
+    }
   });
 
   it('imports into a new folder and exports a file other browsers read', () => {
@@ -184,7 +201,8 @@ describe('downloads', () => {
   });
 
   it('names a file that already exists with a number', () => {
-    const taken = new Set(['/d/a.zip', '/d/a (1).zip']);
-    expect(uniquePath('/d', 'a.zip', (p) => taken.has(p))).toBe('/d/a (2).zip');
+    // Built with path.join, so the test holds on Windows too, where the separator is a backslash.
+    const taken = new Set([join('/d', 'a.zip'), join('/d', 'a (1).zip')]);
+    expect(uniquePath('/d', 'a.zip', (p) => taken.has(p))).toBe(join('/d', 'a (2).zip'));
   });
 });

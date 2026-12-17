@@ -63,14 +63,48 @@ UI. Esc twice and the exit shortcut always restore the interface.
 ## IPC
 
 `shared/ipc.ts` is the contract: request channels with their argument and return types, and
-event channels. `main/ipc.ts` routes requests and checks each sender (see SECURITY.md). The
-preloads expose only the allowed channels for that kind of page.
+event channels. `main/ipc.ts` routes requests and checks each sender (see SECURITY.md): the
+browser UI gets `UI_CHANNELS`, internal pages `INTERNAL_CHANNELS`, the extensions panel
+`PANEL_CHANNELS`, and `PAGE_ONLY_CHANNELS` narrows sensitive channels to the one internal page
+that needs them (for example backups to Settings, chats to `aether://ai`). Web pages and
+extension pages get nothing. The preloads expose only the allowed channels for that kind of
+page. Handlers in `main/controller.ts` validate every argument (`str`, `num`, `bool`, `oneOf`),
+and `main/settings-guard.ts` stops pages from writing settings only the browser itself should
+change, such as the extension list or the downloads folder.
 
 ## AI
 
 `AiManager` builds requests for each provider (`ai/providers.ts`), streams server-sent events
 back to the UI, and keeps keys encrypted with `safeStorage`. Requests go from the main process,
-so keys never reach a renderer.
+so keys never reach a renderer. Each stored key records the server origin it was saved for
+(`ai/key-binding.ts`) and is only sent there. Requests to the same server are queued, one at a
+time; connection status is checked on a back-off schedule and shown only after a real answer.
+Errors are turned into one message per cause (`ai/errors.ts`).
+
+Page text and attached files go through `shared/ai-context.ts` before they are sent: sensitive
+values are replaced with placeholders, text that looks like instructions to the model is
+reported to the user, and the whole is wrapped as untrusted data. The model gets no tools; its
+answer is rendered as Markdown (`renderer/common/chat/Markdown.tsx`): raw HTML is shown as
+text, images are not loaded, and only http(s) links open, after a click.
+
+Saved chats live in the profile's database (`ai/chat-store.ts`); assistant modes are in
+`shared/ai-modes.ts`.
+
+## Translations
+
+`shared/i18n` holds the dictionaries (`ru/`, `uz/`, split by area: common, settings, ui, ai,
+pages, studio, main) and the `t`/`tp`/`msg` helpers. The main process (`main/i18n.ts`), the
+browser UI and the internal pages all read the language from settings, so a change applies
+everywhere at once. `shared/i18n/format.ts` formats dates and numbers, with built-in Uzbek
+month names because Chromium has no Uzbek locale data.
+
+## Backups
+
+`shared/backup.ts` builds and parses the backup file (`aether-backup`, version 1): it strips any
+field that looks like a secret, limits size and depth, and merges by id so a restore only adds
+or updates. The main process keeps the parsed file until the user confirms which parts to
+restore, saves the settings as they were (`backup.beforeRestore`) so a restore can be undone,
+and adds workspaces and bookmarks without removing existing ones.
 
 ## Updates
 
@@ -81,4 +115,6 @@ setting before installed builds can find updates.
 ## Build
 
 electron-vite builds the main process (ESM), the preloads (CommonJS, required for sandboxed
-preloads) and two renderer entries. electron-builder packages the result (`electron-builder.yml`).
+preloads) and two renderer entries. electron-builder packages the result (`electron-builder.yml`)
+and sets the Electron fuses; `scripts/check-fuses.mjs` reads them back from the built apps. See
+[PLATFORMS.md](PLATFORMS.md).

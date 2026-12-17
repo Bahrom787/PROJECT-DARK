@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -206,7 +206,10 @@ describe('schema upgrade from version 1', () => {
       const future = new DatabaseSync(path);
       future.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 5}`);
       future.close();
+      const before = readFileSync(path);
       expect(() => new AppDatabase(path)).toThrow(/newer version/);
+      // Left exactly as it was (not even switched to WAL), and released so it can be removed.
+      expect(readFileSync(path).equals(before)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

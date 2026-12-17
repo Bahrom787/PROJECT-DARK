@@ -91,6 +91,25 @@ chooses the still gradient on purpose. Most of the memory is the pages themselve
 around 500 MB. Idle CPU grows by roughly 0.4% per awake tab, which is Chromium's per-process
 overhead; sleeping tabs remove it.
 
+### After the later stages (languages, backups, security fixes)
+
+The same measurement on the same machine at commit d77895b (2026-12-17), effects on Auto. It
+checks that the later work did not make things slower; it is not a comparison with other
+browsers.
+
+| Scenario | Memory | Idle CPU | Tab switch (median) |
+|---|---|---|---|
+| 1 tab | 576 MB | 3.6% | – |
+| 5 tabs | 981 MB | 4.7% | 22.1 ms |
+| 10 tabs | 1462 MB | 7.5% | 22.5 ms |
+| 20 tabs | 2413 MB | 9.3% | 24.3 ms |
+| 50 tabs | 5294 MB | 17.0% | 26.7 ms |
+| 10 tabs + assistant + split | 1469 MB | 6.9% | 21.4 ms |
+
+Start-up, three launches: 958, 654, 594 ms. The UI drew 61 frames per second at rest in every
+scenario. Memory and tab switching match stage 7. Idle CPU came out lower, but this is one run
+on a shared virtual machine, so take it as "no worse", not as an improvement.
+
 ### High effects on a machine without graphics acceleration
 
 Same machine, effects forced to High (`AETHER_PERF_EFFECTS=high`):

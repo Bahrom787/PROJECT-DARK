@@ -83,10 +83,11 @@ was checked against is [SECURITY.md](SECURITY.md).
 | F9 | Info | `ELECTRON_RENDERER_URL` was honored in packaged builds, so an environment variable could load any site into the UI window, which has the full UI channel set. | Fixed: ignored when `app.isPackaged` | `tests/unit/security.test.ts` |
 | F10 | Low | `window-management` (all screens and their layout, a fingerprinting surface) was granted without asking. | Fixed: asked like other permissions, with its own prompt text | `tests/unit/permissions.test.ts` |
 
-Not a security issue, noticed during the audit: `pages/Extensions.tsx` calls `ext:requestPage`,
-which is a UI-only channel, so that call from the Extensions page is always refused. Left as is
-(fixing it means widening a channel list; it needs a decision on how that page should open an
-extension's page).
+Not a security issue, noticed during the audit: `pages/Extensions.tsx` called `ext:requestPage`,
+which was a UI-only channel, so the options button on the Extensions page was always refused.
+Fixed after the audit: the Extensions page (and no other internal page) may call it, only for an
+extension's options page, and the main process then asks the browser window to show the panel.
+Popups still open only from the browser window. Covered in `tests/e2e/extensions.spec.ts`.
 
 ## npm audit
 

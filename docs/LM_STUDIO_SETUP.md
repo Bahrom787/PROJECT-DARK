@@ -27,7 +27,7 @@ LM Studio; Aether never contains, downloads or ships model files.
    and selects the model that is loaded. The list shows the identifiers LM Studio reports, with
    the quantization and whether each model is loaded, when LM Studio's own API provides them.
 
-You can also add the provider in **Settings → AI assistant → Providers** and use
+You can also add the provider in **Settings → AI assistant → Connections** and use
 **Check connection** there.
 
 ### API token
@@ -36,6 +36,23 @@ If your version of LM Studio offers authentication for its server and you turn i
 token in LM Studio and paste it into the provider's token field. Aether stores it encrypted with
 the system keychain (Electron `safeStorage`). It is never written to the settings file, logs,
 exported themes or `localStorage`.
+
+## Example: a Qwen 30B model
+
+The steps are the same for any model. Two things are specific to a large one:
+
+- **Use the exact identifier LM Studio reports.** Model names and quantizations differ between
+  downloads, so do not type one from memory. Leave the model field empty and Aether selects the
+  model that is loaded, or pick it from the list Aether fetched from the server. To see the
+  identifiers yourself: `lms ls` for downloaded models, `lms ps` for loaded ones, or
+  `curl http://127.0.0.1:1234/v1/models`.
+- **Loading takes time and memory.** LM Studio shows each model's file size; the model needs at
+  least that much free memory (RAM or VRAM, depending on GPU offload) plus room for the context.
+  Start with a context of 4096–8192 tokens. The first answer after loading can take a while,
+  which is why Aether waits up to 300 s for the first token.
+
+Aether never downloads, copies or bundles model files. If the model is already downloaded in
+LM Studio, nothing is downloaded again.
 
 ## 3. What Aether does with the connection
 
