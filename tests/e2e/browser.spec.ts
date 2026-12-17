@@ -34,6 +34,40 @@ test('web content runs sandboxed, without Node.js', async () => {
   expect(ui).toBe('undefined');
 });
 
+test('the error page and the JSON viewer get no bridge, as they show untrusted text', async () => {
+  for (const url of ['aether://json/', 'aether://error/?code=-105&description=x&url=https%3A%2F%2Fexample.invalid%2F']) {
+    await ctx.ui.evaluate(
+      (u) => (globalThis as unknown as { aether: { invoke: (c: string, ...a: unknown[]) => Promise<unknown> } }).aether.invoke('tab:create', { url: u, activate: true }),
+      url,
+    );
+    const page = await tabPage(ctx.app, url.split('?')[0] ?? url);
+    await page.waitForLoadState('domcontentloaded');
+    expect(await page.evaluate(() => typeof (globalThis as Record<string, unknown>)['aether'])).toBe('undefined');
+  }
+});
+
+test('an internal page cannot add an extension folder or move the download folder', async () => {
+  await ctx.ui.evaluate(() =>
+    (globalThis as unknown as { aether: { invoke: (c: string, ...a: unknown[]) => Promise<unknown> } }).aether.invoke('tab:create', { url: 'aether://settings/', activate: true }),
+  );
+  const page = await tabPage(ctx.app, 'aether://settings/');
+  await page.waitForLoadState('domcontentloaded');
+  const outcome = await page.evaluate(async () => {
+    const bridge = (globalThis as unknown as { aether: { invoke: (c: string, ...a: unknown[]) => Promise<unknown> } }).aether;
+    const attempt = (c: string, ...a: unknown[]) => bridge.invoke(c, ...a).then(() => 'accepted', () => 'refused');
+    return {
+      ext: await attempt('settings:update', { extensions: { paths: ['/tmp/not-picked-by-the-user'] } }),
+      section: await attempt('settings:replaceSection', 'extensions', { paths: ['/tmp/not-picked-by-the-user'], disabled: [], pinned: [] }),
+      folder: await attempt('settings:update', { downloads: { directory: '/tmp/somewhere-else' } }),
+      reset: await attempt('settings:update', { downloads: { directory: null } }),
+      settings: (await bridge.invoke('settings:get')) as { extensions: { paths: string[] }; downloads: { directory: string | null } },
+    };
+  });
+  expect(outcome).toMatchObject({ ext: 'refused', section: 'refused', folder: 'refused', reset: 'accepted' });
+  expect(outcome.settings.extensions.paths).not.toContain('/tmp/not-picked-by-the-user');
+  expect(outcome.settings.downloads.directory).toBeNull();
+});
+
 test('the address bar navigates to internal pages', async () => {
   const address = ctx.ui.getByRole('textbox', { name: /address/i });
   await address.click();

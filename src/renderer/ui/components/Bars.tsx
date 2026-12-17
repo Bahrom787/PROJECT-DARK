@@ -178,12 +178,15 @@ const PERMISSION_TEXT: Record<string, { label: string; icon: typeof Bell }> = {
   midiSysex: { label: msg('{origin} wants to get full control of MIDI devices'), icon: Info },
   'idle-detection': { label: msg('{origin} wants to know when you are actively using this device'), icon: Info },
   openExternal: { label: msg('{origin} wants to open an external application'), icon: Info },
+  'window-management': { label: msg('{origin} wants to see all your screens and place windows on them'), icon: MonitorUp },
   hid: { label: msg('{origin} wants to connect to HID devices'), icon: Info },
   serial: { label: msg('{origin} wants to connect to serial ports'), icon: Info },
   usb: { label: msg('{origin} wants to connect to USB devices'), icon: Info },
 };
 
 function promptText(prompt: PermissionPrompt): { label: string; icon: typeof Bell } {
+  // "openExternal:zoommtg": the link scheme decides which application opens, so it is named.
+  if (prompt.permission.startsWith('openExternal:')) return { label: msg('{origin} wants to open a “{scheme}” link in another application'), icon: Info };
   if (prompt.permission === 'media') {
     const wantsVideo = prompt.mediaTypes.includes('video');
     const wantsAudio = prompt.mediaTypes.includes('audio');
@@ -205,7 +208,7 @@ export function PermissionBar({ prompt }: { prompt: PermissionPrompt }) {
     <div role="alertdialog" aria-label={t('Permission request')} className="flex items-center gap-3 px-3 h-11 no-drag">
       <Icon size={16} className="text-[var(--ae-accent)]" />
       <span className="text-[13px] truncate-1">
-        {rich(t(label, { permission: prompt.permission }), { origin: <b>{displayUrl(prompt.origin)}</b> })}
+        {rich(t(label, { permission: prompt.permission, scheme: prompt.permission.replace(/^openExternal:/, '') }), { origin: <b>{displayUrl(prompt.origin)}</b> })}
       </span>
       <label className="flex items-center gap-1.5 text-xs text-muted ml-auto">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t('Remember for this site')}

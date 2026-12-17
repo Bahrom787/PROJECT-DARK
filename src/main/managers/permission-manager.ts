@@ -11,7 +11,7 @@ import { originOf } from '@shared/url';
 import type { Broadcaster } from '../broadcaster';
 import type { PermissionStore } from './permission-store';
 
-const AUTO_ALLOW = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'keyboardLock', 'window-management']);
+const AUTO_ALLOW = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'keyboardLock']);
 const ASKABLE = new Set([
   'media',
   'geolocation',
@@ -25,7 +25,26 @@ const ASKABLE = new Set([
   'speaker-selection',
   'storage-access',
   'top-level-storage-access',
+  // Every screen with its name and position: Chrome asks first too.
+  'window-management',
 ]);
+
+/**
+ * Schemes a page may never hand to the operating system, even with the user's permission:
+ * Chromium's own list of denied external schemes, plus Windows protocol handlers that have
+ * been used to run code from a link (ms-msdt "Follina", search-ms, ms-officecmd,
+ * ms-appinstaller and the like).
+ */
+const BLOCKED_EXTERNAL_SCHEMES = new Set([
+  'afp', 'data', 'disk', 'disks', 'file', 'hcp', 'ie.http', 'javascript', 'ms-help', 'nntp', 'res', 'shell', 'vbscript', 'view-source', 'vnd.ms.radio',
+  'ms-msdt', 'search-ms', 'search', 'ms-officecmd', 'ms-appinstaller', 'ms-cxh', 'ms-cxh-full', 'ms-its', 'its', 'mk', 'mhtml', 'jar', 'ldap', 'ldaps',
+]);
+
+/** True when an external link may not be opened at all (also for addresses that do not parse). */
+export function externalSchemeBlocked(url: string): boolean {
+  const scheme = safeScheme(url);
+  return scheme === 'unknown' || BLOCKED_EXTERNAL_SCHEMES.has(scheme);
+}
 
 interface Pending {
   prompt: PermissionPrompt;
@@ -101,7 +120,10 @@ export class PermissionManager {
     if (origin.startsWith('http://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) && permission !== 'openExternal') {
       return false;
     }
-    const key = PermissionManager.key(permission, mediaTypes);
+    // External applications are asked about, and remembered, per link scheme.
+    const external = permission === 'openExternal' ? (externalUrl ?? '') : null;
+    if (external !== null && externalSchemeBlocked(external)) return false;
+    const key = external !== null ? `openExternal:${safeScheme(external)}` : PermissionManager.key(permission, mediaTypes);
     const stored = this.store.get(origin, key, profileId);
     if (stored === 'allow') return true;
     if (stored === 'deny') return false;
@@ -110,7 +132,7 @@ export class PermissionManager {
       id: randomUUID(),
       tabId: contents ? this.tabIdOf(contents) : null,
       origin,
-      permission: permission === 'openExternal' && externalUrl ? `openExternal:${safeScheme(externalUrl)}` : permission,
+      permission: external !== null ? key : permission,
       mediaTypes,
     };
     return new Promise<boolean>((resolve) => {
@@ -130,8 +152,9 @@ export class PermissionManager {
     this.pending.delete(promptId);
     clearTimeout(entry.timer);
     if (remember) {
-      const base = entry.prompt.permission.startsWith('openExternal:') ? entry.prompt.permission : entry.prompt.permission;
-      this.store.set(entry.prompt.origin, PermissionManager.key(base, entry.prompt.mediaTypes), granted ? 'allow' : 'deny', entry.profileId);
+      // openExternal prompts already carry their per-scheme key ("openExternal:zoommtg").
+      const key = entry.prompt.permission.startsWith('openExternal:') ? entry.prompt.permission : PermissionManager.key(entry.prompt.permission, entry.prompt.mediaTypes);
+      this.store.set(entry.prompt.origin, key, granted ? 'allow' : 'deny', entry.profileId);
     }
     entry.resolve(granted);
     this.broadcaster.toUi('permission:resolved', promptId);
@@ -149,7 +172,7 @@ export class PermissionManager {
 
 function safeScheme(url: string): string {
   try {
-    return new URL(url).protocol.replace(':', '');
+    return new URL(url).protocol.replace(':', '').toLowerCase();
   } catch {
     return 'unknown';
   }

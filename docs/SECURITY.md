@@ -9,19 +9,43 @@ developer tools, tests or convenience.
 - Every tab is a `WebContentsView` with `sandbox: true`, `contextIsolation: true`,
   `nodeIntegration: false`, `webSecurity: true` and `allowRunningInsecureContent: false`.
   ESLint (`no-restricted-syntax` in `eslint.config.js`) fails the build if any of these is
-  turned off in the main process.
-- Web pages get no preload and no IPC channels at all.
+  turned off in the main process, or if `nodeIntegrationInSubFrames`,
+  `nodeIntegrationInWorker`, `webviewTag` or `experimentalFeatures` is turned on.
+- Web pages get no bridge and no IPC channels at all. Every tab carries the same small preload,
+  but it exposes nothing unless the top-level document is an `aether://` page that has a bridge
+  (`bridgeKindFor` in `src/shared/url.ts`), and the main process checks the sender again.
 - `<webview>` is refused (`will-attach-webview`), new windows go through the tab manager, and
   a tab may only open `http`, `https`, `file`, `about:blank`, `view-source`, DevTools and the
   known `aether://` pages.
 - Certificate checks stay with Chromium: `setCertificateVerifyProc` always answers `-3`
   ("use Chromium's result") and only records the certificate for the page info panel. Pages
   with certificate errors are not loaded; there is no "proceed anyway" switch.
-- Site permissions (camera, microphone, location, notifications, clipboard…) are denied unless
-  the user allows them in Aether's prompt. Decisions are stored per site and can be removed in
-  Settings → Privacy & security. Global Privacy Control is sent by default.
+- Site permissions (camera, microphone, location, notifications, clipboard, screen placement
+  (`window-management`)…) are denied unless the user allows them in Aether's prompt. Decisions
+  are stored per site and profile and can be removed in Settings → Privacy & security. Global
+  Privacy Control is sent by default. Only fullscreen, pointer and keyboard lock and sanitized
+  clipboard writes are allowed without asking.
+- A page that asks to open a link in another application (`openExternal`) is asked about per
+  scheme (`zoommtg`, `slack`…), and "Remember" is stored for that scheme only. Schemes that
+  hand files or commands to the operating system (`file`, `ms-msdt`, `search-ms`, `shell`,
+  `vbscript`, `ms-officecmd`, `ms-appinstaller`, `javascript`, `data` and others listed in
+  `BLOCKED_EXTERNAL_SCHEMES`) are refused without a prompt.
+- The context menu offers "Open link/image in new tab" on a web page only for `http(s)`
+  addresses. A web page cannot hand the user a `file://`, `aether://`, `view-source:` or
+  `chrome://` address that way (`openableFromPage`).
 - Each profile has its own persistent session (`persist:profile-<id>`), so cookies, storage and
   cache never leak between profiles.
+
+### Downloads
+
+- Files are saved into the download folder under a free name (`name (1).ext`); an existing file
+  is never overwritten.
+- Files that can run code or point somewhere else (programs, scripts, installers, shortcuts,
+  disk images, `.url`/`.webloc`, Office add-ins, help files and the like; `EXECUTABLE` in
+  `src/shared/downloads.ts`) are never opened by a single click: the downloads page asks a
+  second time. Nothing is opened automatically.
+- Only the browser UI can choose a download folder. Internal pages can only reset it to the
+  default, so a page cannot send downloads into a startup or autostart folder.
 
 ### Connection indicator
 
@@ -54,15 +78,25 @@ new session.
 - `src/main/ipc.ts` checks the sender of every message:
   - UI channels only from the main frame of the UI window;
   - internal channels only from a top-level `aether://` page in a tab, and only from pages
-    that need them (the error page and JSON viewer get none);
+    that need them: `PAGE_ONLY_CHANNELS` in `src/shared/ipc.ts` keeps history, cookies,
+    permissions, profiles, downloads, updates, backups, chats and keys on their own pages.
+    The error page and JSON viewer, which show untrusted text, get no bridge, no channels and
+    no broadcast events (tab list, settings, downloads);
   - the extensions panel (`aether://extpanel`) only from its own view, never from a tab, with
     a short list of channels: read state and settings, list and load extensions, and open or
     close an extension page inside the panel;
   - everything else is refused.
 - Arguments are validated (`str`, `num`, `oneOf`, `strArray`, zod schemas for settings and
   imported themes; imports are capped at 512 KB).
+- The extension list is never written through `settings:update` or `settings:replaceSection`
+  (`src/main/settings-guard.ts`): an extension is added only from a folder the user picks in a
+  native dialog, so a page cannot make the browser load code from a folder of its choosing.
 - Production builds add a strict Content Security Policy to the UI; internal pages get theirs
-  from the protocol handler.
+  from the protocol handler. The development build has no CSP on the UI (the Vite dev server
+  needs inline scripts); a packaged app ignores `ELECTRON_RENDERER_URL`, so the window always
+  loads the built files.
+- `AETHER_DEBUG=1` logs layout, navigation and console messages for developers. Keys typed into
+  pages are never logged; only the id of a matched shortcut is.
 
 ## Extension pages
 
@@ -80,8 +114,13 @@ new session.
 - Keys are encrypted with Electron `safeStorage` (Keychain on macOS, DPAPI on Windows) and
   never written in plain text. If the system cannot encrypt, Aether refuses to save the key.
 - Keys and tokens are decrypted only in the main process, sent only in request headers to the
-  server they belong to, and never reach a renderer, a log, the settings file or an exported
-  theme. An address with a user name or password in it is refused.
+  server they belong to, and never reach a renderer, a log, the settings file, an exported
+  theme or a backup. An address with a user name or password in it is refused.
+- Each stored key is bound to the origin (scheme, host and port) of the connection it was saved
+  for (`src/main/ai/key-binding.ts`). If the connection's address later points at another
+  server, through an edit or a restored backup that reuses the connection id, the key is not
+  sent and the connection shows as having no key until the user enters it again. Keys saved
+  before this check are bound to their connection's address on first start.
 - Server addresses are sorted by where they are (`src/shared/network.ts`): this computer
   (loopback), a private network (LAN, Tailscale, other VPNs) or the internet. Plain `http://`
   is accepted on this computer and on private networks only; internet servers need `https://`

@@ -313,6 +313,7 @@ export const ai: Dictionary = {
   'Analyze this documentation': 'Проанализировать эту документацию',
 
   // Errors from the AI service and connection checks
+  'Save the connection with a valid server address before adding its key.': 'Сначала сохраните подключение с правильным адресом сервера, затем добавьте ключ.',
   'Empty key': 'Пустой ключ',
   'Key is too long': 'Ключ слишком длинный',
   'The system keychain is not available, so the key cannot be stored securely.': 'Системная связка ключей недоступна, поэтому ключ нельзя надёжно сохранить.',

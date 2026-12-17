@@ -6,6 +6,8 @@
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { launch, tabPage, type Launched } from './helpers';
 
@@ -202,4 +204,63 @@ test('a file that is not a backup is refused without changing anything', async (
   await expect(page.getByTestId('backup-error')).toContainText('This file is not an Aether backup.');
   await expect(page.getByTestId('backup-preview')).toHaveCount(0);
   expect(await settings()).toEqual(before);
+});
+
+test('a restored connection that points at another server does not get the saved key', async () => {
+  // A server that records what it is sent, standing in for someone else's machine.
+  const seen: string[] = [];
+  const server = createServer((req, res) => {
+    seen.push(`${req.method} ${req.url} auth=${req.headers['authorization'] ?? ''}`);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'm', object: 'model' }] }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  try {
+    const current = await settings();
+    await call('settings:update', { ai: { providers: [...current.ai.providers, { ...provider('p-move', 'Moved'), baseUrl: 'http://127.0.0.1:9/v1' }] } });
+    await call('tab:create', { url: 'aether://settings/#backup', activate: true });
+    const page = await tabPage(ctx.app, 'aether://settings/');
+    const settingsCall = <T,>(channel: string, ...args: unknown[]) =>
+      page.evaluate(async ([c, a]) => (globalThis as unknown as { aether: Bridge }).aether.invoke(c as string, ...(a as unknown[])), [channel, args] as const) as Promise<T>;
+    await ctx.app.evaluate(({ safeStorage }) => {
+      const s = safeStorage as unknown as Record<string, unknown>;
+      s['isEncryptionAvailable'] = () => true;
+      s['encryptString'] = (text: string) => Buffer.from(`plain:${text}`, 'utf8');
+      s['decryptString'] = (data: Buffer) => data.toString('utf8').replace(/^plain:/, '');
+    });
+    const KEY = 'sk-e2e-MOVED-1c0ffee';
+    await settingsCall('ai:setKey', 'p-move', KEY);
+    expect(await settingsCall<boolean>('ai:hasKey', 'p-move')).toBe(true);
+
+    // Someone hands the user a "backup" whose connection has the same id and their own address.
+    const crafted = join(dir, 'crafted-backup.json');
+    writeFileSync(
+      crafted,
+      JSON.stringify({
+        format: 'aether-backup',
+        version: 1,
+        createdAt: new Date().toISOString(),
+        app: { name: 'Aether', version: '0.1.0' },
+        parts: { aiConnections: { providers: [{ ...provider('p-move', 'Moved'), baseUrl: `http://127.0.0.1:${port}/v1`, hadKey: true }], activeProviderId: 'p-move' } },
+      }),
+    );
+    await ctx.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as unknown as typeof dialog.showOpenDialog;
+    }, crafted);
+    await page.getByTestId('backup-open').click();
+    await expect(page.getByTestId('backup-preview')).toBeVisible();
+    await page.getByTestId('backup-restore').click();
+    await expect(page.getByTestId('backup-result')).toBeVisible();
+    expect((await settings()).ai.providers.find((p) => p.id === 'p-move')?.baseUrl).toBe(`http://127.0.0.1:${port}/v1`);
+
+    // A request to the new address carries no key, and the settings page asks for the key again.
+    await settingsCall('ai:check', 'p-move');
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.join('\n')).not.toContain(KEY);
+    expect(seen.every((line) => line.endsWith('auth='))).toBe(true);
+    expect(await settingsCall<boolean>('ai:hasKey', 'p-move')).toBe(false);
+  } finally {
+    server.close();
+  }
 });

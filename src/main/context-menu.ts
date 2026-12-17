@@ -3,7 +3,7 @@
  */
 import { type BrowserWindow, clipboard, Menu, type MenuItemConstructorOptions, type WebContents } from 'electron';
 import { AI_ACTIONS, type AiAction } from '@shared/ai-actions';
-import { buildSearchUrl, SEARCH_ENGINES } from '@shared/url';
+import { buildSearchUrl, openableFromPage, SEARCH_ENGINES } from '@shared/url';
 import { mainTranslator } from './i18n';
 import type { Broadcaster } from './broadcaster';
 import type { SettingsManager } from './managers/settings-manager';
@@ -40,20 +40,25 @@ export function buildPageMenu(deps: ContextMenuDeps, tabId: string, wc: WebConte
   const tab = tabs.model.getTab(tabId);
   const openInNewTab = (url: string, activate = false) => tabs.create({ url, afterTabId: tabId, workspaceId: tab?.workspaceId, activate });
 
+  // A web page cannot open local files or internal pages through the menu (Chromium refuses those links too).
+  const openable = (url: string) => openableFromPage(params.pageURL || wc.getURL(), url);
+
   if (params.linkURL) {
-    items.push(
-      { label: t('Open link in new tab'), click: () => openInNewTab(params.linkURL) },
-      { label: t('Open link in new tab and switch'), click: () => openInNewTab(params.linkURL, true) },
-      { label: t('Copy link address'), click: () => clipboard.writeText(params.linkURL) },
-    );
+    if (openable(params.linkURL)) {
+      items.push(
+        { label: t('Open link in new tab'), click: () => openInNewTab(params.linkURL) },
+        { label: t('Open link in new tab and switch'), click: () => openInNewTab(params.linkURL, true) },
+      );
+    }
+    items.push({ label: t('Copy link address'), click: () => clipboard.writeText(params.linkURL) });
     if (params.linkText) items.push({ label: t('Copy link text'), click: () => clipboard.writeText(params.linkText) });
     items.push({ label: t('Save link as…'), click: () => wc.downloadURL(params.linkURL) });
   }
 
   if (params.mediaType === 'image' && params.srcURL) {
     sep();
+    if (openable(params.srcURL)) items.push({ label: t('Open image in new tab'), click: () => openInNewTab(params.srcURL) });
     items.push(
-      { label: t('Open image in new tab'), click: () => openInNewTab(params.srcURL) },
       { label: t('Save image as…'), click: () => wc.downloadURL(params.srcURL) },
       { label: t('Copy image'), click: () => wc.copyImageAt(params.x, params.y) },
       { label: t('Copy image address'), click: () => clipboard.writeText(params.srcURL) },
@@ -61,10 +66,10 @@ export function buildPageMenu(deps: ContextMenuDeps, tabId: string, wc: WebConte
   }
   if ((params.mediaType === 'video' || params.mediaType === 'audio') && params.srcURL && !params.srcURL.startsWith('blob:')) {
     sep();
-    items.push(
-      { label: params.mediaType === 'video' ? t('Open video in new tab') : t('Open audio in new tab'), click: () => openInNewTab(params.srcURL) },
-      { label: params.mediaType === 'video' ? t('Save video as…') : t('Save audio as…'), click: () => wc.downloadURL(params.srcURL) },
-    );
+    if (openable(params.srcURL)) {
+      items.push({ label: params.mediaType === 'video' ? t('Open video in new tab') : t('Open audio in new tab'), click: () => openInNewTab(params.srcURL) });
+    }
+    items.push({ label: params.mediaType === 'video' ? t('Save video as…') : t('Save audio as…'), click: () => wc.downloadURL(params.srcURL) });
   }
 
   if (params.isEditable) {

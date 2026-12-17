@@ -5,10 +5,14 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
   protocol: { registerSchemesAsPrivileged: vi.fn() },
   net: { fetch: vi.fn() },
+  webContents: { getAllWebContents: () => [] },
 }));
 
 const { classifySender, isChannelAllowed, str, num, oneOf, strArray } = await import('../../src/main/ipc');
 const { safeJoin } = await import('../../src/main/protocol');
+const { receivesEvent } = await import('../../src/main/broadcaster');
+const { bridgeKindFor } = await import('../../src/shared/url');
+const { devServerUrl } = await import('../../src/main/paths');
 
 describe('IPC sender checks', () => {
   it('accepts the browser UI only from its main frame', () => {
@@ -27,6 +31,45 @@ describe('IPC sender checks', () => {
   it('gives the error and JSON pages no bridge, as they show untrusted text', () => {
     expect(classifySender('aether://error/?url=x', true, false, true)).toBeNull();
     expect(classifySender('aether://json/', true, false, true)).toBeNull();
+  });
+  it('keeps the bridge and broadcast events away from the error page and the JSON viewer', () => {
+    expect(bridgeKindFor('aether://error/?code=-105&url=https%3A%2F%2Fevil.example')).toBeNull();
+    expect(bridgeKindFor('aether://json/')).toBeNull();
+    expect(bridgeKindFor('aether://settings/')).toBe('internal');
+    expect(bridgeKindFor('aether://extpanel/')).toBe('panel');
+    expect(bridgeKindFor('https://evil.example/')).toBeNull();
+    expect(bridgeKindFor('aether://nope/')).toBeNull();
+    for (const event of ['state', 'settings', 'downloads', 'chats:changed'] as const) {
+      expect(receivesEvent('aether://error/?url=x', event)).toBe(false);
+      expect(receivesEvent('aether://json/', event)).toBe(false);
+      expect(receivesEvent('https://evil.example/', event)).toBe(false);
+      expect(receivesEvent('aether://history/', event)).toBe(true);
+    }
+    expect(receivesEvent('aether://extpanel/', 'chats:changed')).toBe(false);
+    expect(receivesEvent('aether://extpanel/', 'state')).toBe(true);
+  });
+  it('gives history, cookies, permissions, profiles, downloads and updates only to their own pages', () => {
+    const cases: [Parameters<typeof isChannelAllowed>[1], string, string][] = [
+      ['history:query', 'history', 'reader'],
+      ['site:cookies', 'settings', 'newtab'],
+      ['permissions:set', 'settings', 'about'],
+      ['profile:clearData', 'settings', 'studio'],
+      ['downloads:action', 'downloads', 'performance'],
+      ['update:install', 'about', 'settings'],
+      ['settings:importFromFile', 'settings', 'reader'],
+      ['tab:create', 'newtab', 'about'],
+      ['bookmarks:remove', 'bookmarks', 'reader'],
+    ];
+    for (const [channel, owner, other] of cases) {
+      expect(isChannelAllowed('internal', channel, owner)).toBe(true);
+      expect(isChannelAllowed('internal', channel, other)).toBe(false);
+      expect(isChannelAllowed('internal', channel, null)).toBe(false);
+    }
+    // Shared reads and writes every internal page needs stay open to all of them.
+    expect(isChannelAllowed('internal', 'settings:get', 'reader')).toBe(true);
+    expect(isChannelAllowed('internal', 'state:get', 'about')).toBe(true);
+    // The browser UI is not affected.
+    expect(isChannelAllowed('ui', 'history:query')).toBe(true);
   });
   it('keeps window and tab control away from internal pages', () => {
     expect(isChannelAllowed('ui', 'window:close')).toBe(true);
@@ -50,6 +93,17 @@ describe('IPC sender checks', () => {
     expect(isChannelAllowed('panel', 'tab:create')).toBe(false);
     expect(isChannelAllowed('internal', 'ext:openPage')).toBe(false);
     expect(isChannelAllowed('ui', 'ext:openPage')).toBe(false);
+  });
+});
+
+describe('development server address', () => {
+  it('is ignored in a packaged app, so the window cannot be pointed at another site', () => {
+    expect(devServerUrl('https://evil.example', true)).toBeNull();
+    expect(devServerUrl('http://localhost:5173', true)).toBeNull();
+    expect(devServerUrl('http://localhost:5173', false)).toBe('http://localhost:5173');
+    expect(devServerUrl('http://localhost:5173/', false)).toBe('http://localhost:5173');
+    expect(devServerUrl('file:///tmp/x', false)).toBeNull();
+    expect(devServerUrl(undefined, false)).toBeNull();
   });
 });
 

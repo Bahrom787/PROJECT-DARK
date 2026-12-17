@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SERVED_PAGES } from '@shared/url';
-import { DEV_SERVER_URL, RENDERER_DIR } from './paths';
+import { devServerUrl, RENDERER_DIR } from './paths';
 
 export const SCHEME = 'aether';
 
@@ -101,9 +101,10 @@ async function handle(request: Request): Promise<Response> {
 
   const isDocument = url.pathname === '/' || url.pathname === '' || url.pathname.endsWith('.html');
 
-  if (DEV_SERVER_URL) {
+  const devServer = devServerUrl(process.env['ELECTRON_RENDERER_URL'], app.isPackaged);
+  if (devServer) {
     // Development: proxy to the Vite dev server so internal pages use the latest code.
-    const target = isDocument ? `${DEV_SERVER_URL}/internal.html` : `${DEV_SERVER_URL}${url.pathname}${url.search}`;
+    const target = isDocument ? `${devServer}/internal.html` : `${devServer}${url.pathname}${url.search}`;
     const response = await net.fetch(target);
     const headers = new Headers(response.headers);
     return new Response(response.body, { status: response.status, headers });

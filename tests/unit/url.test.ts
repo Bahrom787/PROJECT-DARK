@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSearchUrl, displayUrl, hostOf, internalPageOf, isAllowedTabUrl, isLocalDevUrl, normalizeInput, NEW_TAB_URL } from '@shared/url';
+import { buildSearchUrl, displayUrl, hostOf, internalPageOf, isAllowedTabUrl, isLocalDevUrl, normalizeInput, NEW_TAB_URL, openableFromPage } from '@shared/url';
 
 describe('normalizeInput', () => {
   it('turns words into a search', () => {
@@ -52,5 +52,25 @@ describe('URL helpers', () => {
   it('formats addresses for display', () => {
     expect(hostOf('https://www.example.com/a')).toBe('example.com');
     expect(displayUrl('https://example.com/')).not.toContain('https://');
+  });
+});
+
+describe('opening links from the context menu', () => {
+  it('lets a web page open only web addresses in a new tab', () => {
+    expect(openableFromPage('https://evil.example/', 'https://other.example/x')).toBe(true);
+    expect(openableFromPage('https://evil.example/', 'http://plain.example/')).toBe(true);
+    expect(openableFromPage('https://evil.example/', 'file:///etc/passwd')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'file:///C:/Users/me/AppData/')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'aether://settings/')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'aether://error/?description=Fake')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'view-source:https://a.example/')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'chrome://gpu')).toBe(false);
+    expect(openableFromPage('https://evil.example/', 'javascript:alert(1)')).toBe(false);
+  });
+  it('lets local files and internal pages open what they link to', () => {
+    expect(openableFromPage('file:///home/me/index.html', 'file:///home/me/other.html')).toBe(true);
+    expect(openableFromPage('aether://history/', 'file:///home/me/page.html')).toBe(true);
+    expect(openableFromPage('aether://bookmarks/', 'aether://settings/')).toBe(true);
+    expect(openableFromPage('aether://bookmarks/', 'javascript:alert(1)')).toBe(false);
   });
 });

@@ -6,7 +6,7 @@
 import { app, BrowserWindow, nativeTheme, screen, type Rectangle } from 'electron';
 import type { Settings } from '@shared/settings';
 import type { AppDatabase } from '../db/database';
-import { DEV_SERVER_URL, PRELOAD_UI, RENDERER_DIR, debugLog } from '../paths';
+import { devServerUrl, PRELOAD_UI, RENDERER_DIR, debugLog } from '../paths';
 import { join } from 'node:path';
 
 const BOUNDS_KEY = 'window.bounds';
@@ -90,7 +90,8 @@ export function createMainWindow(db: AppDatabase, settings: Settings): BrowserWi
     if (event.level === 'warning' || event.level === 'error') debugLog('ui console', event.level, event.message);
   });
 
-  if (DEV_SERVER_URL) void win.loadURL(DEV_SERVER_URL);
+  const devServer = devServerUrl(process.env['ELECTRON_RENDERER_URL'], app.isPackaged);
+  if (devServer) void win.loadURL(devServer);
   else void win.loadFile(join(RENDERER_DIR, 'index.html'));
 
   win.once('ready-to-show', () => win.show());

@@ -145,6 +145,8 @@ export const ui: Dictionary = {
   '{origin} wants to use MIDI devices': '{origin} MIDI qurilmalaridan foydalanmoqchi',
   '{origin} wants to get full control of MIDI devices': '{origin} MIDI qurilmalarini toʻliq boshqarmoqchi',
   '{origin} wants to know when you are actively using this device': '{origin} bu qurilmadan qachon faol foydalanayotganingizni bilmoqchi',
+  '{origin} wants to open a “{scheme}” link in another application': '{origin} «{scheme}» havolasini boshqa ilovada ochmoqchi',
+  '{origin} wants to see all your screens and place windows on them': '{origin} barcha ekranlaringizni koʻrish va ularga oynalarni joylashtirmoqchi',
   '{origin} wants to open an external application': '{origin} tashqi ilovani ochmoqchi',
   '{origin} wants to connect to HID devices': '{origin} HID qurilmalariga ulanmoqchi',
   '{origin} wants to connect to serial ports': '{origin} ketma-ket portlarga ulanmoqchi',

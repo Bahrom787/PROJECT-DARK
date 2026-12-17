@@ -58,6 +58,7 @@ import { showPageMenu, showTabMenu, type ContextMenuDeps } from './context-menu'
 import { buildAppMenu } from './app-menu';
 import { installProtocol, wallpaperDir } from './protocol';
 import { debugLog } from './paths';
+import { checkRendererSectionReplace, checkRendererSettingsPatch } from './settings-guard';
 import { TabSetStore } from './tab-set-store';
 import { parseSpacesExport, type ImportedSpace } from '@shared/spaces';
 import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
@@ -440,7 +441,7 @@ export class AetherController {
 
   private onInput(tabId: string | null, input: Input, event: Electron.Event): void {
     if (input.type !== 'keyDown') return;
-    debugLog('key', tabId ?? 'ui', input.key, input.code, { control: input.control, meta: input.meta, shift: input.shift, alt: input.alt });
+    // Keys typed into pages are never logged, not even with AETHER_DEBUG: they can be passwords.
     if (tabId !== null && tabId === this.recordingTabId) return;
     if (input.key === 'Escape' && !input.control && !input.meta && !input.alt && !input.shift) {
       if (this.fullscreen.handleEscape()) event.preventDefault();
@@ -449,6 +450,7 @@ export class AetherController {
     const settings = this.settings.get();
     const id = findCommandForInput(effectiveKeybindings(settings, process.platform), input, process.platform);
     if (!id) return;
+    debugLog('shortcut', tabId ?? 'ui', id);
     event.preventDefault();
     this.runCommand(id);
   }
@@ -929,9 +931,14 @@ export class AetherController {
 
     router.handle('state:get', () => this.snapshot());
     router.handle('settings:get', () => this.settings.get());
-    router.handle('settings:update', (_s, patch) => this.settings.update(patch));
-    router.handle('settings:replaceSection', (_s, key, value) => {
+    // Only the browser UI may pick a download folder; no sender may edit the extension list.
+    router.handle('settings:update', (sender, patch) => {
+      checkRendererSettingsPatch(this.settings.get(), patch, { allowDownloadFolder: sender.kind === 'ui' });
+      return this.settings.update(patch);
+    });
+    router.handle('settings:replaceSection', (sender, key, value) => {
       if (!(key in settingsSchema.shape)) throw new Error('Unknown settings section');
+      checkRendererSectionReplace(this.settings.get(), key, value, { allowDownloadFolder: sender.kind === 'ui' });
       return this.settings.replaceSection(key, value);
     });
     router.handle('settings:reset', (_s, section) => {

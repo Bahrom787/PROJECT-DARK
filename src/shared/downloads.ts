@@ -13,6 +13,15 @@ const EXECUTABLE = new Set([
   'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'reg', 'lnk', 'inf', 'msc', 'dll', 'sys', 'gadget', 'application', 'appref-ms',
   'app', 'pkg', 'mpkg', 'dmg', 'command', 'tool', 'workflow', 'action', 'scpt', 'sh', 'bash', 'zsh', 'csh', 'run', 'bin',
   'deb', 'rpm', 'appimage', 'apk', 'py', 'pyw', 'pl', 'rb', 'desktop', 'xpi', 'crx',
+  // Disk images (mounted files lose the "downloaded from the internet" mark on Windows).
+  'iso', 'img', 'vhd', 'vhdx',
+  // Shortcuts and handler files that run or open what they point at.
+  'url', 'scf', 'library-ms', 'settingcontent-ms', 'search-ms', 'searchconnector-ms', 'webloc', 'inetloc', 'fileloc', 'terminal',
+  // Windows: help, installer patches, script components, PowerShell and Office add-ins, Access, Java Web Start.
+  'chm', 'hlp', 'msp', 'mst', 'msh', 'mshxml', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'wsc', 'ws', 'vb', 'ocx', 'xll', 'xbap',
+  'diagcab', 'appinstaller', 'mde', 'ade', 'adp', 'jnlp', 'mht', 'mhtml',
+  // More shells.
+  'ksh', 'fish',
 ]);
 
 export function fileExtension(name: string): string {

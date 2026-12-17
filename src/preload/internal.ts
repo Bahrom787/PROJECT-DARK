@@ -4,14 +4,14 @@
  * on every call, this check only keeps the API out of reach in the first place.
  */
 import { INTERNAL_CHANNELS, INTERNAL_EVENTS, PANEL_CHANNELS, PANEL_EVENTS } from '@shared/ipc';
-import { PANEL_PAGE } from '@shared/url';
+import { bridgeKindFor } from '@shared/url';
 import { exposeBridge } from './bridge';
 
 // The preload runs in a sandboxed renderer; only the two DOM properties used here are declared.
-const page = globalThis as unknown as { location: { protocol: string; hostname: string }; top: unknown };
+const page = globalThis as unknown as { location: { href: string }; top: unknown };
 
-if (page.location.protocol === 'aether:' && page.top === page) {
-  // The extensions panel reuses this preload; the main process gives it fewer channels.
-  const panel = page.location.hostname === PANEL_PAGE;
-  exposeBridge('aether', panel ? PANEL_CHANNELS : INTERNAL_CHANNELS, panel ? PANEL_EVENTS : INTERNAL_EVENTS);
-}
+// The error page and the JSON viewer show untrusted text and get no bridge at all; the
+// extensions panel reuses this preload with fewer channels.
+const kind = page.top === page ? bridgeKindFor(page.location.href) : null;
+if (kind === 'panel') exposeBridge('aether', PANEL_CHANNELS, PANEL_EVENTS);
+else if (kind === 'internal') exposeBridge('aether', INTERNAL_CHANNELS, INTERNAL_EVENTS);

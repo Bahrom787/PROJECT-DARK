@@ -158,6 +158,14 @@ describe('downloads', () => {
     for (const name of ['photo.jpg', 'report.pdf', 'archive.zip', 'exe', 'notes.txt']) expect(isExecutableFile(name), name).toBe(false);
   });
 
+  it('also asks twice for files that mount, point elsewhere or run code through another program', () => {
+    // Disk images skip the "downloaded from the internet" mark on Windows; shortcuts and
+    // help, installer-patch and script-component files run what they point at.
+    const risky = ['disk.iso', 'disk.img', 'disk.vhd', 'disk.vhdx', 'site.url', 'icon.scf', 'help.chm', 'patch.msp', 'transform.mst', 'lib.library-ms', 'x.settingcontent-ms', 'q.search-ms', 'c.searchconnector-ms', 'p.ps1xml', 'c.psc1', 'd.psd1', 'comp.wsc', 'addin.xll', 'app.jnlp', 'x.vb', 'x.ws', 'cab.diagcab', 'pkg.appinstaller', 'term.terminal', 'link.webloc', 'link.inetloc', 'link.fileloc', 'run.ksh', 'run.fish', 'page.mht', 'page.mhtml', 'db.mde', 'db.ade', 'db.adp', 'x.ocx', 'x.msh', 'x.xbap'];
+    for (const name of risky) expect(isExecutableFile(name), name).toBe(true);
+    for (const name of ['movie.mp4', 'song.mp3', 'data.csv', 'image.png', 'book.epub']) expect(isExecutableFile(name), name).toBe(false);
+  });
+
   it('marks plain http from other computers', () => {
     expect(isInsecureDownload('http://example.com/a.zip')).toBe(true);
     expect(isInsecureDownload('https://example.com/a.zip')).toBe(false);

@@ -1,6 +1,19 @@
 import { webContents, type WebContents } from 'electron';
 import type { EventChannel, EventMap } from '@shared/ipc';
-import { INTERNAL_EVENTS } from '@shared/ipc';
+import { INTERNAL_EVENTS, PANEL_EVENTS } from '@shared/ipc';
+import { bridgeKindFor } from '@shared/url';
+
+/**
+ * Whether a document at this URL listens for this event. Pages without a bridge (the error
+ * page, the JSON viewer) and web pages get nothing, so tab lists, settings and downloads
+ * never reach a document that shows untrusted content.
+ */
+export function receivesEvent(url: string, event: EventChannel): boolean {
+  const kind = bridgeKindFor(url);
+  if (kind === 'internal') return INTERNAL_EVENTS.includes(event);
+  if (kind === 'panel') return PANEL_EVENTS.includes(event);
+  return false;
+}
 
 /** Sends typed events to the browser UI and, for a few events, to open internal pages. */
 export class Broadcaster {
@@ -18,7 +31,7 @@ export class Broadcaster {
     if (!INTERNAL_EVENTS.includes(event)) return;
     for (const contents of webContents.getAllWebContents()) {
       if (contents === this.ui || contents.isDestroyed()) continue;
-      if (contents.getURL().startsWith('aether://')) contents.send(`aether-event:${event}`, payload);
+      if (receivesEvent(contents.getURL(), event)) contents.send(`aether-event:${event}`, payload);
     }
   }
 

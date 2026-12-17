@@ -52,6 +52,29 @@ export const SERVED_PAGES: readonly string[] = [...INTERNAL_PAGES, PANEL_PAGE];
 
 export const NEW_TAB_URL = 'aether://newtab/';
 
+/**
+ * Pages that only display data taken from untrusted input (a failed page's error text, a
+ * site's JSON). They get no bridge, no IPC channels and no broadcast events at all.
+ */
+export const PAGES_WITHOUT_BRIDGE: readonly string[] = ['error', 'json'];
+
+/**
+ * Which bridge a top-level document at this URL gets: the internal one, the smaller panel one,
+ * or none. The preload, the main-process sender check and the event broadcaster all use this.
+ */
+export function bridgeKindFor(url: string): 'internal' | 'panel' | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'aether:') return null;
+  if (parsed.hostname === PANEL_PAGE) return 'panel';
+  if (!(INTERNAL_PAGES as readonly string[]).includes(parsed.hostname)) return null;
+  return PAGES_WITHOUT_BRIDGE.includes(parsed.hostname) ? null : 'internal';
+}
+
 export function buildSearchUrl(query: string, engineId: string, customTemplate?: string | null): string {
   const engine = SEARCH_ENGINES.find((e) => e.id === engineId);
   const template =
@@ -115,6 +138,26 @@ export function isAllowedTabUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a link or media address found on a page may be opened in a new tab from the context
+ * menu. Like Chromium, a web page cannot hand the user local files (file:), internal pages
+ * (aether:) or browser pages (chrome:, view-source:, devtools:) this way: only web addresses.
+ * Local files and internal pages may still open what they link to, if a tab may show it.
+ */
+export function openableFromPage(pageUrl: string, target: string): boolean {
+  if (!isAllowedTabUrl(target)) return false;
+  let page: string;
+  let to: string;
+  try {
+    page = new URL(pageUrl).protocol;
+    to = new URL(target).protocol;
+  } catch {
+    return false;
+  }
+  if (to === 'http:' || to === 'https:') return true;
+  return page === 'file:' || page === 'aether:';
 }
 
 export function isInternalUrl(url: string): boolean {

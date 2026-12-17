@@ -293,6 +293,7 @@ export const ai: Dictionary = {
   'Analyze this documentation': 'Bu hujjatlarni tahlil qilish',
 
   // Errors from the AI service and connection checks
+  'Save the connection with a valid server address before adding its key.': 'Kalitni qoʻshishdan oldin ulanishni toʻgʻri server manzili bilan saqlang.',
   'Empty key': 'Kalit boʻsh',
   'Key is too long': 'Kalit juda uzun',
   'The system keychain is not available, so the key cannot be stored securely.': 'Tizim kalitlar zanjiri mavjud emas, shuning uchun kalitni xavfsiz saqlab boʻlmaydi.',

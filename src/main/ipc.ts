@@ -9,7 +9,7 @@
  */
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { INTERNAL_CHANNELS, PAGE_ONLY_CHANNELS, PANEL_CHANNELS, UI_CHANNELS, type InvokeChannel, type InvokeMap } from '@shared/ipc';
-import { INTERNAL_PAGES, PANEL_PAGE } from '@shared/url';
+import { INTERNAL_PAGES, PAGES_WITHOUT_BRIDGE, PANEL_PAGE } from '@shared/url';
 
 export type SenderKind = 'ui' | 'internal' | 'panel';
 
@@ -25,8 +25,6 @@ type Handler<C extends InvokeChannel> = (
   ...args: Parameters<InvokeMap[C]>
 ) => Awaited<ReturnType<InvokeMap[C]>> | Promise<Awaited<ReturnType<InvokeMap[C]>>>;
 
-/** Pages that only display data from untrusted input (error details, JSON) get no channels at all. */
-const PAGES_WITHOUT_BRIDGE = new Set(['error', 'json']);
 
 export function classifySender(
   frameUrl: string,
@@ -46,7 +44,7 @@ export function classifySender(
   }
   if (url.protocol !== 'aether:') return null;
   if (isPanel) return url.hostname === PANEL_PAGE ? { kind: 'panel', page: PANEL_PAGE } : null;
-  if (!(INTERNAL_PAGES as readonly string[]).includes(url.hostname) || PAGES_WITHOUT_BRIDGE.has(url.hostname)) return null;
+  if (!(INTERNAL_PAGES as readonly string[]).includes(url.hostname) || PAGES_WITHOUT_BRIDGE.includes(url.hostname)) return null;
   return { kind: 'internal', page: url.hostname };
 }
 

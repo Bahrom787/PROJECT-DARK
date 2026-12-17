@@ -639,7 +639,9 @@ export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'd
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
  * for the AI page; saved articles for the reader page; API keys are for the AI page and
- * Settings. Other internal pages get none.
+ * Settings; history, cookies, permissions, profiles and downloads for their own pages. Other
+ * internal pages get none. Channels not listed here (state, settings reads and writes, theme)
+ * are shared by every internal page.
  */
 export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]>> = {
   'ai:chat': ['ai'],
@@ -694,6 +696,61 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'backup:restore': ['settings'],
   'backup:undoInfo': ['settings'],
   'backup:undo': ['settings'],
+  // Everything below is limited to the pages that call it, so a page that went wrong cannot
+  // reach data or switches it never needs (history, cookies, permissions, profiles, updates).
+  'settings:reset': ['newtab', 'settings', 'studio'],
+  'settings:exportAppearance': ['studio'],
+  'settings:importAppearance': ['studio'],
+  'settings:exportToFile': ['settings'],
+  'settings:importFromFile': ['settings'],
+  'tab:create': ['ai', 'bookmarks', 'history', 'newtab', 'reader'],
+  'tab:navigate': ['bookmarks', 'history', 'newtab', 'reader'],
+  'workspace:create': ['settings'],
+  'workspace:update': ['settings'],
+  'workspace:remove': ['settings'],
+  'profile:create': ['settings'],
+  'profile:rename': ['settings'],
+  'profile:remove': ['settings'],
+  'profile:clearData': ['settings'],
+  'ui:setMode': ['reader', 'settings'],
+  'shortcuts:recording': ['settings'],
+  'omnibox:suggest': ['newtab'],
+  'history:query': ['history'],
+  'history:recent': ['newtab'],
+  'history:topSites': ['newtab'],
+  'history:delete': ['history'],
+  'history:clear': ['history'],
+  'bookmarks:list': ['bookmarks', 'newtab'],
+  'bookmarks:add': ['bookmarks', 'reader'],
+  'bookmarks:update': ['bookmarks'],
+  'bookmarks:remove': ['bookmarks'],
+  'bookmarks:move': ['bookmarks'],
+  'bookmarks:tags': ['bookmarks'],
+  'downloads:list': ['downloads'],
+  'downloads:action': ['downloads'],
+  'downloads:clear': ['downloads'],
+  'downloads:openFolder': ['downloads'],
+  'permissions:list': ['settings'],
+  'permissions:set': ['settings'],
+  'permissions:clear': ['settings'],
+  'site:cookies': ['settings'],
+  'site:clearCookies': ['settings'],
+  'site:clearCache': ['settings'],
+  'ai:listModels': ['ai', 'settings'],
+  'ai:encryptionAvailable': ['ai', 'settings'],
+  'ai:check': ['ai', 'newtab', 'settings'],
+  'ai:status': ['ai', 'newtab'],
+  'ai:watch': ['ai'],
+  'ai:detectLocal': ['ai', 'settings'],
+  'ai:metrics': ['ai'],
+  'perf:metrics': ['newtab'],
+  'ext:list': ['extensions'],
+  'media:pickWallpaper': ['newtab', 'studio'],
+  'app:info': ['about'],
+  'update:status': ['about'],
+  'update:check': ['about'],
+  'update:download': ['about'],
+  'update:install': ['about'],
 };
 
 /** Events the extensions panel listens to. */
