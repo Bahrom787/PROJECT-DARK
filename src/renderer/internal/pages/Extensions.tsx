@@ -2,6 +2,7 @@ import { AlertTriangle, Pin, PinOff, Puzzle, Search, Settings2, Trash2 } from 'l
 import { useEffect, useMemo, useState } from 'react';
 import type { ExtensionInfo } from '@shared/types';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
 import { Empty, Section } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 
@@ -16,6 +17,7 @@ function matches(x: ExtensionInfo, q: string): boolean {
 }
 
 function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: () => void; onError: (message: string) => void }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -36,11 +38,11 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium">
             {x.name} <span className="text-muted font-normal">{x.version}</span>
-            {!x.enabled ? <span className="ml-2 text-xs text-muted">Turned off</span> : null}
+            {!x.enabled ? <span className="ml-2 text-xs text-muted">{t('Turned off')}</span> : null}
           </div>
           {x.description ? <div className="text-xs text-muted mt-0.5">{x.description}</div> : null}
           <div className="text-xs text-muted truncate-1 mt-0.5">
-            {x.author ? `${x.author} · ` : ''}Manifest v{x.manifestVersion} · {x.path}
+            {x.author ? `${x.author} · ` : ''}{t('Manifest v{version}', { version: x.manifestVersion })} · {x.path}
           </div>
         </div>
         <label className="flex items-center gap-2 text-xs shrink-0 cursor-pointer mt-1">
@@ -48,16 +50,16 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
             type="checkbox"
             checked={x.enabled}
             disabled={busy}
-            aria-label={`Turn on ${x.name}`}
+            aria-label={t('Turn on {name}', { name: x.name })}
             onChange={(e) => void run(() => call('ext:setEnabled', x.path, e.target.checked))}
           />
-          On
+          {t('On')}
         </label>
         <button
           className={`ae-icon-btn ${x.pinned ? 'active' : ''}`}
-          aria-label={x.pinned ? `Unpin ${x.name} from the toolbar` : `Pin ${x.name} to the toolbar`}
+          aria-label={x.pinned ? t('Unpin {name} from the toolbar', { name: x.name }) : t('Pin {name} to the toolbar', { name: x.name })}
           aria-pressed={x.pinned}
-          title={x.popup ? (x.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar') : 'This extension has no popup to open from the toolbar'}
+          title={x.popup ? (x.pinned ? t('Unpin from the toolbar') : t('Pin to the toolbar')) : t('This extension has no popup to open from the toolbar')}
           disabled={busy || !x.popup}
           onClick={() => void run(() => call('ext:setPinned', x.path, !x.pinned))}
         >
@@ -66,8 +68,8 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
         {x.options && running ? (
           <button
             className="ae-icon-btn"
-            aria-label={`${x.name} options`}
-            title="Options (open in the extensions panel)"
+            aria-label={t('{name} options', { name: x.name })}
+            title={t('Options (open in the extensions panel)')}
             onClick={() => void run(() => call('ext:requestPage', x.id, 'options'))}
           >
             <Settings2 />
@@ -75,8 +77,8 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
         ) : null}
         <button
           className="ae-icon-btn"
-          aria-label={`Remove ${x.name}`}
-          title="Remove from Aether (the folder stays on disk)"
+          aria-label={t('Remove {name}', { name: x.name })}
+          title={t('Remove from Aether (the folder stays on disk)')}
           disabled={busy}
           onClick={() => void run(() => call('ext:remove', x.path))}
         >
@@ -85,13 +87,13 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
       </div>
       {x.error ? (
         <div className="mt-2 ml-10 text-xs text-[var(--ae-danger)]" data-testid="extension-error">
-          Did not load: {x.error}
+          {t('Did not load: {error}', { error: x.error })}
         </div>
       ) : null}
       {x.permissions.length || x.hostPermissions.length ? (
         <div className="mt-2 ml-10 text-xs text-muted space-y-0.5">
-          {x.permissions.length ? <div>Permissions: {x.permissions.join(', ')}</div> : null}
-          {x.hostPermissions.length ? <div>Site access: {x.hostPermissions.join(', ')}</div> : null}
+          {x.permissions.length ? <div>{t('Permissions: {list}', { list: x.permissions.join(', ') })}</div> : null}
+          {x.hostPermissions.length ? <div>{t('Site access: {list}', { list: x.hostPermissions.join(', ') })}</div> : null}
         </div>
       ) : null}
       {x.issues.length ? (
@@ -109,6 +111,7 @@ function ExtensionRow({ x, onChange, onError }: { x: ExtensionInfo; onChange: ()
 }
 
 export default function Extensions() {
+  const { t } = useT();
   const [list, setList] = useState<ExtensionInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -118,7 +121,7 @@ export default function Extensions() {
   return (
     <div className="max-w-4xl mx-auto px-8 py-10">
       <PageHeader
-        title="Extensions"
+        title={t('Extensions')}
         icon={<Puzzle size={26} />}
         actions={
           <button
@@ -133,26 +136,25 @@ export default function Extensions() {
               }
             }}
           >
-            Load unpacked extension…
+            {t('Load unpacked extension…')}
           </button>
         }
       />
       <div className="glass rim ae-card p-4 mb-5 text-sm text-muted leading-relaxed">
-        Aether runs on Electron, which supports only part of the Chrome extensions API. Unpacked extensions with content scripts, background workers and
-        popups usually work: open a popup from the extensions panel (Ctrl+Shift+X, or ⌘⇧X on a Mac) or pin it to the toolbar. The panel also works in
-        Immersive and Pure modes. Each extension lists the permissions and manifest keys that Electron does not document as supported, so you can see in
-        advance what may not work. Installing from the Chrome Web Store is not supported.
+        {t(
+          'Aether runs on Electron, which supports only part of the Chrome extensions API. Unpacked extensions with content scripts, background workers and popups usually work: open a popup from the extensions panel (Ctrl+Shift+X, or ⌘⇧X on a Mac) or pin it to the toolbar. The panel also works in Immersive and Pure modes. Each extension lists the permissions and manifest keys that Electron does not document as supported, so you can see in advance what may not work. Installing from the Chrome Web Store is not supported.',
+        )}
       </div>
       {error ? <div className="mb-3 text-sm text-[var(--ae-danger)]">{error}</div> : null}
-      <Section title="Extensions">
+      <Section title={t('Extensions')}>
         {list.length > 3 ? (
           <label className="flex items-center gap-2 mb-2 ae-input">
             <Search size={14} className="text-muted" />
-            <input className="flex-1 bg-transparent outline-none text-sm" placeholder="Search extensions" aria-label="Search extensions" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="flex-1 bg-transparent outline-none text-sm" placeholder={t('Search extensions')} aria-label={t('Search extensions')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         ) : null}
-        {list.length === 0 ? <Empty icon={<Puzzle size={22} />} title="No extensions loaded" /> : null}
-        {list.length > 0 && shown.length === 0 ? <div className="text-sm text-muted py-3">No extension matches “{query}”.</div> : null}
+        {list.length === 0 ? <Empty icon={<Puzzle size={22} />} title={t('No extensions loaded')} /> : null}
+        {list.length > 0 && shown.length === 0 ? <div className="text-sm text-muted py-3">{t('No extension matches “{query}”.', { query })}</div> : null}
         {shown.map((x) => (
           <ExtensionRow key={x.path} x={x} onChange={reload} onError={setError} />
         ))}

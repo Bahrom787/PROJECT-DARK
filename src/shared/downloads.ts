@@ -1,4 +1,7 @@
 /** Helpers shared by the download manager and the downloads UI. */
+import { msg, translator, type Translator } from './i18n';
+
+const EN = translator('en');
 
 /**
  * Extensions of files that run code when opened on Windows, macOS or Linux. Aether never opens
@@ -38,36 +41,46 @@ export function secondsLeft(total: number, received: number, speed: number): num
   return Math.ceil((total - received) / speed);
 }
 
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
+/** "5 s", "2 min 5 s", "1 h 2 min", in the interface language when a translator is given. */
+export function formatDuration(seconds: number, tr: Translator = EN): string {
+  const { t } = tr;
+  if (seconds < 60) return t('{seconds} s', { seconds });
   const m = Math.floor(seconds / 60);
-  if (m < 60) return `${m} min ${seconds % 60 ? `${seconds % 60} s` : ''}`.trim();
+  if (m < 60) return seconds % 60 ? t('{minutes} min {seconds} s', { minutes: m, seconds: seconds % 60 }) : t('{minutes} min', { minutes: m });
   const h = Math.floor(m / 60);
-  return `${h} h ${m % 60} min`;
+  return t('{hours} h {minutes} min', { hours: h, minutes: m % 60 });
 }
 
-export function formatBytes(bytes: number): string {
-  if (!bytes || bytes < 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+const UNITS = [msg('{size} B'), msg('{size} KB'), msg('{size} MB'), msg('{size} GB'), msg('{size} TB')];
+
+export function formatBytes(bytes: number, tr: Translator = EN): string {
+  const { t } = tr;
+  if (!bytes || bytes < 0) return t('{size} B', { size: 0 });
+  const i = Math.min(UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const digits = i === 0 ? 0 : 1;
+  const size = new Intl.NumberFormat(tr.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(bytes / 1024 ** i);
+  return t(UNITS[i] as string, { size });
 }
 
 /** One line of progress: size, speed and time left while running; size when done. */
-export function downloadStatusText(d: { status: string; receivedBytes: number; totalBytes: number; speed: number }): string {
-  const size = `${formatBytes(d.receivedBytes)}${d.totalBytes ? ` of ${formatBytes(d.totalBytes)}` : ''}`;
+export function downloadStatusText(d: { status: string; receivedBytes: number; totalBytes: number; speed: number }, tr: Translator = EN): string {
+  const { t } = tr;
+  const received = formatBytes(d.receivedBytes, tr);
+  const size = d.totalBytes ? t('{received} of {total}', { received, total: formatBytes(d.totalBytes, tr) }) : received;
   switch (d.status) {
     case 'progressing': {
       const left = secondsLeft(d.totalBytes, d.receivedBytes, d.speed);
-      return `${size}${d.speed ? ` · ${formatBytes(d.speed)}/s` : ''}${left !== null ? ` · ${formatDuration(left)} left` : ''}`;
+      const speed = d.speed ? ` · ${t('{speed}/s', { speed: formatBytes(d.speed, tr) })}` : '';
+      const time = left !== null ? ` · ${t('{time} left', { time: formatDuration(left, tr) })}` : '';
+      return `${size}${speed}${time}`;
     }
     case 'paused':
-      return `Paused · ${size}`;
+      return t('Paused · {size}', { size });
     case 'completed':
-      return formatBytes(d.totalBytes || d.receivedBytes);
+      return formatBytes(d.totalBytes || d.receivedBytes, tr);
     case 'cancelled':
-      return 'Cancelled';
+      return t('Cancelled');
     default:
-      return 'Failed';
+      return t('Failed');
   }
 }

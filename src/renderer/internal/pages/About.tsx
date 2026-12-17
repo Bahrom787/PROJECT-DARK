@@ -6,32 +6,35 @@ import { useCore } from '@common/store';
 import { resolveTheme } from '@common/theme';
 import { useEffects } from '@common/effects';
 import { animatedBackgrounds } from '@shared/performance';
+import { useT } from '@common/i18n';
+import type { Translator } from '@shared/i18n';
 
 type Info = Awaited<ReturnType<typeof call<'app:info'>>>;
 type Update = Awaited<ReturnType<typeof call<'update:status'>>>;
 
-function updateText(u: Update): string {
+function updateText(u: Update, t: Translator['t']): string {
   switch (u.state) {
     case 'idle':
-      return 'Aether only looks for updates when you ask it to.';
+      return t('Aether only looks for updates when you ask it to.');
     case 'unsupported':
-      return u.message ?? 'Updates are not available in this build.';
+      return u.message ?? t('Updates are not available in this build.');
     case 'checking':
-      return 'Checking…';
+      return t('Checking…');
     case 'none':
-      return 'You have the latest version.';
+      return t('You have the latest version.');
     case 'available':
-      return `Version ${u.version ?? ''} is available.`;
+      return t('Version {version} is available.', { version: u.version ?? '' });
     case 'downloading':
-      return `Downloading version ${u.version ?? ''}… ${u.percent ?? 0}%`;
+      return t('Downloading version {version}… {percent}%', { version: u.version ?? '', percent: u.percent ?? 0 });
     case 'ready':
-      return `Version ${u.version ?? ''} is ready. Aether restarts to install it.`;
+      return t('Version {version} is ready. Aether restarts to install it.', { version: u.version ?? '' });
     case 'error':
-      return `The update check failed: ${u.message ?? 'unknown error'}`;
+      return t('The update check failed: {message}', { message: u.message ?? t('unknown error') });
   }
 }
 
 function Updates() {
+  const { t } = useT();
   const [status, setStatus] = useState<Update>({ state: 'idle' });
   useEffect(() => {
     void call('update:status').then(setStatus);
@@ -39,22 +42,22 @@ function Updates() {
   }, []);
   const busy = status.state === 'checking' || status.state === 'downloading';
   return (
-    <Section title="Updates">
+    <Section title={t('Updates')}>
       <div className="flex items-center justify-between gap-4 py-2">
         <p className="text-sm text-muted" aria-live="polite">
-          {updateText(status)}
+          {updateText(status, t)}
         </p>
         {status.state === 'available' ? (
           <button className="ae-btn primary" onClick={() => void call('update:download')}>
-            Download
+            {t('Download')}
           </button>
         ) : status.state === 'ready' ? (
           <button className="ae-btn primary" onClick={() => void call('update:install')}>
-            Restart and install
+            {t('Restart and install')}
           </button>
         ) : (
           <button className="ae-btn subtle" disabled={busy} onClick={() => void call('update:check').then(setStatus)}>
-            Check for updates
+            {t('Check for updates')}
           </button>
         )}
       </div>
@@ -63,6 +66,7 @@ function Updates() {
 }
 
 export default function About() {
+  const { t } = useT();
   const [info, setInfo] = useState<Info | null>(null);
   const settings = useCore((s) => s.settings);
   const systemDark = useCore((s) => s.systemDark);
@@ -75,10 +79,10 @@ export default function About() {
         <LiquidLogo size={84} tint={accent} animate={animatedBackgrounds(effects.quality, effects.reducedMotion)} />
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Aether</h1>
-          <p className="text-muted">Version {info?.version ?? '…'}</p>
+          <p className="text-muted">{t('Version {version}', { version: info?.version ?? '…' })}</p>
         </div>
       </div>
-      <Section title="Under the hood">
+      <Section title={t('Under the hood')}>
         <div className="grid grid-cols-2 gap-y-2 text-sm py-2">
           <span className="text-muted">Electron</span>
           <span className="select-text">{info?.electron}</span>
@@ -86,21 +90,21 @@ export default function About() {
           <span className="select-text">{info?.chrome}</span>
           <span className="text-muted">Node.js</span>
           <span className="select-text">{info?.node}</span>
-          <span className="text-muted">Platform</span>
+          <span className="text-muted">{t('Platform')}</span>
           <span className="select-text">
             {info?.platform} {info?.arch}
           </span>
-          <span className="text-muted">Profile folder</span>
+          <span className="text-muted">{t('Profile folder')}</span>
           <span className="select-text break-all">{info?.userData}</span>
         </div>
       </Section>
       <Updates />
-      <Section title="Good to know">
+      <Section title={t('Good to know')}>
         <ul className="text-sm text-muted list-disc pl-5 space-y-1.5 py-2">
-          <li>Aether is built on Electron, which ships its own copy of Chromium. It updates when Aether updates.</li>
-          <li>Extensions are limited to what Electron supports. Many Chrome Web Store extensions will not work.</li>
-          <li>Web pages run in Chromium’s sandbox with context isolation; Aether does not turn these protections off.</li>
-          <li>The AI assistant only talks to the providers you configure, and only sees a page when you choose to share it.</li>
+          <li>{t('Aether is built on Electron, which ships its own copy of Chromium. It updates when Aether updates.')}</li>
+          <li>{t('Extensions are limited to what Electron supports. Many Chrome Web Store extensions will not work.')}</li>
+          <li>{t('Web pages run in Chromium’s sandbox with context isolation; Aether does not turn these protections off.')}</li>
+          <li>{t('The AI assistant only talks to the providers you configure, and only sees a page when you choose to share it.')}</li>
         </ul>
       </Section>
     </div>

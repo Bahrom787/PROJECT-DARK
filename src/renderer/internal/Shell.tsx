@@ -66,6 +66,7 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
 
 /** Pages without the bridge use the system colour scheme and the default palette. */
 export function PlainShell({ children }: { children: ReactNode }) {
+  useDocumentLanguage();
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
     const apply = () => (document.documentElement.dataset['scheme'] = media.matches ? 'dark' : 'light');

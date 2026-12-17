@@ -29,6 +29,8 @@ import { hostOf } from '@shared/url';
 import { call } from '@common/api';
 import { useCore } from '@common/store';
 import { Empty } from '@common/ui';
+import { useT } from '@common/i18n';
+import { msg } from '@shared/i18n';
 
 const THEMES: Record<Exclude<ReaderTheme, 'auto'>, { bg: string; fg: string; muted: string; link: string; panel: string; border: string; mark: string }> = {
   light: { bg: '#fbfbf9', fg: '#1d2127', muted: '#5f6670', link: '#2458c6', panel: '#ffffff', border: '#e3e3df', mark: '#ffe27a' },
@@ -117,22 +119,41 @@ function highlight(root: HTMLElement | null, query: string): Range[] {
   return ranges;
 }
 
+const AI_ACTIONS = [
+  ['article-summarize', msg('Summarize')],
+  ['article-key-ideas', msg('Key ideas')],
+  ['translate-ru', msg('Translate into Russian')],
+  ['translate-en', msg('Translate into English')],
+  ['translate-uz', msg('Translate into Uzbek')],
+  ['ask', msg('Ask about the article')],
+] as const;
+
+const SIZES = [
+  [msg('Text size'), 'fontSize', 13, 32, 1, 'px'],
+  [msg('Line height'), 'lineHeight', 1.2, 2.4, 0.05, ''],
+  [msg('Text width'), 'width', 420, 1200, 20, 'px'],
+] as const;
+
+const THEME_NAMES = { auto: msg('Auto'), light: msg('Light'), sepia: msg('Sepia'), dark: msg('Dark') } as const;
+const FONT_NAMES = { serif: msg('Serif'), sans: msg('Sans'), mono: msg('Mono') } as const;
+
 function ReadingList() {
+  const { t, locale } = useT();
   const [items, setItems] = useState<ReaderArticleSummary[] | null>(null);
   const load = useCallback(() => void call('reader:list').then(setItems), []);
   useEffect(load, [load]);
   useEffect(() => {
-    document.title = 'Reading list';
-  }, []);
+    document.title = t('Reading list');
+  }, [t]);
   return (
     <div className="max-w-3xl mx-auto px-8 py-10">
       <h1 className="text-2xl font-semibold mb-1 flex items-center gap-2">
-        <BookMarked size={24} /> Reading list
+        <BookMarked size={24} /> {t('Reading list')}
       </h1>
-      <p className="text-sm text-muted mb-5">Articles you saved in reader mode. They open without a connection. Notes are kept with them.</p>
+      <p className="text-sm text-muted mb-5">{t('Articles you saved in reader mode. They open without a connection. Notes are kept with them.')}</p>
       {items && items.length === 0 ? (
-        <Empty icon={<BookOpen size={24} />} title="Nothing saved yet">
-          Open an article, press the reader button in the address bar (or Ctrl+Alt+R), then Save offline.
+        <Empty icon={<BookOpen size={24} />} title={t('Nothing saved yet')}>
+          {t('Open an article, press the reader button in the address bar (or Ctrl+Alt+R), then Save offline.')}
         </Empty>
       ) : null}
       <div className="flex flex-col gap-2" data-testid="reading-list">
@@ -141,12 +162,12 @@ function ReadingList() {
             <button className="flex-1 min-w-0 text-left" onClick={() => location.assign(`?id=${encodeURIComponent(a.id)}`)}>
               <div className="font-medium truncate-1">{a.title}</div>
               <div className="text-xs text-muted">
-                {a.siteName ?? hostOf(a.url)} · {a.minutes} min · saved {new Date(a.savedAt).toLocaleDateString()}
-                {a.hasNotes ? ' · notes' : ''}
+                {a.siteName ?? hostOf(a.url)} · {t('{minutes} min', { minutes: a.minutes })} · {t('saved {date}', { date: new Date(a.savedAt).toLocaleDateString(locale) })}
+                {a.hasNotes ? ` · ${t('notes')}` : ''}
               </div>
               {a.excerpt ? <div className="text-sm text-muted line-clamp-2 mt-1">{a.excerpt}</div> : null}
             </button>
-            <button className="ae-icon-btn" aria-label={`Remove ${a.title}`} onClick={() => void call('reader:delete', a.id).then(load)}>
+            <button className="ae-icon-btn" aria-label={t('Remove {name}', { name: a.title })} onClick={() => void call('reader:delete', a.id).then(load)}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -157,6 +178,7 @@ function ReadingList() {
 }
 
 export default function Reader() {
+  const { t } = useT();
   const id = new URLSearchParams(location.search).get('id');
   const settings = useCore((s) => s.settings);
   const systemDark = useCore((s) => s.systemDark);
@@ -225,11 +247,11 @@ export default function Reader() {
   if (article === null)
     return (
       <div className="max-w-xl mx-auto px-8 py-16">
-        <Empty icon={<BookOpen size={24} />} title="This article is no longer open">
-          Articles you did not save are kept only while the browser runs. Go back to the page and open reader mode again.
+        <Empty icon={<BookOpen size={24} />} title={t('This article is no longer open')}>
+          {t('Articles you did not save are kept only while the browser runs. Go back to the page and open reader mode again.')}
           <div className="mt-3">
             <a className="ae-btn subtle" href="aether://reader/">
-              Reading list
+              {t('Reading list')}
             </a>
           </div>
         </Empty>
@@ -240,7 +262,7 @@ export default function Reader() {
     call('reader:setSaved', article.id, saved).then(
       (a) => {
         setArticle({ ...a, notes });
-        setMessage(saved ? 'Saved for offline reading.' : 'Removed from the reading list.');
+        setMessage(saved ? t('Saved for offline reading.') : t('Removed from the reading list.'));
       },
       (e) => setMessage(errorText(e)),
     );
@@ -254,15 +276,16 @@ export default function Reader() {
     void call('reader:ask', article.id, action).catch((e) => setMessage(errorText(e)));
   };
   const focused = uiMode === 'immersive' || uiMode === 'pure';
+  const [footBefore, footAfter] = t('Shown in reader mode from {site}. The content belongs to its authors and publisher.').split('{site}');
   const step = (d: number) => matches.length && setCurrent((c) => (c + d + matches.length) % matches.length);
 
   return (
     <div className="reader-root" style={style} lang={article.lang ?? undefined}>
-      <header className="reader-bar" role="toolbar" aria-label="Reader">
-        <button className="reader-btn" title="Original page" aria-label="Original page" onClick={() => void call('tab:navigate', null, article.url)}>
+      <header className="reader-bar" role="toolbar" aria-label={t('Reader')}>
+        <button className="reader-btn" title={t('Original page')} aria-label={t('Original page')} onClick={() => void call('tab:navigate', null, article.url)}>
           <ArrowLeft size={16} />
         </button>
-        <button className={`reader-btn ${panel === 'toc' ? 'on' : ''}`} aria-label="Contents" title="Contents" disabled={!article.headings.length} onClick={() => setPanel(panel === 'toc' ? null : 'toc')}>
+        <button className={`reader-btn ${panel === 'toc' ? 'on' : ''}`} aria-label={t('Contents')} title={t('Contents')} disabled={!article.headings.length} onClick={() => setPanel(panel === 'toc' ? null : 'toc')}>
           <List size={16} />
         </button>
         <div className="reader-search">
@@ -274,49 +297,40 @@ export default function Reader() {
               if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
               if (e.key === 'Escape') setQuery('');
             }}
-            placeholder="Search in article"
-            aria-label="Search in article"
+            placeholder={t('Search in article')}
+            aria-label={t('Search in article')}
           />
           {query.trim().length >= 2 ? <span className="reader-count">{matches.length ? `${current + 1}/${matches.length}` : '0'}</span> : null}
         </div>
         <span className="flex-1" />
-        <button className={`reader-btn ${panel === 'type' ? 'on' : ''}`} aria-label="Text and colours" title="Text and colours" onClick={() => setPanel(panel === 'type' ? null : 'type')}>
+        <button className={`reader-btn ${panel === 'type' ? 'on' : ''}`} aria-label={t('Text and colours')} title={t('Text and colours')} onClick={() => setPanel(panel === 'type' ? null : 'type')}>
           <Type size={16} />
         </button>
-        <button className={`reader-btn ${panel === 'notes' ? 'on' : ''}`} aria-label="Notes" title="Notes" onClick={() => setPanel(panel === 'notes' ? null : 'notes')}>
+        <button className={`reader-btn ${panel === 'notes' ? 'on' : ''}`} aria-label={t('Notes')} title={t('Notes')} onClick={() => setPanel(panel === 'notes' ? null : 'notes')}>
           <NotebookPen size={16} />
         </button>
         <div className="relative">
-          <button className={`reader-btn ${aiOpen ? 'on' : ''}`} aria-label="Ask AI" title="Summary or translation with your AI connection" onClick={() => setAiOpen(!aiOpen)}>
+          <button className={`reader-btn ${aiOpen ? 'on' : ''}`} aria-label={t('Ask AI')} title={t('Summary or translation with your AI connection')} onClick={() => setAiOpen(!aiOpen)}>
             <Bot size={16} />
           </button>
           {aiOpen ? (
             <div className="reader-menu" role="menu">
-              {(
-                [
-                  ['article-summarize', 'Summarize'],
-                  ['article-key-ideas', 'Key ideas'],
-                  ['translate-ru', 'Translate into Russian'],
-                  ['translate-en', 'Translate into English'],
-                  ['translate-uz', 'Translate into Uzbek'],
-                  ['ask', 'Ask about the article'],
-                ] as const
-              ).map(([action, label]) => (
+              {AI_ACTIONS.map(([action, label]) => (
                 <button key={action} role="menuitem" onClick={() => ask(action)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
-              <div className="reader-menu-note">Opens the assistant with the article attached. Nothing is sent until you press Send.</div>
+              <div className="reader-menu-note">{t('Opens the assistant with the article attached. Nothing is sent until you press Send.')}</div>
             </div>
           ) : null}
         </div>
         <button
           className="reader-btn"
-          aria-label="Bookmark"
-          title="Bookmark the original page"
+          aria-label={t('Bookmark')}
+          title={t('Bookmark the original page')}
           onClick={() =>
             void call('bookmarks:add', { parentId: null, title: article.title, url: article.url, type: 'bookmark' }).then(
-              () => setMessage('Bookmarked.'),
+              () => setMessage(t('Bookmarked.')),
               (e) => setMessage(errorText(e)),
             )
           }
@@ -326,12 +340,12 @@ export default function Reader() {
         <button
           className={`reader-btn wide ${article.saved ? 'on' : ''}`}
           disabled={article.noArchive && !article.saved}
-          title={article.noArchive ? 'This site asks browsers not to keep copies of its pages.' : 'Keep a copy to read without a connection'}
+          title={article.noArchive ? t('This site asks browsers not to keep copies of its pages.') : t('Keep a copy to read without a connection')}
           onClick={() => void save(!article.saved)}
         >
-          <Download size={15} /> {article.saved ? 'Saved' : 'Save offline'}
+          <Download size={15} /> {article.saved ? t('Saved') : t('Save offline')}
         </button>
-        <button className="reader-btn" aria-label={focused ? 'Show the interface' : 'Focus'} title={focused ? 'Show the interface' : 'Focus: hide the interface'} onClick={() => {
+        <button className="reader-btn" aria-label={focused ? t('Show the interface') : t('Focus')} title={focused ? t('Show the interface') : t('Focus: hide the interface')} onClick={() => {
             if (focused) {
               void call('ui:setMode', (sessionStorage.getItem('reader.prevMode') as UiMode | null) ?? 'standard');
             } else {
@@ -341,20 +355,20 @@ export default function Reader() {
           }}>
           {focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
-        <a className="reader-btn" href="aether://reader/" title="Reading list" aria-label="Reading list">
+        <a className="reader-btn" href="aether://reader/" title={t('Reading list')} aria-label={t('Reading list')}>
           <BookMarked size={16} />
         </a>
       </header>
       {message ? (
         <div className="reader-toast" role="status">
           {message}
-          <button aria-label="Dismiss" onClick={() => setMessage(null)}>
+          <button aria-label={t('Dismiss')} onClick={() => setMessage(null)}>
             <X size={13} />
           </button>
         </div>
       ) : null}
       {panel ? (
-        <aside className="reader-panel" aria-label={panel === 'toc' ? 'Contents' : panel === 'notes' ? 'Notes' : 'Text and colours'}>
+        <aside className="reader-panel" aria-label={panel === 'toc' ? t('Contents') : panel === 'notes' ? t('Notes') : t('Text and colours')}>
           {panel === 'toc' ? (
             <nav data-testid="reader-toc">
               {article.headings.map((h) => (
@@ -373,43 +387,37 @@ export default function Reader() {
             </nav>
           ) : panel === 'notes' ? (
             <div className="flex flex-col gap-2 h-full">
-              <textarea value={notes} onChange={(e) => editNotes(e.target.value)} placeholder="Your notes on this article" aria-label="Notes" spellCheck />
+              <textarea value={notes} onChange={(e) => editNotes(e.target.value)} placeholder={t('Your notes on this article')} aria-label={t('Notes')} spellCheck />
               <span className="text-xs" style={{ color: 'var(--r-muted)' }}>
-                {article.saved ? 'Saved with the article.' : 'Kept while the browser runs. Save the article to keep them.'}
+                {article.saved ? t('Saved with the article.') : t('Kept while the browser runs. Save the article to keep them.')}
               </span>
             </div>
           ) : (
             <div className="flex flex-col gap-3 text-sm">
-              <div className="flex gap-1.5" role="radiogroup" aria-label="Reader theme">
-                {(['auto', 'light', 'sepia', 'dark'] as const).map((t) => (
-                  <button key={t} role="radio" aria-checked={prefs.theme === t} className={`reader-chip ${prefs.theme === t ? 'on' : ''}`} onClick={() => setPref({ theme: t })}>
-                    {t === 'auto' ? 'Auto' : t[0]!.toUpperCase() + t.slice(1)}
+              <div className="flex gap-1.5" role="radiogroup" aria-label={t('Reader theme')}>
+                {(['auto', 'light', 'sepia', 'dark'] as const).map((theme) => (
+                  <button key={theme} role="radio" aria-checked={prefs.theme === theme} className={`reader-chip ${prefs.theme === theme ? 'on' : ''}`} onClick={() => setPref({ theme })}>
+                    {t(THEME_NAMES[theme])}
                   </button>
                 ))}
               </div>
-              <div className="flex gap-1.5" role="radiogroup" aria-label="Font">
+              <div className="flex gap-1.5" role="radiogroup" aria-label={t('Font')}>
                 {(['serif', 'sans', 'mono'] as const).map((f) => (
                   <button key={f} role="radio" aria-checked={prefs.font === f} className={`reader-chip ${prefs.font === f ? 'on' : ''}`} style={{ fontFamily: FONTS[f] }} onClick={() => setPref({ font: f })}>
-                    {f === 'serif' ? 'Serif' : f === 'sans' ? 'Sans' : 'Mono'}
+                    {t(FONT_NAMES[f])}
                   </button>
                 ))}
               </div>
-              {(
-                [
-                  ['Text size', 'fontSize', 13, 32, 1, 'px'],
-                  ['Line height', 'lineHeight', 1.2, 2.4, 0.05, ''],
-                  ['Text width', 'width', 420, 1200, 20, 'px'],
-                ] as const
-              ).map(([label, key, min, max, stepBy, unit]) => (
+              {SIZES.map(([label, key, min, max, stepBy, unit]) => (
                 <label key={key} className="flex flex-col gap-1">
                   <span className="flex justify-between">
-                    {label}
+                    {t(label)}
                     <span style={{ color: 'var(--r-muted)' }}>
                       {key === 'lineHeight' ? prefs[key].toFixed(2) : prefs[key]}
                       {unit}
                     </span>
                   </span>
-                  <input type="range" min={min} max={max} step={stepBy} value={prefs[key]} onChange={(e) => setPref({ [key]: Number(e.target.value) })} aria-label={label} />
+                  <input type="range" min={min} max={max} step={stepBy} value={prefs[key]} onChange={(e) => setPref({ [key]: Number(e.target.value) })} aria-label={t(label)} />
                 </label>
               ))}
             </div>
@@ -422,7 +430,7 @@ export default function Reader() {
             {article.siteName ?? hostOf(article.url)} <ExternalLink size={12} className="inline" />
           </a>
           {' · '}
-          {article.minutes} min read
+          {t('{minutes} min read', { minutes: article.minutes })}
         </div>
         <h1 className="reader-title">{article.title}</h1>
         {article.byline ? <div className="reader-byline">{article.byline}</div> : null}
@@ -430,11 +438,11 @@ export default function Reader() {
           {render(article.content)}
         </article>
         <footer className="reader-foot">
-          Shown in reader mode from{' '}
+          {footBefore}
           <a href={article.url} onClick={(e) => openLink(e, article.url)} rel="noreferrer noopener">
             {hostOf(article.url)}
           </a>
-          . The content belongs to its authors and publisher.
+          {footAfter}
         </footer>
       </main>
     </div>

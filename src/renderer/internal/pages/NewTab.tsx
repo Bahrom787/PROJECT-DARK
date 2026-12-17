@@ -39,27 +39,29 @@ import { StatusDot, statusText } from '@common/ai-status';
 import { NamedIcon } from '@common/Icon';
 import { call, on } from '@common/api';
 import { useCore } from '@common/store';
+import { useT } from '@common/i18n';
+import { msg } from '@shared/i18n';
 import { Favicon } from '@common/ui';
 
 const ROW_HEIGHT = 78;
 const GAP = 14;
 
 const WIDGET_INFO: Record<WidgetType, { title: string; icon: typeof Clock3; size: [number, number] }> = {
-  greeting: { title: 'Greeting', icon: Smile, size: [8, 2] },
-  clock: { title: 'Clock', icon: Clock3, size: [4, 2] },
-  search: { title: 'Search', icon: Search, size: [12, 1] },
-  quicklinks: { title: 'Quick links', icon: Link2, size: [8, 2] },
-  favorites: { title: 'Favorites', icon: Bookmark, size: [4, 3] },
-  recent: { title: 'Recent', icon: HistoryIcon, size: [4, 3] },
-  notes: { title: 'Notes', icon: NotebookPen, size: [4, 3] },
-  todo: { title: 'To do', icon: Check, size: [4, 3] },
-  calendar: { title: 'Calendar', icon: CalendarDays, size: [4, 3] },
-  pomodoro: { title: 'Pomodoro', icon: Timer, size: [4, 2] },
-  system: { title: 'System', icon: Cpu, size: [4, 2] },
-  continue: { title: 'Continue', icon: RestoreIcon, size: [4, 3] },
-  workspaces: { title: 'Workspaces', icon: Layers, size: [4, 3] },
-  ai: { title: 'AI server', icon: Bot, size: [4, 2] },
-  projects: { title: 'Local projects', icon: FolderGit2, size: [4, 3] },
+  greeting: { title: msg('Greeting'), icon: Smile, size: [8, 2] },
+  clock: { title: msg('Clock'), icon: Clock3, size: [4, 2] },
+  search: { title: msg('Search'), icon: Search, size: [12, 1] },
+  quicklinks: { title: msg('Quick links'), icon: Link2, size: [8, 2] },
+  favorites: { title: msg('Favorites'), icon: Bookmark, size: [4, 3] },
+  recent: { title: msg('Recent'), icon: HistoryIcon, size: [4, 3] },
+  notes: { title: msg('Notes'), icon: NotebookPen, size: [4, 3] },
+  todo: { title: msg('To do'), icon: Check, size: [4, 3] },
+  calendar: { title: msg('Calendar'), icon: CalendarDays, size: [4, 3] },
+  pomodoro: { title: msg('Pomodoro'), icon: Timer, size: [4, 2] },
+  system: { title: msg('System'), icon: Cpu, size: [4, 2] },
+  continue: { title: msg('Continue'), icon: RestoreIcon, size: [4, 3] },
+  workspaces: { title: msg('Workspaces'), icon: Layers, size: [4, 3] },
+  ai: { title: msg('AI server'), icon: Bot, size: [4, 2] },
+  projects: { title: msg('Local projects'), icon: FolderGit2, size: [4, 3] },
 };
 
 type Dashboard = Settings['dashboard'];
@@ -95,31 +97,34 @@ function useNow(intervalMs: number): Date {
 }
 
 function GreetingWidget({ dashboard }: { dashboard: Dashboard }) {
+  const { t, locale } = useT();
   const now = useNow(60_000);
   const h = now.getHours();
-  const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const part = h < 5 ? t('Good night') : h < 12 ? t('Good morning') : h < 18 ? t('Good afternoon') : t('Good evening');
   return (
     <div className="h-full flex flex-col justify-center px-2">
       <div className="text-4xl font-semibold tracking-tight">
         {part}
         {dashboard.greetingName ? `, ${dashboard.greetingName}` : ''}
       </div>
-      <div className="text-muted mt-1">{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+      <div className="text-muted mt-1">{now.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
     </div>
   );
 }
 
 function ClockWidget() {
+  const { t, locale } = useT();
   const now = useNow(1000);
   return (
     <div className="h-full flex flex-col items-center justify-center">
-      <div className="text-5xl font-semibold tabular-nums tracking-tight">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</div>
-      <div className="text-muted text-sm mt-1 tabular-nums">{now.toLocaleTimeString(undefined, { second: '2-digit' }).padStart(2, '0')}s</div>
+      <div className="text-5xl font-semibold tabular-nums tracking-tight">{now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</div>
+      <div className="text-muted text-sm mt-1 tabular-nums">{t('{seconds}s', { seconds: now.toLocaleTimeString(locale, { second: '2-digit' }).padStart(2, '0') })}</div>
     </div>
   );
 }
 
 function SearchWidget() {
+  const { t } = useT();
   const [text, setText] = useState('');
   const engine = useCore((s) => s.settings?.search.engine ?? 'google');
   return (
@@ -133,17 +138,18 @@ function SearchWidget() {
       <Search size={20} className="text-muted" />
       <input
         className="flex-1 bg-transparent outline-none text-lg"
-        placeholder={`Search with ${engine[0]?.toUpperCase()}${engine.slice(1)} or type an address`}
+        placeholder={t('Search with {engine} or type an address', { engine: `${engine[0]?.toUpperCase()}${engine.slice(1)}` })}
         autoFocus
         value={text}
         onChange={(e) => setText(e.target.value)}
-        aria-label="Search or address"
+        aria-label={t('Search or address')}
       />
     </form>
   );
 }
 
 function QuickLinksWidget({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Dashboard) => void; editing: boolean }) {
+  const { t } = useT();
   const [adding, setAdding] = useState<{ title: string; url: string } | null>(null);
   return (
     <div className="h-full flex flex-wrap content-start gap-3 overflow-auto p-1">
@@ -160,7 +166,7 @@ function QuickLinksWidget({ dashboard, save, editing }: { dashboard: Dashboard; 
           {editing ? (
             <button
               className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[var(--ae-danger)] text-white flex items-center justify-center"
-              aria-label={`Remove ${l.title}`}
+              aria-label={t('Remove {name}', { name: l.title })}
               onClick={() => save({ ...dashboard, quickLinks: dashboard.quickLinks.filter((x) => x.id !== l.id) })}
             >
               <X size={11} />
@@ -178,19 +184,19 @@ function QuickLinksWidget({ dashboard, save, editing }: { dashboard: Dashboard; 
             setAdding(null);
           }}
         >
-          <input className="ae-input !h-8" placeholder="Name" value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} autoFocus />
+          <input className="ae-input !h-8" placeholder={t('Name')} value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} autoFocus />
           <input className="ae-input !h-8" placeholder="example.com" value={adding.url} onChange={(e) => setAdding({ ...adding, url: e.target.value })} />
           <div className="flex gap-1.5">
             <button className="ae-btn primary !h-7" type="submit" disabled={!adding.url.trim()}>
-              Add
+              {t('Add')}
             </button>
             <button className="ae-btn subtle !h-7" type="button" onClick={() => setAdding(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </form>
       ) : (
-        <button className="w-20 h-20 rounded-[var(--ae-radius)] border border-dashed border-ae-border text-muted flex items-center justify-center hover:bg-ae-raised" aria-label="Add quick link" onClick={() => setAdding({ title: '', url: '' })}>
+        <button className="w-20 h-20 rounded-[var(--ae-radius)] border border-dashed border-ae-border text-muted flex items-center justify-center hover:bg-ae-raised" aria-label={t('Add quick link')} onClick={() => setAdding({ title: '', url: '' })}>
           <Plus />
         </button>
       )}
@@ -213,23 +219,26 @@ function LinkList({ items, empty }: { items: { key: string; title: string; url: 
 }
 
 function FavoritesWidget() {
+  const { t } = useT();
   const [items, setItems] = useState<BookmarkNode[]>([]);
   useEffect(() => void call('bookmarks:list').then(setItems), []);
   return (
     <LinkList
-      empty="Bookmarks on your bookmarks bar show up here."
+      empty={t('Bookmarks on your bookmarks bar show up here.')}
       items={items.filter((b) => b.parentId === 'bar' && b.type === 'bookmark' && b.url).map((b) => ({ key: b.id, title: b.title, url: b.url as string }))}
     />
   );
 }
 
 function RecentWidget() {
+  const { t } = useT();
   const [items, setItems] = useState<HistoryEntry[]>([]);
   useEffect(() => void call('history:recent', 12).then(setItems), []);
-  return <LinkList empty="Pages you visit will show up here." items={items.map((h) => ({ key: String(h.id), title: h.title, url: h.url }))} />;
+  return <LinkList empty={t('Pages you visit will show up here.')} items={items.map((h) => ({ key: String(h.id), title: h.title, url: h.url }))} />;
 }
 
 function NotesWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dashboard) => void }) {
+  const { t } = useT();
   const [text, setText] = useState(dashboard.notes);
   const latest = useRef(dashboard);
   latest.current = dashboard;
@@ -238,10 +247,11 @@ function NotesWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dash
     const timer = setTimeout(() => save({ ...latest.current, notes: text }), 600);
     return () => clearTimeout(timer);
   }, [text, save]);
-  return <textarea className="w-full h-full bg-transparent outline-none resize-none text-sm leading-relaxed" placeholder="Write something…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Notes" />;
+  return <textarea className="w-full h-full bg-transparent outline-none resize-none text-sm leading-relaxed" placeholder={t('Write something…')} value={text} onChange={(e) => setText(e.target.value)} aria-label={t('Notes')} />;
 }
 
 function TodoWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dashboard) => void }) {
+  const { t } = useT();
   const [text, setText] = useState('');
   const todos = dashboard.todos;
   return (
@@ -254,15 +264,15 @@ function TodoWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dashb
           setText('');
         }}
       >
-        <input className="ae-input !h-8" placeholder="Add a task" value={text} onChange={(e) => setText(e.target.value)} aria-label="New task" />
+        <input className="ae-input !h-8" placeholder={t('Add a task')} value={text} onChange={(e) => setText(e.target.value)} aria-label={t('New task')} />
       </form>
       <div className="flex-1 overflow-auto flex flex-col gap-0.5">
-        {todos.length === 0 ? <div className="text-sm text-muted">Nothing to do.</div> : null}
-        {todos.map((t) => (
-          <div key={t.id} className="group flex items-center gap-2 px-1 py-1 rounded hover:bg-ae-raised">
-            <input type="checkbox" checked={t.done} onChange={() => save({ ...dashboard, todos: todos.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)) })} aria-label={t.text} />
-            <span className={`flex-1 text-[13px] ${t.done ? 'line-through text-muted' : ''}`}>{t.text}</span>
-            <button className="opacity-0 group-hover:opacity-100 text-muted" aria-label="Delete task" onClick={() => save({ ...dashboard, todos: todos.filter((x) => x.id !== t.id) })}>
+        {todos.length === 0 ? <div className="text-sm text-muted">{t('Nothing to do.')}</div> : null}
+        {todos.map((todo) => (
+          <div key={todo.id} className="group flex items-center gap-2 px-1 py-1 rounded hover:bg-ae-raised">
+            <input type="checkbox" checked={todo.done} onChange={() => save({ ...dashboard, todos: todos.map((x) => (x.id === todo.id ? { ...x, done: !x.done } : x)) })} aria-label={todo.text} />
+            <span className={`flex-1 text-[13px] ${todo.done ? 'line-through text-muted' : ''}`}>{todo.text}</span>
+            <button className="opacity-0 group-hover:opacity-100 text-muted" aria-label={t('Delete task')} onClick={() => save({ ...dashboard, todos: todos.filter((x) => x.id !== todo.id) })}>
               <Trash2 size={13} />
             </button>
           </div>
@@ -273,6 +283,7 @@ function TodoWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dashb
 }
 
 function CalendarWidget() {
+  const { t, locale } = useT();
   const now = useNow(60_000);
   const [offset, setOffset] = useState(0);
   const view = new Date(now.getFullYear(), now.getMonth() + offset, 1);
@@ -280,17 +291,17 @@ function CalendarWidget() {
   const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
   const cells = [...Array<null>(startDay).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const isToday = (d: number) => offset === 0 && d === now.getDate();
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'narrow' }));
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between mb-2">
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Previous month" onClick={() => setOffset(offset - 1)}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Previous month')} onClick={() => setOffset(offset - 1)}>
           ‹
         </button>
         <button className="text-sm font-medium" onClick={() => setOffset(0)}>
-          {view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+          {view.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
         </button>
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Next month" onClick={() => setOffset(offset + 1)}>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Next month')} onClick={() => setOffset(offset + 1)}>
           ›
         </button>
       </div>
@@ -311,6 +322,7 @@ function CalendarWidget() {
 }
 
 function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
+  const { t } = useT();
   const [phase, setPhase] = useState<'focus' | 'break'>('focus');
   const total = (phase === 'focus' ? dashboard.pomodoro.focusMinutes : dashboard.pomodoro.breakMinutes) * 60;
   const [left, setLeft] = useState(total);
@@ -343,17 +355,17 @@ function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
         </svg>
       </div>
       <div className="flex-1">
-        <div className="text-xs text-muted uppercase tracking-wide">{phase === 'focus' ? 'Focus' : 'Break'}</div>
+        <div className="text-xs text-muted uppercase tracking-wide">{phase === 'focus' ? t('Focus') : t('Break')}</div>
         <div className="text-3xl font-semibold tabular-nums">
           {mm}:{ss}
         </div>
         <div className="flex gap-1.5 mt-1">
-          <button className="ae-icon-btn !w-8 !h-8" aria-label={running ? 'Pause' : 'Start'} onClick={() => setRunning(!running)}>
+          <button className="ae-icon-btn !w-8 !h-8" aria-label={running ? t('Pause') : t('Start')} onClick={() => setRunning(!running)}>
             {running ? <Pause size={15} /> : <Play size={15} />}
           </button>
           <button
             className="ae-icon-btn !w-8 !h-8"
-            aria-label="Reset"
+            aria-label={t('Reset')}
             onClick={() => {
               setRunning(false);
               setLeft(total);
@@ -368,6 +380,7 @@ function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
 }
 
 function SystemWidget() {
+  const { t } = useT();
   const [metrics, setMetrics] = useState<ProcessMetric[]>([]);
   const tabs = useCore((s) => s.snapshot?.tabs ?? []);
   useEffect(() => {
@@ -381,9 +394,9 @@ function SystemWidget() {
   return (
     <div className="h-full grid grid-cols-3 items-center text-center">
       {[
-        ['Memory', `${Math.round(mem)} MB`],
-        ['CPU', `${cpu.toFixed(1)}%`],
-        ['Tabs', `${tabs.length - tabs.filter((t) => t.sleeping).length}/${tabs.length}`],
+        [t('Memory'), t('{size} MB', { size: Math.round(mem) })],
+        [t('CPU'), `${cpu.toFixed(1)}%`],
+        [t('Tabs'), `${tabs.length - tabs.filter((tab) => tab.sleeping).length}/${tabs.length}`],
       ].map(([l, v]) => (
         <div key={l}>
           <div className="text-xl font-semibold tabular-nums">{v}</div>
@@ -396,6 +409,7 @@ function SystemWidget() {
 
 /** Recently closed tabs (they come back with their history) and archived workspaces. */
 function ContinueWidget() {
+  const { t, tp } = useT();
   const [closed, setClosed] = useState<{ title: string; url: string }[]>([]);
   const [archived, setArchived] = useState<TabSet[]>([]);
   const tabCount = useCore((s) => s.snapshot?.tabs.length ?? 0);
@@ -403,7 +417,7 @@ function ContinueWidget() {
     void call('tabs:recentlyClosed').then(setClosed);
     void call('spaces:list', '').then((sets) => setArchived(sets.filter((s) => s.archived).slice(0, 3)));
   }, [tabCount]);
-  if (!closed.length && !archived.length) return <div className="text-sm text-muted">Tabs you close and workspaces you archive show here, so you can pick up where you left off.</div>;
+  if (!closed.length && !archived.length) return <div className="text-sm text-muted">{t('Tabs you close and workspaces you archive show here, so you can pick up where you left off.')}</div>;
   return (
     <div className="h-full flex flex-col gap-1 overflow-y-auto text-sm" data-testid="continue-widget">
       {closed.slice(0, 6).map((c, i) => (
@@ -418,7 +432,7 @@ function ContinueWidget() {
             <NamedIcon name={s.icon} size={14} />
           </span>
           <span className="truncate-1 flex-1">{s.name}</span>
-          <span className="text-xs text-muted">{s.tabs.length} tabs</span>
+          <span className="text-xs text-muted">{tp(s.tabs.length, '{n} tab', '{n} tabs')}</span>
         </button>
       ))}
     </div>
@@ -426,6 +440,7 @@ function ContinueWidget() {
 }
 
 function WorkspacesWidget() {
+  const { tp, t } = useT();
   const snapshot = useCore((s) => s.snapshot);
   if (!snapshot) return null;
   return (
@@ -433,7 +448,7 @@ function WorkspacesWidget() {
       {[...snapshot.workspaces]
         .sort((a, b) => a.order - b.order)
         .map((w) => {
-          const count = snapshot.tabs.filter((t) => t.workspaceId === w.id).length;
+          const count = snapshot.tabs.filter((tab) => tab.workspaceId === w.id).length;
           const active = w.id === snapshot.activeWorkspaceId;
           return (
             <button
@@ -446,12 +461,12 @@ function WorkspacesWidget() {
                 <NamedIcon name={w.icon} size={14} />
               </span>
               <span className="truncate-1 flex-1">{w.name}</span>
-              <span className="text-xs text-muted">{count} tabs</span>
+              <span className="text-xs text-muted">{tp(count, '{n} tab', '{n} tabs')}</span>
             </button>
           );
         })}
       <button className="text-left text-xs text-muted px-1.5 py-1 hover:underline" onClick={() => open('aether://settings/#workspaces')}>
-        Manage workspaces and saved sets
+        {t('Manage workspaces and saved sets')}
       </button>
     </div>
   );
@@ -459,6 +474,7 @@ function WorkspacesWidget() {
 
 /** The state Aether last saw for the active AI connection; "Check now" asks the server again. */
 function AiWidget() {
+  const { t } = useT();
   const providers = useCore((s) => s.settings?.ai.providers ?? []);
   const activeId = useCore((s) => s.settings?.ai.activeProviderId ?? null);
   const provider = providers.find((p) => p.id === activeId) ?? providers[0] ?? null;
@@ -473,9 +489,9 @@ function AiWidget() {
   if (!provider) {
     return (
       <div className="text-sm text-muted">
-        No AI connection yet.{' '}
+        {t('No AI connection yet.')}{' '}
         <button className="underline" onClick={() => open('aether://settings/#ai')}>
-          Set one up
+          {t('Set one up')}
         </button>
       </div>
     );
@@ -493,7 +509,7 @@ function AiWidget() {
       </div>
       <div className="flex gap-1.5">
         <button className="ae-btn subtle !h-7 text-xs" onClick={() => open('aether://ai/')}>
-          Open AI chat
+          {t('Open AI chat')}
         </button>
         <button
           className="ae-btn subtle !h-7 text-xs"
@@ -506,7 +522,7 @@ function AiWidget() {
               .finally(() => setChecking(false));
           }}
         >
-          {checking ? 'Checking…' : 'Check now'}
+          {checking ? t('Checking…') : t('Check now')}
         </button>
       </div>
     </div>
@@ -514,8 +530,9 @@ function AiWidget() {
 }
 
 function ProjectsWidget() {
+  const { t } = useT();
   const projects = useCore((s) => s.settings?.developer.projects ?? []);
-  if (!projects.length) return <div className="text-sm text-muted">Add your local dev servers in Dev Studio, on the Local tab, and they show here.</div>;
+  if (!projects.length) return <div className="text-sm text-muted">{t('Add your local dev servers in Dev Studio, on the Local tab, and they show here.')}</div>;
   return (
     <div className="h-full flex flex-col gap-1 overflow-y-auto text-sm">
       {projects.map((p) => (
@@ -574,6 +591,7 @@ interface DragState {
 }
 
 function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Dashboard) => void; editing: boolean }) {
+  const { t } = useT();
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [preview, setPreview] = useState<WidgetLayout[] | null>(null);
@@ -610,6 +628,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
     >
       {widgets.map((w) => {
         const info = WIDGET_INFO[w.type];
+        const title = t(info.title);
         const start = (mode: DragState['mode']) => (e: React.PointerEvent) => {
           e.preventDefault();
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -620,15 +639,15 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
             key={w.id}
             className={`glass liquid rim rounded-[calc(var(--ae-radius)+6px)] relative min-w-0 overflow-hidden ${drag?.id === w.id ? 'ring-2 ring-[var(--ae-accent)]' : ''}`}
             style={{ gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}`, transition: drag ? 'none' : 'all 180ms ease' }}
-            aria-label={info.title}
+            aria-label={title}
           >
             {editing ? (
               <div className="absolute top-0 inset-x-0 h-8 flex items-center gap-1.5 px-2 z-10 bg-[var(--ae-surface-solid)] cursor-grab touch-none" onPointerDown={start('move')} onPointerMove={onMove} onPointerUp={onUp}>
                 <GripVertical size={14} className="text-muted" />
-                <span className="text-xs flex-1">{info.title}</span>
+                <span className="text-xs flex-1">{title}</span>
                 <button
                   className="text-muted hover:text-[var(--ae-danger)]"
-                  aria-label={`Remove ${info.title}`}
+                  aria-label={t('Remove {name}', { name: title })}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => save({ ...dashboard, widgets: dashboard.widgets.filter((x) => x.id !== w.id) })}
                 >
@@ -646,7 +665,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
                 onPointerDown={start('resize')}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
-                aria-label={`Resize ${info.title}`}
+                aria-label={t('Resize {name}', { name: title })}
               />
             ) : null}
           </section>
@@ -657,6 +676,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
 }
 
 function CustomizePanel({ dashboard, save, onClose }: { dashboard: Dashboard; save: (d: Dashboard) => void; onClose: () => void }) {
+  const { t } = useT();
   const settings = useCore((s) => s.settings);
   const update = useCore((s) => s.updateSettings);
   const present = new Set(dashboard.widgets.map((w) => w.type));
@@ -670,38 +690,38 @@ function CustomizePanel({ dashboard, save, onClose }: { dashboard: Dashboard; sa
   return (
     <div className="fixed right-6 bottom-20 w-80 glass-solid rim rounded-[var(--ae-radius)] p-4 z-30 flex flex-col gap-4 text-sm">
       <div className="flex items-center">
-        <span className="font-semibold flex-1">Customize</span>
-        <button className="ae-icon-btn !w-7 !h-7" aria-label="Close" onClick={onClose}>
+        <span className="font-semibold flex-1">{t('Customize')}</span>
+        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Close')} onClick={onClose}>
           <X size={15} />
         </button>
       </div>
       <label className="flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={dashboard.minimal} onChange={(e) => save({ ...dashboard, minimal: e.target.checked })} /> Minimal: only the search box, no widgets
+        <input type="checkbox" checked={dashboard.minimal} onChange={(e) => save({ ...dashboard, minimal: e.target.checked })} /> {t('Minimal: only the search box, no widgets')}
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted">Your name for the greeting</span>
+        <span className="text-xs text-muted">{t('Your name for the greeting')}</span>
         <input className="ae-input !h-8" value={dashboard.greetingName} maxLength={60} onChange={(e) => save({ ...dashboard, greetingName: e.target.value })} />
       </label>
       <div>
-        <div className="text-xs text-muted mb-1.5">Add widget</div>
+        <div className="text-xs text-muted mb-1.5">{t('Add widget')}</div>
         <div className="grid grid-cols-2 gap-1.5">
-          {WIDGET_TYPES.map((t) => {
-            const Icon = WIDGET_INFO[t].icon;
+          {WIDGET_TYPES.map((type) => {
+            const Icon = WIDGET_INFO[type].icon;
             return (
-              <button key={t} className="ae-btn subtle !justify-start !h-8 text-xs" onClick={() => addWidget(t)}>
-                <Icon size={14} /> {WIDGET_INFO[t].title}
-                {present.has(t) ? <span className="ml-auto text-muted">✓</span> : null}
+              <button key={type} className="ae-btn subtle !justify-start !h-8 text-xs" onClick={() => addWidget(type)}>
+                <Icon size={14} /> {t(WIDGET_INFO[type].title)}
+                {present.has(type) ? <span className="ml-auto text-muted">✓</span> : null}
               </button>
             );
           })}
         </div>
       </div>
       <div>
-        <div className="text-xs text-muted mb-1.5">Wallpaper</div>
+        <div className="text-xs text-muted mb-1.5">{t('Wallpaper')}</div>
         <div className="flex flex-wrap gap-1.5">
-          {(['shader', 'gradient', 'solid'] as const).map((t) => (
-            <button key={t} className={`ae-btn !h-7 text-xs ${bg.type === t ? 'primary' : 'subtle'}`} onClick={() => void update({ appearance: { background: { type: t } } })}>
-              {t === 'shader' ? 'Liquid' : t[0]?.toUpperCase() + t.slice(1)}
+          {(['shader', 'gradient', 'solid'] as const).map((type) => (
+            <button key={type} className={`ae-btn !h-7 text-xs ${bg.type === type ? 'primary' : 'subtle'}`} onClick={() => void update({ appearance: { background: { type } } })}>
+              {type === 'shader' ? t('Liquid') : type === 'gradient' ? t('Gradient') : t('Solid')}
             </button>
           ))}
           <button
@@ -711,38 +731,40 @@ function CustomizePanel({ dashboard, save, onClose }: { dashboard: Dashboard; sa
               if (picked) await update({ appearance: { background: { type: picked.type, value: picked.id } } });
             }}
           >
-            <ImagePlus size={13} /> Image or video…
+            <ImagePlus size={13} /> {t('Image or video…')}
           </button>
         </div>
         <label className="flex items-center gap-2 mt-2 text-xs text-muted">
-          Dim
+          {t('Dim')}
           <input type="range" className="ae-range flex-1" min={0} max={0.9} step={0.05} value={bg.dim} onChange={(e) => void update({ appearance: { background: { dim: Number(e.target.value) } } })} />
         </label>
         <label className="flex items-center gap-2 mt-2 text-xs">
-          <input type="checkbox" checked={dashboard.showWallpaper} onChange={(e) => save({ ...dashboard, showWallpaper: e.target.checked })} /> Show wallpaper on new tabs
+          <input type="checkbox" checked={dashboard.showWallpaper} onChange={(e) => save({ ...dashboard, showWallpaper: e.target.checked })} /> {t('Show wallpaper on new tabs')}
         </label>
       </div>
       <button
         className="ae-btn subtle text-xs"
         onClick={() => void call('settings:reset', 'dashboard')}
       >
-        Reset dashboard layout
+        {t('Reset dashboard layout')}
       </button>
     </div>
   );
 }
 
 export default function NewTab() {
+  const { t } = useT();
   const [dashboard, save] = useDashboard();
   const [editing, setEditing] = useState(false);
   const saveMemo = useMemo(() => save, [save]);
   if (!dashboard) return null;
+  const [emptyBefore, emptyAfter] = t('Your dashboard is empty. Use {customize} to add widgets.').split('{customize}');
   return (
     <div className="min-h-screen px-[clamp(16px,5vw,72px)] py-10">
       <div className="max-w-[1280px] mx-auto">
         {dashboard.minimal && !editing ? (
           <div className="max-w-[720px] mx-auto pt-[22vh]" data-testid="newtab-minimal">
-            <section className="glass liquid rim rounded-[calc(var(--ae-radius)+6px)] p-2" aria-label="Search">
+            <section className="glass liquid rim rounded-[calc(var(--ae-radius)+6px)] p-2" aria-label={t('Search')}>
               <SearchWidget />
             </section>
           </div>
@@ -751,13 +773,15 @@ export default function NewTab() {
         )}
         {dashboard.widgets.length === 0 && !dashboard.minimal ? (
           <div className="text-center text-muted py-24">
-            Your dashboard is empty. Use <b>Customize</b> to add widgets.
+            {emptyBefore}
+            <b>{t('Customize')}</b>
+            {emptyAfter}
           </div>
         ) : null}
       </div>
       <div className="fixed right-6 bottom-6 flex gap-2 z-20">
         <button className={`ae-btn ${editing ? 'primary' : 'subtle glass'}`} onClick={() => setEditing(!editing)}>
-          <Settings2 size={15} /> {editing ? 'Done' : 'Customize'}
+          <Settings2 size={15} /> {editing ? t('Done') : t('Customize')}
         </button>
       </div>
       {editing ? <CustomizePanel dashboard={dashboard} save={saveMemo} onClose={() => setEditing(false)} /> : null}
