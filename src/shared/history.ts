@@ -2,6 +2,7 @@
 import type { HistoryEntry } from './types';
 import type { Translator } from './i18n';
 import { displayUrl, hostOf } from './url';
+import { formatDate } from './i18n/format';
 
 /** "Today", "Yesterday" or the full date; in the interface language when a translator is given. */
 export function dayLabel(ts: number, tr?: Translator): string {
@@ -11,7 +12,7 @@ export function dayLabel(ts: number, tr?: Translator): string {
   const yesterday = new Date(Date.now() - 86_400_000);
   if (d.toDateString() === today.toDateString()) return t('Today');
   if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
-  return d.toLocaleDateString(tr?.locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  return formatDate(d, tr?.locale ?? 'en', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 export type HistoryRange = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom';

@@ -17,6 +17,7 @@ import { Empty } from '@common/ui';
 import { useTargetTab } from '../hooks';
 import { uiTranslator, useUi } from '../store';
 import { askAi, CompareTab, ConsoleTab, ContrastSection, PaletteSection, PerformanceTab, SideBySideSection, SocialSection } from './DevStudio';
+import { formatDate } from '@shared/i18n/format';
 
 type DevTab = 'info' | 'a11y' | 'console' | 'perf' | 'css' | 'viewport' | 'compare' | 'tools' | 'projects';
 
@@ -79,7 +80,7 @@ function InfoTab({ tabId }: { tabId: string }) {
         <>
           <Row label={t('Certificate')}>{info.certificate.subject}</Row>
           <Row label={t('Issued by')}>{info.certificate.issuer}</Row>
-          <Row label={t('Valid until')}>{new Date(info.certificate.validTo * 1000).toLocaleDateString(locale)}</Row>
+          <Row label={t('Valid until')}>{formatDate(info.certificate.validTo * 1000, locale)}</Row>
         </>
       ) : null}
       <Row label={t('Cookies')}>{info.cookies}</Row>

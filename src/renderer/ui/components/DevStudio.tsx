@@ -16,6 +16,7 @@ import { useCore } from '@common/store';
 import { Empty } from '@common/ui';
 import { uiTranslator, useUi } from '../store';
 import { rich } from '../rich';
+import { formatNumber } from '@shared/i18n/format';
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e);
@@ -124,7 +125,7 @@ export function ConsoleTab({ tabId }: { tabId: string }) {
 
 const kb = (bytes: number, { t, locale }: Translator) =>
   bytes >= 1024 * 1024
-    ? t('{size} MB', { size: (bytes / 1024 / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+    ? t('{size} MB', { size: formatNumber(bytes / 1024 / 1024, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
     : t('{size} KB', { size: Math.round(bytes / 1024) });
 
 /** The English grade is also used to pick its colour; it is translated where it is shown. */
@@ -254,13 +255,13 @@ export function CompareTab({ tabId }: { tabId: string }) {
             <strong>
               {diff.changedPixels === 0
                 ? t('No visible change')
-                : t('{percent}% of pixels changed', { percent: (diff.changedRatio * 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+                : t('{percent}% of pixels changed', { percent: formatNumber(diff.changedRatio * 100, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
             </strong>
             <span className="text-muted">
               {' '}
               {diff.sizeChanged
-                ? t('({changed} of {total}), the view changed size, so only the overlap was compared', { changed: diff.changedPixels.toLocaleString(locale), total: (diff.width * diff.height).toLocaleString(locale) })
-                : t('({changed} of {total})', { changed: diff.changedPixels.toLocaleString(locale), total: (diff.width * diff.height).toLocaleString(locale) })}
+                ? t('({changed} of {total}), the view changed size, so only the overlap was compared', { changed: formatNumber(diff.changedPixels, locale), total: formatNumber(diff.width * diff.height, locale) })
+                : t('({changed} of {total})', { changed: formatNumber(diff.changedPixels, locale), total: formatNumber(diff.width * diff.height, locale) })}
             </span>
           </div>
           <img src={diff.diffDataUrl} alt={t('Changed pixels in red')} className="rounded-md border border-[var(--ae-border)]" />

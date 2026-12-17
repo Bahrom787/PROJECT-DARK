@@ -4,6 +4,7 @@
 import { msg, translator, type Locale, type Translator } from './i18n';
 import { networkOfUrl } from './network';
 import { aiParamsSchema, aiTimeoutsSchema, type AiProviderConfig, type AiProviderKind } from './settings';
+import { formatNumber } from './i18n/format';
 
 export const AI_PROVIDER_KINDS: { kind: AiProviderKind; name: string; hint: string }[] = [
   { kind: 'openrouter', name: 'OpenRouter', hint: msg('One key for many hosted models.') },
@@ -184,7 +185,7 @@ const ENGLISH = translator('en');
 
 /** One decimal place: "4.2" in English (as before localization), "4,2" in Russian and Uzbek. */
 export function decimal(value: number, locale: Locale): string {
-  return locale === 'en' ? value.toFixed(1) : value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return locale === 'en' ? value.toFixed(1) : formatNumber(value, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 /**
@@ -197,7 +198,7 @@ export function formatStats(stats: AiRequestStats, tr: Translator = ENGLISH): st
   const parts: string[] = [];
   if (stats.ttftMs !== undefined) parts.push(t('first token {seconds} s', { seconds: sec(stats.ttftMs) }));
   parts.push(t('total {seconds} s', { seconds: sec(stats.totalMs) }));
-  if (stats.tokensPerSecond !== undefined) parts.push(t('{speed} tok/s', { speed: tr.locale === 'en' ? stats.tokensPerSecond : stats.tokensPerSecond.toLocaleString(tr.locale) }));
+  if (stats.tokensPerSecond !== undefined) parts.push(t('{speed} tok/s', { speed: tr.locale === 'en' ? stats.tokensPerSecond : formatNumber(stats.tokensPerSecond, tr.locale) }));
   if (stats.completionTokens !== undefined) parts.push(tp(stats.completionTokens, '{n} tokens', '{n} tokens'));
   if (stats.finishReason === 'length' || stats.finishReason === 'max_tokens' || stats.finishReason === 'MAX_TOKENS') parts.push(t('cut off at the token limit'));
   return parts.join(' · ');

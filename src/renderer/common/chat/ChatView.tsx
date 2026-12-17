@@ -23,6 +23,7 @@ import { CopyButton } from './CopyButton';
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })));
 import type { ChatState, ContextItem } from './useChat';
 import { cleanError, type Connection } from './useConnection';
+import { formatNumber } from '@shared/i18n/format';
 
 /** A page or file the user is about to send, with what was removed from it. */
 interface PendingContext extends ContextItem {
@@ -283,7 +284,7 @@ function ContextPreview({ item, onRemove }: { item: PendingContext; onRemove: ()
       <div className="flex items-center gap-1.5">
         {item.kind === 'page' ? <Globe size={13} /> : <FileText size={13} />}
         <span className="truncate flex-1">{item.label}</span>
-        <span className="text-muted tabular-nums shrink-0">{tp(item.preview.length, '{n} characters', '{n} characters', { n: item.preview.length.toLocaleString(locale) })}</span>
+        <span className="text-muted tabular-nums shrink-0">{tp(item.preview.length, '{n} characters', '{n} characters', { n: formatNumber(item.preview.length, locale) })}</span>
         <button className="ae-icon-btn !w-6 !h-6" aria-label={t('Remove {label}', { label: item.label })} onClick={onRemove}>
           <X size={12} />
         </button>

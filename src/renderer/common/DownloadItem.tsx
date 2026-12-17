@@ -10,6 +10,7 @@ import { downloadStatusText } from '@shared/downloads';
 import { hostOf } from '@shared/url';
 import { call } from './api';
 import { useT } from './i18n';
+import { formatDateTime } from '@shared/i18n/format';
 
 type Action = 'pause' | 'resume' | 'cancel' | 'open' | 'openAnyway' | 'show' | 'remove' | 'retry';
 
@@ -35,7 +36,7 @@ export function DownloadItem({ d, compact = false, icon }: { d: DownloadInfo; co
           {!compact ? <div className="text-xs text-muted truncate-1">{d.url}</div> : null}
           <div className={`text-muted ${compact ? 'text-[11px]' : 'text-xs mt-0.5'}`} data-testid="download-status">
             {downloadStatusText(d, tr)}
-            {!compact && d.status === 'completed' ? ` · ${new Date(d.startedAt).toLocaleString(locale)}` : ''}
+            {!compact && d.status === 'completed' ? ` · ${formatDateTime(d.startedAt, locale)}` : ''}
           </div>
         </button>
         <div className="flex items-center gap-0.5">

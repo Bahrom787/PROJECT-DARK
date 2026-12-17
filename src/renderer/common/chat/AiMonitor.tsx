@@ -9,6 +9,7 @@ import { decimal, type AiConnectionStatus, type AiMetrics, type AiRequestStats }
 import { msg, type Translator } from '@shared/i18n';
 import { call } from '../api';
 import { useT } from '../i18n';
+import { formatNumber } from '@shared/i18n/format';
 
 const sec = (ms: number | undefined, { t, locale }: Translator) => (ms === undefined ? '—' : t('{seconds} s', { seconds: decimal(ms / 1000, locale) }));
 
@@ -88,7 +89,7 @@ export function AiMonitor({ status }: { status: AiConnectionStatus | null }) {
                   <td className="pr-2">
                     {r.promptTokens ?? '—'} / {r.completionTokens ?? '—'}
                   </td>
-                  <td className="pr-2">{r.tokensPerSecond !== undefined ? t('{speed} tok/s', { speed: tr.locale === 'en' ? r.tokensPerSecond : r.tokensPerSecond.toLocaleString(tr.locale) }) : '—'}</td>
+                  <td className="pr-2">{r.tokensPerSecond !== undefined ? t('{speed} tok/s', { speed: tr.locale === 'en' ? r.tokensPerSecond : formatNumber(r.tokensPerSecond, tr.locale) }) : '—'}</td>
                   <td className={r.outcome === 'error' ? 'text-[var(--ae-danger)]' : ''}>{r.outcome === 'error' && r.errorCode ? t('Error ({code})', { code: r.errorCode }) : t(outcomeText[r.outcome])}</td>
                 </tr>
               ))}

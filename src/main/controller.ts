@@ -47,10 +47,12 @@ import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
 import { ReaderManager } from './reader-manager';
 import { mainTranslator } from './i18n';
 import type { Translator } from '@shared/i18n';
+import type { Locale } from '@shared/i18n';
+import { formatDate } from '@shared/i18n/format';
 
 const SESSION_KEY = 'session';
 /** Today's date for a folder name: ISO in English as before, the language's own format otherwise. */
-const localDate = (locale: string) => new Date().toLocaleDateString(locale === 'en' ? 'en-CA' : locale);
+const localDate = (locale: Locale) => (locale === 'en' ? new Date().toLocaleDateString('en-CA') : formatDate(new Date(), locale));
 const GROUP_COLORS = ['#7c9cff', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185'];
 
 /** Commands the main process carries out itself; all others are forwarded to the UI. */

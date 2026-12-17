@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { dictionaries, resolveLocale, translate, translatePlural, type Dictionary, type Translation } from '../../src/shared/i18n';
+import { formatDate, formatDateTime, formatNumber, formatTime, forceLocaleFallbackForTests } from '../../src/shared/i18n/format';
 import { RU_AREAS } from '../../src/shared/i18n/ru';
 import { UZ_AREAS } from '../../src/shared/i18n/uz';
 
@@ -116,5 +117,28 @@ describe('translations', () => {
     const uz = new Set(Object.keys(dictionaries.uz));
     expect(ru.filter((k) => !uz.has(k))).toEqual([]);
     expect(Object.keys(dictionaries.uz).filter((k) => !(k in dictionaries.ru))).toEqual([]);
+  });
+});
+
+describe('numbers and dates without runtime locale data (Uzbek in Chromium)', () => {
+  const d = new Date(2026, 11, 17, 9, 5, 7); // Thursday, 17 December 2026
+  it('formats Uzbek itself', () => {
+    forceLocaleFallbackForTests(true);
+    try {
+      expect(formatDate(d, 'uz', { weekday: 'long', month: 'long', day: 'numeric' })).toBe('payshanba, 17-dekabr');
+      expect(formatDate(d, 'uz', { month: 'long', year: 'numeric' })).toBe('2026-yil dekabr');
+      expect(formatDate(d, 'uz')).toBe('17.12.2026');
+      expect(formatTime(d, 'uz')).toBe('09:05');
+      expect(formatDateTime(d, 'uz')).toBe('17.12.2026 09:05');
+      expect(formatDate(d, 'uz', { weekday: 'narrow' })).toBe('P');
+      expect(formatNumber(1.5, 'uz', { minimumFractionDigits: 1 })).toBe('1,5');
+    } finally {
+      forceLocaleFallbackForTests(false);
+    }
+  });
+  it('uses Intl where the runtime has the locale', () => {
+    expect(formatNumber(1.5, 'ru', { minimumFractionDigits: 1 })).toBe('1,5');
+    expect(formatDate(d, 'ru', { day: 'numeric', month: 'long' })).toBe('17 декабря');
+    expect(formatNumber(1.5, 'en', { minimumFractionDigits: 1 })).toBe('1.5');
   });
 });

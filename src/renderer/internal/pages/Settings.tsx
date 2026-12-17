@@ -39,6 +39,7 @@ import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
 import { AiModesSettings, ModelParameters } from './AiOptions';
+import { formatDate, formatNumber } from '@shared/i18n/format';
 
 const SECTIONS = [
   { id: 'general', title: msg('General'), icon: SettingsIcon },
@@ -538,7 +539,7 @@ function SavedSets({ version, onError }: { version: number; onError: (e: string)
             </span>
             <input className="ae-input !w-44" defaultValue={set.name} maxLength={60} aria-label={t('Set name')} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && void run(call('spaces:rename', set.id, e.target.value.trim()))} />
             <span className="text-xs text-muted">
-              {tp(set.tabs.length, '{n} tab', '{n} tabs')} · {profileName(set.profileId)} · {new Date(set.createdAt).toLocaleDateString(locale)}
+              {tp(set.tabs.length, '{n} tab', '{n} tabs')} · {profileName(set.profileId)} · {formatDate(set.createdAt, locale)}
               {set.archived ? ` · ${t('archived')}` : ''}
             </span>
             <button className="ae-btn subtle ml-auto" onClick={() => void run(call('spaces:restore', set.id))}>
@@ -739,7 +740,7 @@ function AiSettings() {
         <Field label={t('Longest page text to send')}>
           <Select
             value={String(ai.maxPageCharacters)}
-            options={[8000, 24000, 60000, 120000].map((n) => ({ value: String(n), label: tp(n, '{n} character', '{n} characters', { n: n.toLocaleString(locale) }) }))}
+            options={[8000, 24000, 60000, 120000].map((n) => ({ value: String(n), label: tp(n, '{n} character', '{n} characters', { n: formatNumber(n, locale) }) }))}
             onChange={(v) => void replace('ai', { ...ai, maxPageCharacters: Number(v) })}
           />
         </Field>
@@ -1097,13 +1098,13 @@ export default function Settings() {
         {visible.map((s) => (
           <button
             key={s.id}
-            className={`ae-btn !justify-start ${view === s.id ? 'primary' : 'subtle'}`}
+            className={`ae-btn !justify-start !h-auto min-h-[30px] !whitespace-normal py-1 text-left ${view === s.id ? 'primary' : 'subtle'}`}
             onClick={() => {
               setView(s.id);
               history.replaceState(null, '', `#${s.id}`);
             }}
           >
-            <s.icon /> {t(s.title)}
+            <s.icon className="flex-none" /> <span className="min-w-0">{t(s.title)}</span>
           </button>
         ))}
         <a className="ae-btn subtle !justify-start" href="aether://studio/">

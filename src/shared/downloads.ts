@@ -1,5 +1,6 @@
 /** Helpers shared by the download manager and the downloads UI. */
 import { msg, translator, type Translator } from './i18n';
+import { formatNumber } from './i18n/format';
 
 const EN = translator('en');
 
@@ -58,7 +59,7 @@ export function formatBytes(bytes: number, tr: Translator = EN): string {
   if (!bytes || bytes < 0) return t('{size} B', { size: 0 });
   const i = Math.min(UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   const digits = i === 0 ? 0 : 1;
-  const size = new Intl.NumberFormat(tr.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(bytes / 1024 ** i);
+  const size = formatNumber(bytes / 1024 ** i, tr.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
   return t(UNITS[i] as string, { size });
 }
 

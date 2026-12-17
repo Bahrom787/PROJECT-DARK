@@ -5,6 +5,7 @@ import { isTailscaleHost, networkOfUrl } from '@shared/network';
 import type { AiConnectionStatus } from '@shared/ai';
 import type { AiProviderKind } from '@shared/settings';
 import { useT } from './i18n';
+import { formatDate, formatTime } from '@shared/i18n/format';
 
 const COLORS: Record<AiConnectionStatus['state'], string> = {
   unknown: 'var(--ae-muted)',
@@ -27,10 +28,10 @@ export function statusText(status: AiConnectionStatus | null, checking: boolean,
 
 /** "14:05" today, otherwise "17 Dec, 14:05", in the interface language when given. */
 export function formatWhen(at: number, now = Date.now(), locale?: Locale): string {
-  const lang = locale ? [locale] : [];
   const d = new Date(at);
-  const time = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
-  return new Date(now).toDateString() === d.toDateString() ? time : `${d.toLocaleDateString(lang, { day: 'numeric', month: 'short' })}, ${time}`;
+  const time = locale ? formatTime(d, locale) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const day = locale ? formatDate(d, locale, { day: 'numeric', month: 'short' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return new Date(now).toDateString() === d.toDateString() ? time : `${day}, ${time}`;
 }
 
 function baseStatusText(status: AiConnectionStatus, tr: Translator): string {

@@ -8,6 +8,7 @@ import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { Empty } from '@common/ui';
 import { PageHeader } from '../Shell';
+import { formatTime } from '@shared/i18n/format';
 
 const PAGE = 100;
 
@@ -48,7 +49,7 @@ export default function History() {
   const remove = (id: number) => void call('history:delete', id).then(() => setEntries((list) => list.filter((x) => x.id !== id)));
   const entryRow = (e: HistoryEntry, indent = false) => (
     <div key={e.id} className={`group flex items-center gap-3 px-3 py-2 rounded-[var(--ae-radius-sm)] hover:bg-ae-raised ${indent ? 'pl-9' : ''}`} data-testid="history-row">
-      <span className="text-xs text-muted w-12 tabular-nums">{new Date(e.visitedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
+      <span className="text-xs text-muted w-12 tabular-nums">{formatTime(e.visitedAt, locale)}</span>
       <a
         className="flex-1 min-w-0"
         href={e.url}

@@ -31,6 +31,7 @@ import { useCore } from '@common/store';
 import { Empty } from '@common/ui';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
+import { formatDate } from '@shared/i18n/format';
 
 const THEMES: Record<Exclude<ReaderTheme, 'auto'>, { bg: string; fg: string; muted: string; link: string; panel: string; border: string; mark: string }> = {
   light: { bg: '#fbfbf9', fg: '#1d2127', muted: '#5f6670', link: '#2458c6', panel: '#ffffff', border: '#e3e3df', mark: '#ffe27a' },
@@ -162,7 +163,7 @@ function ReadingList() {
             <button className="flex-1 min-w-0 text-left" onClick={() => location.assign(`?id=${encodeURIComponent(a.id)}`)}>
               <div className="font-medium truncate-1">{a.title}</div>
               <div className="text-xs text-muted">
-                {a.siteName ?? hostOf(a.url)} · {t('{minutes} min', { minutes: a.minutes })} · {t('saved {date}', { date: new Date(a.savedAt).toLocaleDateString(locale) })}
+                {a.siteName ?? hostOf(a.url)} · {t('{minutes} min', { minutes: a.minutes })} · {t('saved {date}', { date: formatDate(a.savedAt, locale) })}
                 {a.hasNotes ? ` · ${t('notes')}` : ''}
               </div>
               {a.excerpt ? <div className="text-sm text-muted line-clamp-2 mt-1">{a.excerpt}</div> : null}

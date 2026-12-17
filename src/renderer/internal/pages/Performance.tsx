@@ -10,6 +10,7 @@ import { useCore } from '@common/store';
 import { Field, Section, Select, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { formatBytes } from './Downloads';
+import { formatNumber } from '@shared/i18n/format';
 
 const QUALITY_LABEL: Record<ResolvedEffects, string> = { high: msg('High'), medium: msg('Medium'), low: msg('Low'), off: msg('Effects off') };
 
@@ -46,6 +47,7 @@ export default function Performance() {
   const effects = useEffects();
   const tr = useT();
   const { t, tp } = tr;
+  const fixed = (value: number, digits: number) => formatNumber(value, tr.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const [overview, setOverview] = useState<PerfOverview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const load = () => void call('perf:overview').then(setOverview, (e: unknown) => setMessage(errorText(e)));
@@ -82,10 +84,10 @@ export default function Performance() {
       <PageHeader title={t('Performance')} icon={<Gauge size={26} />} subtitle={t('What Aether uses on this computer, as Electron reports it, refreshed every 2 seconds.')} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5" data-testid="perf-stats">
         <Stat label={t('Memory')} value={formatBytes(totalMem, tr)} note={t('All Aether processes')} />
-        <Stat label={t('CPU')} value={`${totalCpu.toFixed(1)}%`} note={t('Sum over processes; 100% is one core')} />
+        <Stat label={t('CPU')} value={`${fixed(totalCpu, 1)}%`} note={t('Sum over processes; 100% is one core')} />
         <Stat label={t('Processes')} value={String(metrics.length)} />
         <Stat label={t('Tabs')} value={t('{count} awake', { count: tabs.length - sleeping })} note={t('{count} sleeping', { count: sleeping })} />
-        <Stat label={t('Start-up')} value={overview?.startupMs != null ? t('{seconds} s', { seconds: (overview.startupMs / 1000).toFixed(2) }) : '…'} note={t('Launch until the window was ready')} />
+        <Stat label={t('Start-up')} value={overview?.startupMs != null ? t('{seconds} s', { seconds: fixed(overview.startupMs / 1000, 2) }) : '…'} note={t('Launch until the window was ready')} />
         <Stat label={t('Playing media')} value={String(overview?.background.playing ?? 0)} note={t('Never put to sleep')} />
         <Stat label={t('Downloads')} value={String(overview?.background.downloads ?? 0)} note={t('Running or paused')} />
         <Stat label={t('Need attention')} value={String(problems.length)} note={t('Stuck or crashed pages')} />
@@ -187,7 +189,7 @@ export default function Performance() {
           <div key={tab.id} className="flex items-center gap-3 py-2 border-b border-ae-border last:border-0" data-testid="perf-tab">
             <div className="flex-1 min-w-0 text-sm truncate-1">{tab.title || tab.url}</div>
             <div className="text-xs text-muted tabular-nums w-20 text-right">{formatBytes(memoryKb * 1024, tr)}</div>
-            <div className="text-xs text-muted tabular-nums w-14 text-right">{cpu.toFixed(1)}%</div>
+            <div className="text-xs text-muted tabular-nums w-14 text-right">{fixed(cpu, 1)}%</div>
             <button
               className="ae-icon-btn"
               aria-label={t('Put {title} to sleep', { title: tab.title || t('tab') })}
@@ -224,7 +226,7 @@ export default function Performance() {
                   <td className="py-2 pr-3 max-w-[320px] truncate-1">{m.title}</td>
                   <td className="text-muted">{m.tabId ? t('Tab') : m.type}</td>
                   <td className="text-right tabular-nums">{formatBytes(m.memoryKb * 1024, tr)}</td>
-                  <td className="text-right tabular-nums">{m.cpu.toFixed(1)}%</td>
+                  <td className="text-right tabular-nums">{fixed(m.cpu, 1)}%</td>
                   <td className="text-right tabular-nums text-muted">{m.pid}</td>
                 </tr>
               ))}

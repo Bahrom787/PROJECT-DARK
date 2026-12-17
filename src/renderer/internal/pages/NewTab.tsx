@@ -42,6 +42,7 @@ import { useCore } from '@common/store';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { Favicon } from '@common/ui';
+import { formatDate, formatTime } from '@shared/i18n/format';
 
 const ROW_HEIGHT = 78;
 const GAP = 14;
@@ -107,7 +108,7 @@ function GreetingWidget({ dashboard }: { dashboard: Dashboard }) {
         {part}
         {dashboard.greetingName ? `, ${dashboard.greetingName}` : ''}
       </div>
-      <div className="text-muted mt-1">{now.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+      <div className="text-muted mt-1">{formatDate(now, locale, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
     </div>
   );
 }
@@ -117,8 +118,8 @@ function ClockWidget() {
   const now = useNow(1000);
   return (
     <div className="h-full flex flex-col items-center justify-center">
-      <div className="text-5xl font-semibold tabular-nums tracking-tight">{now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</div>
-      <div className="text-muted text-sm mt-1 tabular-nums">{t('{seconds}s', { seconds: now.toLocaleTimeString(locale, { second: '2-digit' }).padStart(2, '0') })}</div>
+      <div className="text-5xl font-semibold tabular-nums tracking-tight">{formatTime(now, locale)}</div>
+      <div className="text-muted text-sm mt-1 tabular-nums">{t('{seconds}s', { seconds: formatTime(now, locale, { second: '2-digit' }).padStart(2, '0') })}</div>
     </div>
   );
 }
@@ -291,7 +292,7 @@ function CalendarWidget() {
   const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
   const cells = [...Array<null>(startDay).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const isToday = (d: number) => offset === 0 && d === now.getDate();
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'narrow' }));
+  const weekdays = Array.from({ length: 7 }, (_, i) => formatDate(new Date(2024, 0, 1 + i), locale, { weekday: 'narrow' }));
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between mb-2">
@@ -299,7 +300,7 @@ function CalendarWidget() {
           ‹
         </button>
         <button className="text-sm font-medium" onClick={() => setOffset(0)}>
-          {view.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+          {formatDate(view, locale, { month: 'long', year: 'numeric' })}
         </button>
         <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Next month')} onClick={() => setOffset(offset + 1)}>
           ›
