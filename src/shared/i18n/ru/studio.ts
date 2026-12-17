@@ -82,7 +82,7 @@ export const studio: Dictionary = {
   'Corner radius': 'Скругление углов',
   'Page corner radius': 'Скругление углов страницы',
   'Button style': 'Стиль кнопок',
-  Solid: 'Сплошной',
+  Solid: 'Сплошной цвет',
   Outline: 'Контур',
   'System material': 'Системный материал',
   'Mica and Acrylic need Windows 11; vibrancy is macOS only. Applies after restart.':

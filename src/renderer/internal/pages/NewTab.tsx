@@ -474,7 +474,8 @@ function WorkspacesWidget() {
 
 /** The state Aether last saw for the active AI connection; "Check now" asks the server again. */
 function AiWidget() {
-  const { t } = useT();
+  const tr = useT();
+  const { t } = tr;
   const providers = useCore((s) => s.settings?.ai.providers ?? []);
   const activeId = useCore((s) => s.settings?.ai.activeProviderId ?? null);
   const provider = providers.find((p) => p.id === activeId) ?? providers[0] ?? null;
@@ -504,8 +505,8 @@ function AiWidget() {
           <StatusDot status={status} />
           <span className="font-medium truncate-1">{provider.name}</span>
         </div>
-        <div className="text-xs text-muted truncate-1 mt-0.5">{statusText(status, checking)}</div>
-        {model ? <div className="text-xs truncate-1 mt-0.5">{modelLabel(model)}</div> : null}
+        <div className="text-xs text-muted truncate-1 mt-0.5">{statusText(status, checking, tr)}</div>
+        {model ? <div className="text-xs truncate-1 mt-0.5">{modelLabel(model, tr)}</div> : null}
       </div>
       <div className="flex gap-1.5">
         <button className="ae-btn subtle !h-7 text-xs" onClick={() => open('aether://ai/')}>

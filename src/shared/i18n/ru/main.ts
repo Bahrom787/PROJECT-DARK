@@ -37,8 +37,8 @@ export const main: Dictionary = {
   'Zoom In': 'Увеличить',
   'Zoom Out': 'Уменьшить',
   'Actual Size': 'Реальный размер',
-  'Go': 'Переход',
-  'Home': 'Домашняя страница',
+  'Go': 'Перейти',
+  'Home': 'Домой',
   'Tools': 'Инструменты',
   'AI Assistant': 'ИИ-ассистент',
   'Dev Studio': 'Студия разработчика',
@@ -47,7 +47,7 @@ export const main: Dictionary = {
   'Take Screenshot': 'Сделать снимок экрана',
   'Window': 'Окно',
   'Minimize': 'Свернуть',
-  'Zoom': 'Изменить масштаб',
+  'Zoom': 'Масштаб',
   'Bring All to Front': 'Все окна — на передний план',
 
   // Context menus of pages and tabs
@@ -73,7 +73,7 @@ export const main: Dictionary = {
   'Open in reader mode': 'Открыть в режиме чтения',
   'Save page as…': 'Сохранить страницу как…',
   'Take screenshot': 'Сделать снимок экрана',
-  'View page source': 'Просмотреть исходный код страницы',
+  'View page source': 'Исходный код страницы',
   'Inspect': 'Просмотреть код',
   'New tab to the right': 'Новая вкладка справа',
   'Duplicate': 'Дублировать',

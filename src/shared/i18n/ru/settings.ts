@@ -2,11 +2,11 @@ import type { Dictionary } from '../index';
 
 export const settings: Dictionary = {
   // Sections
-  General: 'Основные',
+  General: 'Общие',
   'Interface modes': 'Режимы интерфейса',
   'Workspaces & profiles': 'Рабочие пространства и профили',
   'Privacy & security': 'Конфиденциальность и безопасность',
-  'AI assistant': 'ИИ-помощник',
+  'AI assistant': 'ИИ-ассистент',
   'Keyboard shortcuts': 'Сочетания клавиш',
   Developer: 'Разработчикам',
   'Import & reset': 'Импорт и сброс',
@@ -207,9 +207,9 @@ export const settings: Dictionary = {
   'Pause in answer': 'Пауза в ответе',
   '{label} time limit in seconds': 'Ограничение времени «{label}» в секундах',
   'Key saved. Type a new one to replace it.': 'Ключ сохранён. Введите новый, чтобы заменить его.',
-  'API key': 'Ключ API',
-  'API token (only if LM Studio requires authentication)': 'Токен API (только если LM Studio требует аутентификацию)',
-  'API key (optional)': 'Ключ API (необязательно)',
+  'API key': 'API-ключ',
+  'API token (only if LM Studio requires authentication)': 'API-токен (только если LM Studio требует аутентификацию)',
+  'API key (optional)': 'API-ключ (необязательно)',
   'Save key': 'Сохранить ключ',
   'Remove key': 'Удалить ключ',
 

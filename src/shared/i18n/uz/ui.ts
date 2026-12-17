@@ -39,9 +39,9 @@ export const ui: Dictionary = {
   'Developer tools': 'Dasturchi vositalari',
   'Print page': 'Sahifani chop etish',
   'Save page as': 'Sahifani faylga saqlash',
-  'View page source': 'Sahifa manba kodini koʻrish',
+  'View page source': 'Sahifaning manba kodini koʻrish',
   'Take screenshot of page': 'Sahifa skrinshotini olish',
-  'Bookmark this page': 'Sahifani xatchoʻpga qoʻshish',
+  'Bookmark this page': 'Sahifani xatchoʻplarga qoʻshish',
   'Show or hide bookmarks bar': 'Xatchoʻplar panelini koʻrsatish yoki yashirish',
   'Bookmark manager': 'Xatchoʻplar boshqaruvi',
   'Show or hide sidebar': 'Yon panelni koʻrsatish yoki yashirish',
@@ -82,7 +82,7 @@ export const ui: Dictionary = {
 
   // Workspace templates and spaces import
   Development: 'Dasturlash',
-  Study: 'Taʼlim',
+  Study: 'Oʻqish',
   Work: 'Ish',
   Projects: 'Loyihalar',
   Personal: 'Shaxsiy',
@@ -200,7 +200,7 @@ export const ui: Dictionary = {
   'Maximize pane': 'Panelni yoyish',
 
   // Side panels: downloads, media, AI assistant
-  'Clear finished': 'Tugaganlarini olib tashlash',
+  'Clear finished': 'Tugaganlarini tozalash',
   'Open downloads folder': 'Yuklanmalar jildini ochish',
   'Open page': 'Sahifani ochish',
   'Close downloads': 'Yuklanmalarni yopish',
@@ -312,7 +312,7 @@ export const ui: Dictionary = {
   'Screenshot preview': 'Skrinshotni oldindan koʻrish',
   'Saved to {path}': 'Saqlandi: {path}',
   'No local projects yet': 'Hali mahalliy loyihalar yoʻq',
-  'Remove {name}': '«{name}» ni olib tashlash',
+  'Remove {name}': '«{name}»ni olib tashlash',
   'Project name': 'Loyiha nomi',
   'Use a localhost, 127.0.0.1 or .local address for a local project.':
     'Mahalliy loyiha uchun localhost, 127.0.0.1 yoki .local manzilidan foydalaning.',

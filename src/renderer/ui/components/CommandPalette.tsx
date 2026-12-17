@@ -10,7 +10,7 @@ import { UI_MODES, type UiMode } from '@shared/fullscreen';
 import { msg } from '@shared/i18n';
 import { fuzzyMatch } from '@shared/fuzzy';
 import { effectiveKeybindings } from '@shared/settings';
-import { BUILT_IN_THEMES } from '@shared/themes';
+import { BUILT_IN_THEMES, themeLabel } from '@shared/themes';
 import type { TabTextMatch } from '@shared/tab-search';
 import type { BookmarkNode, HistoryEntry } from '@shared/types';
 import { displayUrl } from '@shared/url';
@@ -196,12 +196,12 @@ export function CommandPalette() {
           {
             key: `theme:${theme.id}`,
             group: GROUP.themes,
-            title: theme.name,
+            title: themeLabel(theme, t),
             subtitle: theme.id === settings.appearance.themeId ? t('Current theme') : t('Apply theme'),
             icon: <Palette size={16} />,
             run: () => useCore.getState().updateSettings({ appearance: { themeId: theme.id } }),
           },
-          theme.name,
+          `${theme.name} ${themeLabel(theme, t)}`,
           'theme',
         );
       }

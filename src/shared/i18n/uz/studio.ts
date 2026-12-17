@@ -82,7 +82,7 @@ export const studio: Dictionary = {
   'Corner radius': 'Burchak radiusi',
   'Page corner radius': 'Sahifa burchagi radiusi',
   'Button style': 'Tugma uslubi',
-  Solid: 'Bir rangli',
+  Solid: 'Bir rang',
   Outline: 'Kontur',
   'System material': 'Tizim materiali',
   'Mica and Acrylic need Windows 11; vibrancy is macOS only. Applies after restart.':
@@ -144,7 +144,7 @@ export const studio: Dictionary = {
   Image: 'Rasm',
   Video: 'Video',
   'Background colour': 'Fon rangi',
-  Dim: 'Xiralashtirish darajasi',
+  Dim: 'Qoraytirish',
   'Darkens the background so text stays readable.': 'Matn oʻqiladigan boʻlishi uchun fonni qoraytiradi.',
   'Pause animated backgrounds when the window is not in focus': 'Oyna faol boʻlmaganda animatsiyali fonni toʻxtatish',
   'Auto follows the performance mode and battery. Low keeps a still background; Off also removes blur and glass.':
@@ -162,7 +162,7 @@ export const studio: Dictionary = {
   'Export your look as a JSON file, or import one. Files are checked before anything is applied.':
     'Koʻrinishingizni JSON fayl sifatida eksport qiling yoki import qiling. Fayllar qoʻllanishdan oldin tekshiriladi.',
   'Export JSON': 'JSON eksport',
-  'Copy JSON': 'JSON nusxalash',
+  'Copy JSON': 'JSONni nusxalash',
   'Import JSON': 'JSON import',
   'Copied to the clipboard': 'Vaqtinchalik xotiraga nusxalandi',
   'That file is too large to be an appearance file.': 'Bu fayl koʻrinish fayli boʻlishi uchun juda katta.',

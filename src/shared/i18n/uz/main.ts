@@ -47,7 +47,7 @@ export const main: Dictionary = {
   'Take Screenshot': 'Skrinshot olish',
   'Window': 'Oyna',
   'Minimize': 'Yigʻish',
-  'Zoom': 'Oynani kattalashtirish',
+  'Zoom': 'Masshtab',
   'Bring All to Front': 'Barchasini oldinga chiqarish',
 
   // Context menus of pages and tabs

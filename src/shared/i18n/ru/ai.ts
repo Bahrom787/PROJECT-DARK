@@ -250,7 +250,7 @@ export const ai: Dictionary = {
   // Modes
   'Mode name': 'Название режима',
   'Mode temperature': 'Температура режима',
-  'Remove {name}': 'Удалить «{name}»',
+  'Remove {name}': 'Убрать «{name}»',
   'Instructions for this mode, for example: Answer as a strict code reviewer.': 'Инструкции для этого режима, например: «Отвечай как строгий ревьюер кода».',
   'Mode instructions': 'Инструкции режима',
   '{name} (my version)': '{name} (моя версия)',
@@ -265,7 +265,7 @@ export const ai: Dictionary = {
   'Remove sensitive values before sending': 'Удалять конфиденциальные данные перед отправкой',
   'Card numbers, API keys and tokens, passwords written as “password: …”, IBANs and private keys in page text and attached files are replaced with placeholders. You always see the result before sending.':
     'Номера карт, API-ключи и токены, пароли вида «password: …», IBAN и закрытые ключи в тексте страниц и приложенных файлах заменяются заглушками. Перед отправкой вы всегда видите результат.',
-  General: 'Общий',
+  General: 'Общие',
   'Everyday questions and writing.': 'Повседневные вопросы и тексты.',
   Coding: 'Программирование',
   'Code, debugging and reviews, with a low temperature for steadier answers.': 'Код, отладка и ревью, с низкой температурой для более стабильных ответов.',
@@ -273,7 +273,7 @@ export const ai: Dictionary = {
   'Explains step by step and checks understanding.': 'Объясняет шаг за шагом и проверяет понимание.',
   Research: 'Исследование',
   'Structured analysis of what you provide. It does not search the web.': 'Структурированный анализ того, что вы предоставили. Поиск в интернете не выполняется.',
-  Summarize: 'Краткое изложение',
+  Summarize: 'Кратко пересказать',
   'Short summaries of pages, files and text.': 'Краткое изложение страниц, файлов и текста.',
   'Translate to Russian': 'Перевод на русский',
   'Translates the text you send into Russian.': 'Переводит отправленный текст на русский.',

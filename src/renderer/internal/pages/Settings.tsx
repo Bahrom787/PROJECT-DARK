@@ -698,7 +698,8 @@ function AiSettings() {
   const [statuses, setStatuses] = useState<Record<string, AiConnectionStatus>>({});
   const [checking, setChecking] = useState<Record<string, boolean>>({});
   const [detected, setDetected] = useState<AiDetectedServer[] | null>(null);
-  const { t, tp } = useT();
+  const tr = useT();
+  const { t, tp } = tr;
   const locale = useLocale();
   const providers = settings?.ai.providers;
   useEffect(() => on('ai:status', (s) => setStatuses((all) => ({ ...all, [s.providerId]: s }))), []);
@@ -807,7 +808,7 @@ function AiSettings() {
                   {!statuses[p.id]!.models.some((m) => m.id === p.model) ? <option value={p.model}>{p.model || t('Choose a model')}</option> : null}
                   {statuses[p.id]!.models.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {modelLabel(m)}
+                      {modelLabel(m, { t })}
                     </option>
                   ))}
                 </select>
@@ -825,7 +826,7 @@ function AiSettings() {
               {statuses[p.id] || checking[p.id] ? (
                 <span className="flex items-center gap-1.5 text-muted">
                   <StatusDot status={statuses[p.id] ?? null} />
-                  {statusText(statuses[p.id] ?? null, !!checking[p.id])}
+                  {statusText(statuses[p.id] ?? null, !!checking[p.id], tr)}
                 </span>
               ) : null}
             </div>

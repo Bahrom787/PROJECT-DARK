@@ -311,7 +311,7 @@ export const ui: Dictionary = {
   'Screenshot preview': 'Предпросмотр снимка экрана',
   'Saved to {path}': 'Сохранено в {path}',
   'No local projects yet': 'Локальных проектов пока нет',
-  'Remove {name}': 'Удалить «{name}»',
+  'Remove {name}': 'Убрать «{name}»',
   'Project name': 'Название проекта',
   'Use a localhost, 127.0.0.1 or .local address for a local project.': 'Для локального проекта используйте адрес localhost, 127.0.0.1 или .local.',
   'Add project': 'Добавить проект',

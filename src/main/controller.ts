@@ -680,7 +680,12 @@ export class AetherController {
    * profile with the same name if there is one, otherwise to the default profile.
    */
   private importSpaces(json: string): number {
-    const spaces = parseSpacesExport(json);
+    let spaces: ReturnType<typeof parseSpacesExport>;
+    try {
+      spaces = parseSpacesExport(json);
+    } catch (e) {
+      throw new Error(this.tr().t(e instanceof Error ? e.message : String(e)), { cause: e });
+    }
     for (const sp of spaces) {
       const profile = this.model.profiles.find((p) => p.name === sp.profileName);
       this.tabSets.add({ profileId: profile?.id ?? 'default', name: sp.name, icon: sp.icon, color: sp.color, themeId: sp.themeId, tabs: sp.tabs, archived: sp.archived });
@@ -1234,7 +1239,7 @@ export class AetherController {
       };
       const result = this.window ? await dialog.showSaveDialog(this.window, options) : await dialog.showSaveDialog(options);
       if (result.canceled || !result.filePath) return false;
-      await writeFile(result.filePath, kind === 'md' ? chatToMarkdown(chat) : chatToText(chat), 'utf8');
+      await writeFile(result.filePath, kind === 'md' ? chatToMarkdown(chat, this.tr()) : chatToText(chat, this.tr()), 'utf8');
       return true;
     });
     router.handle('chats:folderCreate', (sender, name) => {

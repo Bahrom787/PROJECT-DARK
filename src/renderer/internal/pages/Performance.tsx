@@ -44,7 +44,8 @@ export default function Performance() {
   const update = useCore((s) => s.updateSettings);
   const snapshot = useCore((s) => s.snapshot);
   const effects = useEffects();
-  const { t, tp } = useT();
+  const tr = useT();
+  const { t, tp } = tr;
   const [overview, setOverview] = useState<PerfOverview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const load = () => void call('perf:overview').then(setOverview, (e: unknown) => setMessage(errorText(e)));
@@ -80,7 +81,7 @@ export default function Performance() {
     <div className="max-w-5xl mx-auto px-8 py-10">
       <PageHeader title={t('Performance')} icon={<Gauge size={26} />} subtitle={t('What Aether uses on this computer, as Electron reports it, refreshed every 2 seconds.')} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5" data-testid="perf-stats">
-        <Stat label={t('Memory')} value={formatBytes(totalMem)} note={t('All Aether processes')} />
+        <Stat label={t('Memory')} value={formatBytes(totalMem, tr)} note={t('All Aether processes')} />
         <Stat label={t('CPU')} value={`${totalCpu.toFixed(1)}%`} note={t('Sum over processes; 100% is one core')} />
         <Stat label={t('Processes')} value={String(metrics.length)} />
         <Stat label={t('Tabs')} value={t('{count} awake', { count: tabs.length - sleeping })} note={t('{count} sleeping', { count: sleeping })} />
@@ -185,7 +186,7 @@ export default function Performance() {
         {heavy.map(({ tab, cpu, memoryKb }) => (
           <div key={tab.id} className="flex items-center gap-3 py-2 border-b border-ae-border last:border-0" data-testid="perf-tab">
             <div className="flex-1 min-w-0 text-sm truncate-1">{tab.title || tab.url}</div>
-            <div className="text-xs text-muted tabular-nums w-20 text-right">{formatBytes(memoryKb * 1024)}</div>
+            <div className="text-xs text-muted tabular-nums w-20 text-right">{formatBytes(memoryKb * 1024, tr)}</div>
             <div className="text-xs text-muted tabular-nums w-14 text-right">{cpu.toFixed(1)}%</div>
             <button
               className="ae-icon-btn"
@@ -222,7 +223,7 @@ export default function Performance() {
                 <tr key={m.pid} className="border-t border-ae-border">
                   <td className="py-2 pr-3 max-w-[320px] truncate-1">{m.title}</td>
                   <td className="text-muted">{m.tabId ? t('Tab') : m.type}</td>
-                  <td className="text-right tabular-nums">{formatBytes(m.memoryKb * 1024)}</td>
+                  <td className="text-right tabular-nums">{formatBytes(m.memoryKb * 1024, tr)}</td>
                   <td className="text-right tabular-nums">{m.cpu.toFixed(1)}%</td>
                   <td className="text-right tabular-nums text-muted">{m.pid}</td>
                 </tr>
