@@ -1,14 +1,17 @@
 /** Date filters and grouping for the history page. */
 import type { HistoryEntry } from './types';
+import type { Translator } from './i18n';
 import { displayUrl, hostOf } from './url';
 
-export function dayLabel(ts: number): string {
+/** "Today", "Yesterday" or the full date; in the interface language when a translator is given. */
+export function dayLabel(ts: number, tr?: Translator): string {
+  const t = tr ? tr.t : (text: string) => text;
   const d = new Date(ts);
   const today = new Date();
   const yesterday = new Date(Date.now() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  if (d.toDateString() === today.toDateString()) return t('Today');
+  if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
+  return d.toLocaleDateString(tr?.locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 export type HistoryRange = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom';
@@ -51,11 +54,11 @@ export interface HistoryRow {
 }
 
 /** Groups entries of the same day by site, keeping the order of each site's newest visit. */
-export function groupBySite(entries: HistoryEntry[]): HistoryRow[] {
+export function groupBySite(entries: HistoryEntry[], tr?: Translator): HistoryRow[] {
   const rows: HistoryRow[] = [];
   const index = new Map<string, HistoryRow>();
   for (const e of entries) {
-    const day = dayLabel(e.visitedAt);
+    const day = dayLabel(e.visitedAt, tr);
     const host = hostOf(e.url) || displayUrl(e.url);
     const key = `${day}|${host}`;
     const row = index.get(key);

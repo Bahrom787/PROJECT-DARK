@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BookmarkNode } from '@shared/types';
 import { displayUrl, normalizeInput } from '@shared/url';
 import { call } from '@common/api';
+import { useT } from '@common/i18n';
+import { msg } from '@shared/i18n';
 import { Empty } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 
 const ROOTS = [
-  { id: 'bar', title: 'Bookmarks bar' },
-  { id: 'other', title: 'Other bookmarks' },
+  { id: 'bar', title: msg('Bookmarks bar') },
+  { id: 'other', title: msg('Other bookmarks') },
 ];
 
 interface Editing {
@@ -39,6 +41,7 @@ export function sortBookmarks(list: BookmarkNode[], key: SortKey): BookmarkNode[
 }
 
 export default function Bookmarks() {
+  const { t, tp } = useT();
   const [nodes, setNodes] = useState<BookmarkNode[]>([]);
   const [folder, setFolder] = useState('bar');
   const [query, setQuery] = useState('');
@@ -81,10 +84,10 @@ export default function Bookmarks() {
       const result = await call('bookmarks:importHtml', await file.text());
       reload();
       if (result.folderId) setFolder(result.folderId);
-      const parts = [`Imported ${result.added} bookmark${result.added === 1 ? '' : 's'}.`];
-      if (result.skipped) parts.push(`${result.skipped} link${result.skipped === 1 ? ' was' : 's were'} left out because ${result.skipped === 1 ? 'it is' : 'they are'} not a web address.`);
-      if (result.truncated) parts.push('The file was larger than the import limit, so only its first part was read.');
-      if (!result.folderId) parts.splice(0, 1, 'No bookmarks were found in that file.');
+      const parts = [tp(result.added, 'Imported {n} bookmark.', 'Imported {n} bookmarks.')];
+      if (result.skipped) parts.push(tp(result.skipped, '{n} link was left out because it is not a web address.', '{n} links were left out because they are not a web address.'));
+      if (result.truncated) parts.push(t('The file was larger than the import limit, so only its first part was read.'));
+      if (!result.folderId) parts.splice(0, 1, t('No bookmarks were found in that file.'));
       setMessage(parts.join(' '));
     } catch (e) {
       setError(errorText(e));
@@ -101,10 +104,10 @@ export default function Bookmarks() {
     setError(null);
     try {
       const url = editing.type === 'bookmark' ? normalizeInput(editing.url.trim()) : null;
-      const tagList = editing.tags.split(',').map((t) => t.trim()).filter(Boolean);
+      const tagList = editing.tags.split(',').map((s) => s.trim()).filter(Boolean);
       if (editing.id) await call('bookmarks:update', editing.id, { title: editing.title.trim(), url, ...(editing.type === 'bookmark' ? { tags: tagList } : {}) });
       else {
-        const id = await call('bookmarks:add', { parentId: virtual ? 'other' : folder, type: editing.type, title: editing.title.trim() || 'New folder', url });
+        const id = await call('bookmarks:add', { parentId: virtual ? 'other' : folder, type: editing.type, title: editing.title.trim() || t('New folder'), url });
         if (editing.type === 'bookmark' && (tagList.length || folder === FAVORITES)) await call('bookmarks:update', id, { tags: tagList, favorite: folder === FAVORITES });
       }
       setEditing(null);
@@ -155,13 +158,13 @@ export default function Bookmarks() {
   return (
     <div className="max-w-5xl mx-auto px-8 py-10">
       <PageHeader
-        title="Bookmarks"
+        title={t('Bookmarks')}
         icon={<Bookmark size={26} />}
-        actions={<input className="ae-input !w-72" placeholder="Search bookmarks and tags" value={query} onChange={(e) => setQuery(e.target.value)} />}
+        actions={<input className="ae-input !w-72" placeholder={t('Search bookmarks and tags')} value={query} onChange={(e) => setQuery(e.target.value)} />}
       />
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <button className="ae-btn subtle" onClick={() => fileInput.current?.click()}>
-          <Upload /> Import from HTML
+          <Upload /> {t('Import from HTML')}
         </button>
         <input
           ref={fileInput}
@@ -176,47 +179,47 @@ export default function Bookmarks() {
           }}
         />
         <button className="ae-btn subtle" onClick={() => void call('bookmarks:exportToFile').catch((e: unknown) => setError(errorText(e)))}>
-          <Download /> Export to HTML
+          <Download /> {t('Export to HTML')}
         </button>
         <button className="ae-btn subtle" onClick={() => void findDuplicates()}>
-          <CopyMinus /> Find duplicates
+          <CopyMinus /> {t('Find duplicates')}
         </button>
         <span className="flex-1" />
         <label className="text-xs text-muted flex items-center gap-2">
-          Sort
-          <select className="ae-input !w-40 !h-8" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort bookmarks">
-            <option value="manual">Your order</option>
-            <option value="name">Name</option>
-            <option value="added">Newest first</option>
-            <option value="address">Address</option>
+          {t('Sort')}
+          <select className="ae-input !w-40 !h-8" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label={t('Sort bookmarks')}>
+            <option value="manual">{t('Your order')}</option>
+            <option value="name">{t('Name')}</option>
+            <option value="added">{t('Newest first')}</option>
+            <option value="address">{t('Address')}</option>
           </select>
         </label>
       </div>
       {duplicates !== null ? (
         <div className="mb-3 flex items-center gap-3 text-sm" data-testid="bookmarks-duplicates">
           {duplicates === 0 ? (
-            <span>No duplicate bookmarks.</span>
+            <span>{t('No duplicate bookmarks.')}</span>
           ) : (
             <>
               <span>
-                {duplicates} duplicate bookmark{duplicates === 1 ? '' : 's'}. The oldest copy of each page stays and keeps the tags of the others.
+                {tp(duplicates, '{n} duplicate bookmark.', '{n} duplicate bookmarks.')} {t('The oldest copy of each page stays and keeps the tags of the others.')}
               </span>
               <button
                 className="ae-btn primary"
                 onClick={() =>
                   void call('bookmarks:removeDuplicates').then((n) => {
                     setDuplicates(null);
-                    setMessage(`Removed ${n} duplicate bookmark${n === 1 ? '' : 's'}.`);
+                    setMessage(tp(n, 'Removed {n} duplicate bookmark.', 'Removed {n} duplicate bookmarks.'));
                     reload();
                   })
                 }
               >
-                Remove duplicates
+                {t('Remove duplicates')}
               </button>
             </>
           )}
           <button className="ae-btn subtle" onClick={() => setDuplicates(null)}>
-            Close
+            {t('Close')}
           </button>
         </div>
       ) : null}
@@ -235,26 +238,26 @@ export default function Bookmarks() {
               setFolder(FAVORITES);
             }}
           >
-            <Star size={15} /> <span>Favorites</span>
+            <Star size={15} /> <span>{t('Favorites')}</span>
           </button>
           {ROOTS.map((r) => (
             <div key={r.id}>
-              <FolderButton id={r.id} title={r.title} depth={0} />
+              <FolderButton id={r.id} title={t(r.title)} depth={0} />
               <FolderTree parentId={r.id} depth={1} />
             </div>
           ))}
-          {tags.length ? <div className="text-[11px] text-muted px-2.5 pt-3 pb-1">Tags</div> : null}
-          {tags.map((t) => (
+          {tags.length ? <div className="text-[11px] text-muted px-2.5 pt-3 pb-1">{t('Tags')}</div> : null}
+          {tags.map((item) => (
             <button
-              key={t.tag}
-              className={`ae-btn subtle w-full !justify-start ${folder === TAG_PREFIX + t.tag && !query ? '!bg-[var(--ae-accent-soft)]' : ''}`}
+              key={item.tag}
+              className={`ae-btn subtle w-full !justify-start ${folder === TAG_PREFIX + item.tag && !query ? '!bg-[var(--ae-accent-soft)]' : ''}`}
               onClick={() => {
                 setQuery('');
-                setFolder(TAG_PREFIX + t.tag);
+                setFolder(TAG_PREFIX + item.tag);
               }}
             >
-              <Tag size={14} /> <span className="truncate-1 flex-1 text-left">{t.tag}</span>
-              <span className="text-[11px] text-muted">{t.count}</span>
+              <Tag size={14} /> <span className="truncate-1 flex-1 text-left">{item.tag}</span>
+              <span className="text-[11px] text-muted">{item.count}</span>
             </button>
           ))}
         </nav>
@@ -262,33 +265,33 @@ export default function Bookmarks() {
           {!query ? (
             <div className="flex gap-2 p-2 border-b border-ae-border mb-1">
               <button className="ae-btn subtle" onClick={() => setEditing({ id: null, type: 'bookmark', title: '', url: 'https://', tags: virtual && folder.startsWith(TAG_PREFIX) ? folder.slice(TAG_PREFIX.length) : '' })}>
-                <Plus /> Add bookmark
+                <Plus /> {t('Add bookmark')}
               </button>
               {!virtual ? (
                 <button className="ae-btn subtle" onClick={() => setEditing({ id: null, type: 'folder', title: '', url: '', tags: '' })}>
-                  <FolderPlus /> Add folder
+                  <FolderPlus /> {t('Add folder')}
                 </button>
               ) : null}
             </div>
           ) : null}
           {editing ? (
             <div className="flex flex-wrap gap-2 p-2 items-center border-b border-ae-border mb-1">
-              <input className="ae-input !w-56" placeholder="Name" autoFocus value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+              <input className="ae-input !w-56" placeholder={t('Name')} autoFocus value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
               {editing.type === 'bookmark' ? (
                 <>
-                  <input className="ae-input flex-1 min-w-[220px]" placeholder="Address" value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void save()} />
-                  <input className="ae-input !w-56" placeholder="Tags, separated by commas" aria-label="Tags" value={editing.tags} onChange={(e) => setEditing({ ...editing, tags: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void save()} />
+                  <input className="ae-input flex-1 min-w-[220px]" placeholder={t('Address')} value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void save()} />
+                  <input className="ae-input !w-56" placeholder={t('Tags, separated by commas')} aria-label={t('Tags')} value={editing.tags} onChange={(e) => setEditing({ ...editing, tags: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void save()} />
                 </>
               ) : null}
               <button className="ae-btn primary" onClick={() => void save()}>
-                Save
+                {t('Save')}
               </button>
               <button className="ae-btn subtle" onClick={() => setEditing(null)}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           ) : null}
-          {shown.length === 0 ? <Empty icon={<Bookmark size={22} />} title={query ? 'No matching bookmarks' : 'This folder is empty'} /> : null}
+          {shown.length === 0 ? <Empty icon={<Bookmark size={22} />} title={query ? t('No matching bookmarks') : t('This folder is empty')} /> : null}
           {shown.map((n) => (
             <div
               key={n.id}
@@ -315,13 +318,13 @@ export default function Bookmarks() {
                   }
                 }}
               >
-                <div className="text-sm truncate-1">{n.title || (n.url ? displayUrl(n.url) : 'Untitled')}</div>
+                <div className="text-sm truncate-1">{n.title || (n.url ? displayUrl(n.url) : t('Untitled'))}</div>
                 {n.url ? <div className="text-xs text-muted truncate-1">{displayUrl(n.url)}</div> : null}
                 {n.tags.length ? (
                   <div className="flex flex-wrap gap-1 mt-1">
-                    {n.tags.map((t) => (
-                      <span key={t} className="text-[10px] px-1.5 py-px rounded-full bg-ae-raised text-muted">
-                        {t}
+                    {n.tags.map((tag) => (
+                      <span key={tag} className="text-[10px] px-1.5 py-px rounded-full bg-ae-raised text-muted">
+                        {tag}
                       </span>
                     ))}
                   </div>
@@ -330,17 +333,17 @@ export default function Bookmarks() {
               {n.type === 'bookmark' ? (
                 <button
                   className={`ae-icon-btn ${n.favorite ? '' : 'opacity-0 group-hover:opacity-100'}`}
-                  aria-label={n.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                  aria-label={n.favorite ? t('Remove from favorites') : t('Add to favorites')}
                   aria-pressed={n.favorite}
                   onClick={() => void call('bookmarks:update', n.id, { favorite: !n.favorite }).then(reload)}
                 >
                   <Star fill={n.favorite ? 'currentColor' : 'none'} />
                 </button>
               ) : null}
-              <button className="ae-icon-btn opacity-0 group-hover:opacity-100" aria-label="Edit" onClick={() => setEditing({ id: n.id, type: n.type, title: n.title, url: n.url ?? '', tags: n.tags.join(', ') })}>
+              <button className="ae-icon-btn opacity-0 group-hover:opacity-100" aria-label={t('Edit')} onClick={() => setEditing({ id: n.id, type: n.type, title: n.title, url: n.url ?? '', tags: n.tags.join(', ') })}>
                 <Pencil />
               </button>
-              <button className="ae-icon-btn opacity-0 group-hover:opacity-100" aria-label="Delete" onClick={() => void call('bookmarks:remove', n.id).then(reload)}>
+              <button className="ae-icon-btn opacity-0 group-hover:opacity-100" aria-label={t('Delete')} onClick={() => void call('bookmarks:remove', n.id).then(reload)}>
                 <Trash2 />
               </button>
             </div>
