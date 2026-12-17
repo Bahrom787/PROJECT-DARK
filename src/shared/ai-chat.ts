@@ -1,5 +1,6 @@
 /** Saved AI chats: what is stored per profile and how a chat is exported. */
 import { splitThinking, type AiRequestStats } from './ai';
+import { translator, type Translator } from './i18n';
 
 export interface ChatMessage {
   id: string;
@@ -60,28 +61,31 @@ export function titleFrom(text: string): string {
 
 const when = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 16);
 
-export function chatToMarkdown(chat: Pick<Chat, 'title' | 'createdAt' | 'messages'>): string {
-  const out = [`# ${chat.title}`, '', `_Exported from Aether, chat started ${when(chat.createdAt)} UTC._`, ''];
+/** Exports are in English unless the interface translator is passed. */
+export function chatToMarkdown(chat: Pick<Chat, 'title' | 'createdAt' | 'messages'>, tr: Pick<Translator, 't'> = translator('en')): string {
+  const { t } = tr;
+  const out = [`# ${chat.title}`, '', `_${t('Exported from Aether, chat started {time} UTC.', { time: when(chat.createdAt) })}_`, ''];
   for (const m of chat.messages) {
     if (m.context) {
-      out.push(`> ${m.label ?? 'Attachment'}`, '');
+      out.push(`> ${m.label ?? t('Attachment')}`, '');
       continue;
     }
     const answer = m.role === 'assistant' ? splitThinking(m.content).answer : m.content;
-    out.push(m.role === 'user' ? '## You' : `## Assistant${m.model ? ` (${m.model})` : ''}`, '', answer.trim() || '_(no answer)_', '');
+    out.push(m.role === 'user' ? `## ${t('You')}` : `## ${t('Assistant')}${m.model ? ` (${m.model})` : ''}`, '', answer.trim() || `_${t('(no answer)')}_`, '');
   }
   return `${out.join('\n').trimEnd()}\n`;
 }
 
-export function chatToText(chat: Pick<Chat, 'title' | 'createdAt' | 'messages'>): string {
-  const out = [chat.title, `Exported from Aether, chat started ${when(chat.createdAt)} UTC.`, ''];
+export function chatToText(chat: Pick<Chat, 'title' | 'createdAt' | 'messages'>, tr: Pick<Translator, 't'> = translator('en')): string {
+  const { t } = tr;
+  const out = [chat.title, t('Exported from Aether, chat started {time} UTC.', { time: when(chat.createdAt) }), ''];
   for (const m of chat.messages) {
     if (m.context) {
-      out.push(`[${m.label ?? 'Attachment'}]`, '');
+      out.push(`[${m.label ?? t('Attachment')}]`, '');
       continue;
     }
     const answer = m.role === 'assistant' ? splitThinking(m.content).answer : m.content;
-    out.push(m.role === 'user' ? 'You:' : 'Assistant:', answer.trim() || '(no answer)', '');
+    out.push(m.role === 'user' ? `${t('You')}:` : `${t('Assistant')}:`, answer.trim() || t('(no answer)'), '');
   }
   return `${out.join('\n').trimEnd()}\n`;
 }

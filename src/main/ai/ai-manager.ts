@@ -10,6 +10,7 @@ import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AppDatabase } from '../db/database';
 import type { Broadcaster } from '../broadcaster';
 import type { SettingsManager } from '../managers/settings-manager';
+import { mainTranslator } from '../i18n';
 import { AiClient } from './client';
 
 const LAST_ONLINE_PREFIX = 'ai.lastOnline.';
@@ -32,6 +33,7 @@ export class AiManager {
       getKey: (id) => this.getKey(id),
       emit: (event) => this.deliver(event),
       emitStatus: (status) => this.broadcaster.toAll('ai:status', status),
+      translator: () => mainTranslator(this.settings.get()),
       lastOnline: {
         get: (id) => {
           const at = this.db.getJson<number>(LAST_ONLINE_PREFIX + id);
@@ -47,11 +49,12 @@ export class AiManager {
   }
 
   setKey(providerId: string, key: string): void {
+    const { t } = mainTranslator(this.settings.get());
     const trimmed = key.trim();
-    if (!trimmed) throw new Error('Empty key');
-    if (trimmed.length > 4096) throw new Error('Key is too long');
+    if (!trimmed) throw new Error(t('Empty key'));
+    if (trimmed.length > 4096) throw new Error(t('Key is too long'));
     if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error('The system keychain is not available, so the key cannot be stored securely.');
+      throw new Error(t('The system keychain is not available, so the key cannot be stored securely.'));
     }
     this.db.setJson(KEY_PREFIX + providerId, safeStorage.encryptString(trimmed).toString('base64'));
   }
@@ -76,7 +79,8 @@ export class AiManager {
 
   async listModels(providerId: string): Promise<string[]> {
     const status = await this.client.check(providerId);
-    if (status.state !== 'online' && status.state !== 'no-models') throw new Error(status.message ?? 'The server did not answer.');
+    const { t } = mainTranslator(this.settings.get());
+    if (status.state !== 'online' && status.state !== 'no-models') throw new Error(status.message ?? t('The server did not answer.'));
     return status.models.map((m) => m.id);
   }
 

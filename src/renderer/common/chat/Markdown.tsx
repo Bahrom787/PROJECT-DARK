@@ -12,6 +12,7 @@ import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
 import 'katex/dist/katex.min.css';
 import { call } from '../api';
+import { useT } from '../i18n';
 import { CopyButton } from './CopyButton';
 
 function textOf(node: ReactNode): string {
@@ -23,6 +24,7 @@ function textOf(node: ReactNode): string {
 }
 
 function CodeBlock({ children }: { children?: ReactNode }) {
+  const { t } = useT();
   const code = textOf(children).replace(/\n$/, '');
   const child = Array.isArray(children) ? children[0] : children;
   const cls = (child && typeof child === 'object' && 'props' in child ? (child as { props: { className?: string } }).props.className : '') ?? '';
@@ -30,12 +32,18 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   return (
     <div className="ae-code my-2 rounded-[var(--ae-radius-sm)] border border-ae-border overflow-hidden">
       <div className="flex items-center justify-between px-2.5 h-7 text-[11px] text-muted bg-[var(--ae-raised)]">
-        <span>{language || 'code'}</span>
-        <CopyButton text={code} label="Copy code" />
+        <span>{language || t('code')}</span>
+        <CopyButton text={code} label={t('Copy code')} />
       </div>
       <pre className="m-0 p-2.5 overflow-x-auto text-[12px] leading-relaxed">{children}</pre>
     </div>
   );
+}
+
+/** Images are never loaded: the answer shows where one would be. */
+function ImagePlaceholder({ alt, src }: { alt?: string | undefined; src?: unknown }) {
+  const { t } = useT();
+  return <span className="text-muted">[{t('image')}{alt ? `: ${alt}` : ''}{typeof src === 'string' ? ` (${src.slice(0, 80)})` : ''}]</span>;
 }
 
 const components: Components = {
@@ -57,7 +65,7 @@ const components: Components = {
       </a>
     );
   },
-  img: ({ alt, src }) => <span className="text-muted">[image{alt ? `: ${alt}` : ''}{typeof src === 'string' ? ` (${src.slice(0, 80)})` : ''}]</span>,
+  img: ({ alt, src }) => <ImagePlaceholder alt={alt} src={src} />,
   table: ({ children }) => (
     <div className="overflow-x-auto my-2">
       <table className="ae-md-table">{children}</table>

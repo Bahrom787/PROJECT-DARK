@@ -1,8 +1,10 @@
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
+import { useT } from '../i18n';
 
 /** Copies text to the clipboard and says so for a moment. */
-export function CopyButton({ text, label = 'Copy', className = '' }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label, className = '' }: { text: string; label?: string; className?: string }) {
+  const { t } = useT();
   const [done, setDone] = useState(false);
   return (
     <button
@@ -15,7 +17,7 @@ export function CopyButton({ text, label = 'Copy', className = '' }: { text: str
         });
       }}
     >
-      {done ? <Check size={11} /> : <Copy size={11} />} {done ? 'Copied' : label}
+      {done ? <Check size={11} /> : <Copy size={11} />} {done ? t('Copied') : (label ?? t('Copy'))}
     </button>
   );
 }

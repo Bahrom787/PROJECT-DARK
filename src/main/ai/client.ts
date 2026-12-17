@@ -8,6 +8,7 @@
  */
 import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiModelInfo, AiRequestStats } from '@shared/ai';
 import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
+import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
 import { AiError, classifyHttpError, classifyMessage, classifyNetworkError, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
@@ -38,6 +39,8 @@ export interface AiClientDeps {
   /** Remembered time of the last successful check, kept across restarts. */
   lastOnline?: { get: (providerId: string) => number | undefined; set: (providerId: string, at: number) => void };
   now?: () => number;
+  /** The interface language for messages the user reads; English when left out. */
+  translator?: () => Translator;
 }
 
 /** Re-check delays while a watched server is unreachable, then once a minute while it is up. */
@@ -67,18 +70,24 @@ export class AiClient {
     this.now = deps.now ?? Date.now;
   }
 
+  private tr(): Translator {
+    return this.deps.translator?.() ?? translator('en');
+  }
+
   private config(providerId: string): AiProviderConfig {
+    const { t } = this.tr();
     const provider = this.deps.provider(providerId);
-    if (!provider) throw new AiError('bad-address', 'Provider not found. Add it in Settings → AI assistant.');
+    if (!provider) throw new AiError('bad-address', t('Provider not found. Add it in Settings → AI assistant.'));
     try {
       return { ...provider, baseUrl: validateBaseUrl(provider.baseUrl) };
     } catch (error) {
-      throw new AiError('bad-address', error instanceof Error ? error.message : 'The server address is not valid.');
+      // validateBaseUrl's messages are marked with msg() where they are written.
+      throw new AiError('bad-address', error instanceof Error ? t(error.message) : t('The server address is not valid.'));
     }
   }
 
   private ctx(provider: AiProviderConfig, model?: string): ErrorContext {
-    return { kind: provider.kind, name: provider.name, baseUrl: provider.baseUrl, ...(model ? { model } : {}) };
+    return { kind: provider.kind, name: provider.name, baseUrl: provider.baseUrl, ...(model ? { model } : {}), t: this.tr().t };
   }
 
   /**
@@ -115,10 +124,11 @@ export class AiClient {
     try {
       provider = this.config(providerId);
     } catch (error) {
-      const e = error instanceof AiError ? error : classifyNetworkError(error, { kind: 'openai-compatible', name: 'AI', baseUrl: '' });
+      const e = error instanceof AiError ? error : classifyNetworkError(error, { kind: 'openai-compatible', name: 'AI', baseUrl: '', t: this.tr().t });
       return this.setStatus({ providerId, state: 'error', baseUrl: this.deps.provider(providerId)?.baseUrl ?? '', checkedAt: started, models: [], code: e.code, message: e.message });
     }
     const ctx = this.ctx(provider);
+    const { t } = this.tr();
     const key = this.deps.getKey(providerId);
     const timeoutMs = provider.timeouts.connectSec * 1000;
     try {
@@ -143,8 +153,8 @@ export class AiClient {
               code: 'no-model-loaded' as const,
               message:
                 provider.kind === 'lmstudio'
-                  ? 'LM Studio is running but lists no models. Load a model in LM Studio (or run "lms load"), or turn on just-in-time model loading.'
-                  : `${provider.name} is running but lists no models.`,
+                  ? t('LM Studio is running but lists no models. Load a model in LM Studio (or run "lms load"), or turn on just-in-time model loading.')
+                  : t('{name} is running but lists no models.', { name: provider.name }),
             }),
       });
     } catch (error) {
@@ -294,7 +304,8 @@ export class AiClient {
       return;
     }
     this.active++;
-    let ctx: ErrorContext = { kind: 'openai-compatible', name: 'AI', baseUrl: '' };
+    const { t } = this.tr();
+    let ctx: ErrorContext = { kind: 'openai-compatible', name: 'AI', baseUrl: '', t };
     // Which wait ended the request, if a timer did.
     let timedOut: { phase: TimeoutPhase; seconds: number } | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -309,7 +320,7 @@ export class AiClient {
       const provider = this.config(providerId);
       model = provider.model;
       ctx = this.ctx(provider, model);
-      if (!model) throw new AiError('no-model', `Choose a model for ${provider.name} first.`);
+      if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
       const messages = withSystemPrompt(
         request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000) })),
         provider.params.systemPrompt,
@@ -355,7 +366,8 @@ export class AiClient {
         if (raw.length < 2000) raw += chunk;
         for (const data of parser.push(chunk)) {
           const part = parseStreamData(provider.kind, data);
-          if (part.error) throw classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${part.error.slice(0, 300)}`);
+          // A server's own words pass through unchanged; only Aether's "Provider error" is translated.
+          if (part.error) throw classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${t(part.error).slice(0, 300)}`);
           if (part.text || part.reasoning) {
             if (firstTokenAt === undefined) firstTokenAt = this.now();
             arm('idle', provider.timeouts.idleSec);
@@ -376,8 +388,8 @@ export class AiClient {
       this.deps.emit({ requestId, type: 'done', stats: stats('done') });
     } catch (error) {
       if (timedOut) {
-        const t = timedOut as { phase: TimeoutPhase; seconds: number };
-        const e = timeoutError(t.phase, t.seconds, ctx);
+        const limit = timedOut as { phase: TimeoutPhase; seconds: number };
+        const e = timeoutError(limit.phase, limit.seconds, ctx);
         this.deps.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
       } else if (controller.signal.aborted) {
         this.deps.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });

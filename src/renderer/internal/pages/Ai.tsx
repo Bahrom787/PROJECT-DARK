@@ -6,6 +6,7 @@
 import { Activity, Bot, PanelLeft, Settings2 } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { isInternalUrl } from '@shared/url';
+import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { ChatView } from '@common/chat/ChatView';
 import { ChatHistory } from '@common/chat/ChatHistory';
@@ -30,6 +31,7 @@ function setAddress(id: string | null) {
 export default function AiPage() {
   const settings = useCore((s) => s.settings);
   const snapshot = useCore((s) => s.snapshot);
+  const { t } = useT();
   const connection = useConnection();
   const chat = useChat(chatFromAddress(), (id) => setAddress(id));
   const [showList, setShowList] = useState(true);
@@ -39,8 +41,8 @@ export default function AiPage() {
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.title = 'AI Chat';
-  }, []);
+    document.title = t('AI Chat');
+  }, [t]);
 
   if (!settings) return null;
   const { provider } = connection;
@@ -84,7 +86,7 @@ export default function AiPage() {
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize chat list"
+            aria-label={t('Resize chat list')}
             className="absolute right-0 top-0 bottom-0 w-1.5 translate-x-1/2 cursor-col-resize hover:bg-[var(--ae-accent-soft)] z-10"
             onPointerDown={startResize}
           />
@@ -92,16 +94,16 @@ export default function AiPage() {
       ) : null}
       <main className="flex-1 min-w-0 h-full flex flex-col">
         <header className="flex items-center gap-1.5 px-3 h-12 shrink-0">
-          <button className={`ae-icon-btn !w-8 !h-8 ${showList ? 'active' : ''}`} aria-label="Show chat list" aria-pressed={showList} onClick={() => setShowList(!showList)}>
+          <button className={`ae-icon-btn !w-8 !h-8 ${showList ? 'active' : ''}`} aria-label={t('Show chat list')} aria-pressed={showList} onClick={() => setShowList(!showList)}>
             <PanelLeft size={16} />
           </button>
           <Bot size={17} className="text-[var(--ae-accent)]" />
-          <h1 className="text-[14px] font-medium flex-1 truncate">AI Chat</h1>
-          <button className={`ae-icon-btn !w-8 !h-8 ${showMonitor ? 'active' : ''}`} aria-label="AI performance" aria-pressed={showMonitor} title="AI performance" onClick={() => setShowMonitor(!showMonitor)}>
+          <h1 className="text-[14px] font-medium flex-1 truncate">{t('AI Chat')}</h1>
+          <button className={`ae-icon-btn !w-8 !h-8 ${showMonitor ? 'active' : ''}`} aria-label={t('AI performance')} aria-pressed={showMonitor} title={t('AI performance')} onClick={() => setShowMonitor(!showMonitor)}>
             <Activity size={16} />
           </button>
           {provider ? (
-            <button className="ae-icon-btn !w-8 !h-8" aria-label="Connection settings" title="Connection settings" onClick={() => setSetup(setup ? null : 'edit')}>
+            <button className="ae-icon-btn !w-8 !h-8" aria-label={t('Connection settings')} title={t('Connection settings')} onClick={() => setSetup(setup ? null : 'edit')}>
               <Settings2 size={16} />
             </button>
           ) : null}
@@ -119,7 +121,7 @@ export default function AiPage() {
                   <ProviderSetup existing={provider} onDone={() => setSetup(null)} />
                   <div className="px-3">
                     <button className="ae-btn subtle text-[12px]" onClick={() => setSetup('new')}>
-                      Add another connection
+                      {t('Add another connection')}
                     </button>
                   </div>
                 </>

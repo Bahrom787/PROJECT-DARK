@@ -1,17 +1,18 @@
 /**
  * Provider metadata shared by the AI settings screens and the main-process adapters.
  */
+import { msg, translator, type Locale, type Translator } from './i18n';
 import { networkOfUrl } from './network';
 import { aiParamsSchema, aiTimeoutsSchema, type AiProviderConfig, type AiProviderKind } from './settings';
 
 export const AI_PROVIDER_KINDS: { kind: AiProviderKind; name: string; hint: string }[] = [
-  { kind: 'openrouter', name: 'OpenRouter', hint: 'One key for many hosted models.' },
-  { kind: 'openai', name: 'OpenAI', hint: 'Requires an OpenAI API key.' },
-  { kind: 'anthropic', name: 'Anthropic', hint: 'Requires an Anthropic API key.' },
-  { kind: 'gemini', name: 'Google Gemini', hint: 'Requires a Gemini API key.' },
-  { kind: 'ollama', name: 'Ollama', hint: 'Local models. Nothing leaves your computer.' },
-  { kind: 'lmstudio', name: 'LM Studio', hint: 'Local server started from LM Studio.' },
-  { kind: 'openai-compatible', name: 'OpenAI-compatible', hint: 'Any server that speaks the OpenAI chat API.' },
+  { kind: 'openrouter', name: 'OpenRouter', hint: msg('One key for many hosted models.') },
+  { kind: 'openai', name: 'OpenAI', hint: msg('Requires an OpenAI API key.') },
+  { kind: 'anthropic', name: 'Anthropic', hint: msg('Requires an Anthropic API key.') },
+  { kind: 'gemini', name: 'Google Gemini', hint: msg('Requires a Gemini API key.') },
+  { kind: 'ollama', name: 'Ollama', hint: msg('Local models. Nothing leaves your computer.') },
+  { kind: 'lmstudio', name: 'LM Studio', hint: msg('Local server started from LM Studio.') },
+  { kind: 'openai-compatible', name: msg('OpenAI-compatible'), hint: msg('Any server that speaks the OpenAI chat API.') },
 ];
 
 export const DEFAULT_BASE_URLS: Record<AiProviderKind, string> = {
@@ -179,19 +180,32 @@ export function splitThinking(text: string): { reasoning: string; answer: string
   return { reasoning: reasoning.join('\n').trim(), answer: answer.replace(/^\s+/, '') };
 }
 
-/** One line of measured figures. Fields the server did not report are left out, never guessed. */
-export function formatStats(stats: AiRequestStats): string {
+const ENGLISH = translator('en');
+
+/** One decimal place: "4.2" in English (as before localization), "4,2" in Russian and Uzbek. */
+export function decimal(value: number, locale: Locale): string {
+  return locale === 'en' ? value.toFixed(1) : value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+/**
+ * One line of measured figures. Fields the server did not report are left out, never guessed.
+ * Pass the interface translator to get it in the user's language; English otherwise.
+ */
+export function formatStats(stats: AiRequestStats, tr: Translator = ENGLISH): string {
+  const { t, tp } = tr;
+  const sec = (ms: number) => decimal(ms / 1000, tr.locale);
   const parts: string[] = [];
-  if (stats.ttftMs !== undefined) parts.push(`first token ${(stats.ttftMs / 1000).toFixed(1)} s`);
-  parts.push(`total ${(stats.totalMs / 1000).toFixed(1)} s`);
-  if (stats.tokensPerSecond !== undefined) parts.push(`${stats.tokensPerSecond} tok/s`);
-  if (stats.completionTokens !== undefined) parts.push(`${stats.completionTokens} tokens`);
-  if (stats.finishReason === 'length' || stats.finishReason === 'max_tokens' || stats.finishReason === 'MAX_TOKENS') parts.push('cut off at the token limit');
+  if (stats.ttftMs !== undefined) parts.push(t('first token {seconds} s', { seconds: sec(stats.ttftMs) }));
+  parts.push(t('total {seconds} s', { seconds: sec(stats.totalMs) }));
+  if (stats.tokensPerSecond !== undefined) parts.push(t('{speed} tok/s', { speed: tr.locale === 'en' ? stats.tokensPerSecond : stats.tokensPerSecond.toLocaleString(tr.locale) }));
+  if (stats.completionTokens !== undefined) parts.push(tp(stats.completionTokens, '{n} tokens', '{n} tokens'));
+  if (stats.finishReason === 'length' || stats.finishReason === 'max_tokens' || stats.finishReason === 'MAX_TOKENS') parts.push(t('cut off at the token limit'));
   return parts.join(' · ');
 }
 
-export function modelLabel(m: AiModelInfo): string {
-  const extra = [m.quantization, m.loaded === true ? 'loaded' : m.loaded === false ? 'not loaded' : undefined].filter(Boolean);
+export function modelLabel(m: AiModelInfo, tr: Pick<Translator, 't'> = ENGLISH): string {
+  const { t } = tr;
+  const extra = [m.quantization, m.loaded === true ? t('loaded') : m.loaded === false ? t('not loaded') : undefined].filter(Boolean);
   return extra.length ? `${m.id} (${extra.join(', ')})` : m.id;
 }
 
@@ -207,23 +221,23 @@ export interface AiConnectionTemplate {
 }
 
 export const AI_CONNECTION_TEMPLATES: readonly AiConnectionTemplate[] = [
-  { id: 'home-local', name: 'Home PC (this computer)', kind: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', hint: 'LM Studio running on this computer. Nothing leaves it.' },
+  { id: 'home-local', name: msg('Home PC (this computer)'), kind: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', hint: msg('LM Studio running on this computer. Nothing leaves it.') },
   {
     id: 'home-remote',
-    name: 'Home PC (remote)',
+    name: msg('Home PC (remote)'),
     kind: 'lmstudio',
     baseUrl: '',
     placeholder: 'https://home-pc.your-tailnet.ts.net/v1',
-    hint: 'LM Studio on your home computer, reached over a private network such as Tailscale. See the remote access guide.',
+    hint: msg('LM Studio on your home computer, reached over a private network such as Tailscale. See the remote access guide.'),
   },
-  { id: 'lmstudio', name: 'LM Studio', kind: 'lmstudio', baseUrl: DEFAULT_BASE_URLS.lmstudio, hint: 'LM Studio’s local server.' },
-  { id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: DEFAULT_BASE_URLS.ollama, hint: 'Ollama on this computer.' },
-  { id: 'llamacpp', name: 'llama.cpp server', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:8080/v1', hint: 'llama-server from llama.cpp, OpenAI-compatible API.' },
-  { id: 'openrouter', name: 'OpenRouter', kind: 'openrouter', baseUrl: DEFAULT_BASE_URLS.openrouter, hint: 'Hosted models, paid by your OpenRouter key.' },
-  { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: DEFAULT_BASE_URLS.openai, hint: 'Hosted, paid by your OpenAI key.' },
-  { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', baseUrl: DEFAULT_BASE_URLS.anthropic, hint: 'Hosted, paid by your Anthropic key.' },
-  { id: 'gemini', name: 'Google Gemini', kind: 'gemini', baseUrl: DEFAULT_BASE_URLS.gemini, hint: 'Hosted, paid by your Gemini key.' },
-  { id: 'custom', name: 'Custom', kind: 'openai-compatible', baseUrl: '', placeholder: 'http://192.168.1.20:8000/v1', hint: 'Any server with an OpenAI-compatible chat API.' },
+  { id: 'lmstudio', name: 'LM Studio', kind: 'lmstudio', baseUrl: DEFAULT_BASE_URLS.lmstudio, hint: msg('LM Studio’s local server.') },
+  { id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: DEFAULT_BASE_URLS.ollama, hint: msg('Ollama on this computer.') },
+  { id: 'llamacpp', name: 'llama.cpp server', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:8080/v1', hint: msg('llama-server from llama.cpp, OpenAI-compatible API.') },
+  { id: 'openrouter', name: 'OpenRouter', kind: 'openrouter', baseUrl: DEFAULT_BASE_URLS.openrouter, hint: msg('Hosted models, paid by your OpenRouter key.') },
+  { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: DEFAULT_BASE_URLS.openai, hint: msg('Hosted, paid by your OpenAI key.') },
+  { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', baseUrl: DEFAULT_BASE_URLS.anthropic, hint: msg('Hosted, paid by your Anthropic key.') },
+  { id: 'gemini', name: 'Google Gemini', kind: 'gemini', baseUrl: DEFAULT_BASE_URLS.gemini, hint: msg('Hosted, paid by your Gemini key.') },
+  { id: 'custom', name: msg('Custom'), kind: 'openai-compatible', baseUrl: '', placeholder: 'http://192.168.1.20:8000/v1', hint: msg('Any server with an OpenAI-compatible chat API.') },
 ];
 
 /** Hosted services billed by the user's key. Aether never switches to one by itself. */
