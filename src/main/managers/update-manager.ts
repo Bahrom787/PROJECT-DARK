@@ -13,13 +13,18 @@ import { join } from 'node:path';
 import { app } from 'electron';
 import electronUpdater from 'electron-updater';
 import type { UpdateStatus } from '@shared/types';
+import { translator, type Translator } from '@shared/i18n';
 
 const { autoUpdater } = electronUpdater;
 
 export class UpdateManager {
   private status: UpdateStatus = { state: 'idle' };
 
-  constructor(private readonly onChange: (status: UpdateStatus) => void) {
+  constructor(
+    private readonly onChange: (status: UpdateStatus) => void,
+    /** The interface language at the moment a message is shown. */
+    private readonly tr: () => Translator = () => translator('en'),
+  ) {
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
@@ -34,9 +39,10 @@ export class UpdateManager {
 
   /** Why updates can't run in this build, or null when they can. */
   private unavailableReason(): UpdateStatus | null {
-    if (!app.isPackaged) return { state: 'unsupported', message: 'Updates work in installed builds, not in development.' };
+    const { t } = this.tr();
+    if (!app.isPackaged) return { state: 'unsupported', message: t('Updates work in installed builds, not in development.') };
     if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) {
-      return { state: 'unsupported', message: 'This build has no update feed configured.' };
+      return { state: 'unsupported', message: t('This build has no update feed configured.') };
     }
     return null;
   }

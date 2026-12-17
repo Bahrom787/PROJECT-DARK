@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { TAB_SET_LIMITS, cleanTabs } from '@shared/spaces';
 import type { SavedTab, TabSet } from '@shared/types';
 import type { AppDatabase } from './db/database';
+import { translator, type Translator } from '@shared/i18n';
 
 interface Row {
   id: string;
@@ -42,7 +43,11 @@ const toSet = (r: Row): TabSet => ({
 });
 
 export class TabSetStore {
-  constructor(private readonly db: AppDatabase) {}
+  constructor(
+    private readonly db: AppDatabase,
+    /** The interface language at the moment, for messages and the default name. */
+    private readonly tr: () => Translator = () => translator('en'),
+  ) {}
 
   list(query = ''): TabSet[] {
     const q = query.trim().toLowerCase();
@@ -57,14 +62,17 @@ export class TabSetStore {
   }
 
   add(data: Omit<TabSet, 'id' | 'createdAt'>): string {
+    const { t, tp } = this.tr();
     const count = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM tab_sets')?.n ?? 0;
-    if (count >= TAB_SET_LIMITS.sets) throw new Error(`You can keep up to ${TAB_SET_LIMITS.sets} saved sets. Delete some first.`);
+    if (count >= TAB_SET_LIMITS.sets) {
+      throw new Error(tp(TAB_SET_LIMITS.sets, 'You can keep up to {n} saved set. Delete some first.', 'You can keep up to {n} saved sets. Delete some first.'));
+    }
     const id = randomUUID();
     this.db.run(
       'INSERT INTO tab_sets (id, profile_id, name, icon, color, theme_id, tabs, archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       id,
       data.profileId,
-      data.name.slice(0, 60) || 'Saved tabs',
+      data.name.slice(0, 60) || t('Saved tabs'),
       data.icon.slice(0, 40),
       data.color.slice(0, 32),
       data.themeId,
@@ -76,7 +84,8 @@ export class TabSetStore {
   }
 
   rename(id: string, name: string): void {
-    this.db.run('UPDATE tab_sets SET name = ? WHERE id = ?', name.slice(0, 60) || 'Saved tabs', id);
+    const { t } = this.tr();
+    this.db.run('UPDATE tab_sets SET name = ? WHERE id = ?', name.slice(0, 60) || t('Saved tabs'), id);
   }
 
   delete(id: string): void {

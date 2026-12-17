@@ -12,6 +12,7 @@ import { readerScript, type ExtractResult } from './reader-extract';
 import type { TabManager } from './managers/tab-manager';
 import type { SessionManager } from './managers/session-manager';
 import { hostOf } from '@shared/url';
+import { translator, type Translator } from '@shared/i18n';
 
 const ISOLATED_WORLD = 1001;
 let readerSource: string | undefined;
@@ -190,6 +191,52 @@ export const A11Y_SCRIPT = `(() => {
   return issues;
 })()`;
 
+/**
+ * The audit runs inside the page in English; its messages are put into the interface
+ * language here, by rule, with the page's own values (ids, levels, ratios) kept as they are.
+ */
+export function localizeA11yIssue(issue: A11yIssue, { t, tp }: Pick<Translator, 't' | 'tp'>): A11yIssue {
+  const m = issue.message;
+  let message: string | null = null;
+  switch (issue.rule) {
+    case 'html-lang':
+      message = t('The <html> element has no lang attribute.');
+      break;
+    case 'document-title':
+      message = t('The page has no <title>.');
+      break;
+    case 'image-alt':
+      message = t('Image without an alt attribute.');
+      break;
+    case 'link-name':
+    case 'button-name':
+      message = t('Interactive element without an accessible name.');
+      break;
+    case 'label':
+      message = t('Form field without a label.');
+      break;
+    case 'page-has-heading-one':
+      message = t('The page has no <h1>.');
+      break;
+    case 'heading-order': {
+      const x = /\(h(\d) to h(\d)\)\.$/.exec(m);
+      if (x) message = t('Heading level skipped (h{from} to h{to}).', { from: x[1] ?? '', to: x[2] ?? '' });
+      break;
+    }
+    case 'duplicate-id': {
+      const x = /^The id "([\s\S]*)" is used (\d+) times\.$/.exec(m);
+      if (x) message = tp(Number(x[2]), 'The id "{id}" is used {n} time.', 'The id "{id}" is used {n} times.', { id: x[1] ?? '' });
+      break;
+    }
+    case 'color-contrast': {
+      const x = /\(([\d.]+):1\)\.$/.exec(m);
+      if (x) message = t('Low text contrast ({ratio}:1).', { ratio: x[1] ?? '' });
+      break;
+    }
+  }
+  return message === null ? issue : { ...issue, message };
+}
+
 /** Zoom that makes a width×height screen fit in the tab's area (never enlarges). */
 export function fitZoom(width: number, height: number, bounds: { width: number; height: number } | undefined): number {
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) return 1;
@@ -219,6 +266,8 @@ export class PageTools {
   constructor(
     private readonly tabs: TabManager,
     private readonly sessions: SessionManager,
+    /** The interface language at the moment, for messages shown to the user. */
+    private readonly tr: () => Translator = () => translator('en'),
   ) {
     tabs.on('placed', (tabId, bounds) => this.refit(tabId, bounds));
     tabs.on('closed', (tabId) => this.forget(tabId));
@@ -226,7 +275,10 @@ export class PageTools {
 
   private wc(tabId: string): WebContents {
     const wc = this.tabs.webContentsOf(tabId);
-    if (!wc) throw new Error('The tab is not loaded.');
+    if (!wc) {
+      const { t } = this.tr();
+      throw new Error(t('The tab is not loaded.'));
+    }
     return wc;
   }
 
@@ -311,11 +363,16 @@ export class PageTools {
   async a11y(tabId: string): Promise<A11yIssue[]> {
     const wc = this.wc(tabId);
     if (!/^https?:|^file:/.test(wc.getURL())) return [];
-    return runIsolated<A11yIssue[]>(wc, A11Y_SCRIPT);
+    const issues = await runIsolated<A11yIssue[]>(wc, A11Y_SCRIPT);
+    const tr = this.tr();
+    return issues.map((issue) => localizeA11yIssue(issue, tr));
   }
 
   async insertCss(tabId: string, css: string): Promise<string> {
-    if (css.length > 500_000) throw new Error('The stylesheet is too large.');
+    if (css.length > 500_000) {
+      const { t } = this.tr();
+      throw new Error(t('The stylesheet is too large.'));
+    }
     const key = await this.wc(tabId).insertCSS(css, { cssOrigin: 'author' });
     const set = this.cssKeys.get(tabId) ?? new Set<string>();
     set.add(key);

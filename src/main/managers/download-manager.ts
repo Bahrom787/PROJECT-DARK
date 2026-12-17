@@ -7,6 +7,7 @@ import { isExecutableFile, isInsecureDownload } from '@shared/downloads';
 import type { AppDatabase } from '../db/database';
 import type { Broadcaster } from '../broadcaster';
 import type { SettingsManager } from './settings-manager';
+import { mainTranslator } from '../i18n';
 
 interface Tracked {
   info: DownloadInfo;
@@ -219,10 +220,12 @@ export class DownloadManager {
       case 'cancel':
         item?.cancel();
         break;
-      case 'open':
-        if (info.danger) throw new Error('This file can run programs. Confirm before opening it.');
+      case 'open': {
+        const { t } = mainTranslator(this.settings.get());
+        if (info.danger) throw new Error(t('This file can run programs. Confirm before opening it.'));
         if (info.status === 'completed' && existsSync(info.savePath)) void shell.openPath(info.savePath);
         break;
+      }
       case 'openAnyway':
         if (info.status === 'completed' && existsSync(info.savePath)) void shell.openPath(info.savePath);
         break;

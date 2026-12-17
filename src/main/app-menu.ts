@@ -6,104 +6,125 @@
  */
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
 import type { CommandId } from '@shared/commands';
+import type { Translator } from '@shared/i18n';
 
-export function buildAppMenu(run: (id: CommandId) => void): Menu {
+/**
+ * Built in the interface language of the moment; the controller builds it again when the
+ * language changes. Items with a role get an explicit label, because Electron's own role
+ * labels are English.
+ */
+export function buildAppMenu(run: (id: CommandId) => void, { t }: Pick<Translator, 't'>): Menu {
   const isMac = process.platform === 'darwin';
+  const name = app.name;
   const template: MenuItemConstructorOptions[] = [
     ...(isMac
       ? [
           {
             label: app.name,
             submenu: [
-              { role: 'about' as const },
+              { role: 'about' as const, label: t('About {name}', { name }) },
               { type: 'separator' as const },
-              { label: 'Settings…', click: () => run('settings.open') },
+              { label: t('Settings…'), click: () => run('settings.open') },
               { type: 'separator' as const },
-              { role: 'services' as const },
+              { role: 'services' as const, label: t('Services') },
               { type: 'separator' as const },
-              { role: 'hide' as const },
-              { role: 'hideOthers' as const },
-              { role: 'unhide' as const },
+              { role: 'hide' as const, label: t('Hide {name}', { name }) },
+              { role: 'hideOthers' as const, label: t('Hide Others') },
+              { role: 'unhide' as const, label: t('Show All') },
               { type: 'separator' as const },
-              { role: 'quit' as const },
+              { role: 'quit' as const, label: t('Quit {name}', { name }) },
             ],
           },
         ]
       : []),
     {
-      label: 'File',
+      label: t('File'),
       submenu: [
-        { label: 'New Tab', click: () => run('tab.new') },
-        { label: 'Reopen Closed Tab', click: () => run('tab.reopen') },
-        { label: 'Close Tab', click: () => run('tab.close') },
+        { label: t('New Tab'), click: () => run('tab.new') },
+        { label: t('Reopen Closed Tab'), click: () => run('tab.reopen') },
+        { label: t('Close Tab'), click: () => run('tab.close') },
         { type: 'separator' },
-        { label: 'Save Page As…', click: () => run('page.save') },
-        { label: 'Print…', click: () => run('page.print') },
-        ...(isMac ? [] : [{ type: 'separator' as const }, { label: 'Settings', click: () => run('settings.open') }, { role: 'quit' as const }]),
+        { label: t('Save Page As…'), click: () => run('page.save') },
+        { label: t('Print…'), click: () => run('page.print') },
+        ...(isMac ? [] : [{ type: 'separator' as const }, { label: t('Settings'), click: () => run('settings.open') }, { role: 'quit' as const, label: process.platform === 'win32' ? t('Exit') : t('Quit') }]),
       ],
     },
     {
-      label: 'Edit',
+      label: t('Edit'),
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        { role: 'undo', label: t('Undo') },
+        { role: 'redo', label: t('Redo') },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'pasteAndMatchStyle' },
-        { role: 'selectAll' },
+        { role: 'cut', label: t('Cut') },
+        { role: 'copy', label: t('Copy') },
+        { role: 'paste', label: t('Paste') },
+        { role: 'pasteAndMatchStyle', label: t('Paste and Match Style') },
+        { role: 'selectAll', label: t('Select All') },
         { type: 'separator' },
-        { label: 'Find in Page…', click: () => run('find.open') },
+        { label: t('Find in Page…'), click: () => run('find.open') },
       ],
     },
     {
-      label: 'View',
+      label: t('View'),
       submenu: [
-        { label: 'Command Palette', click: () => run('palette.open') },
-        { label: 'Toggle Sidebar', click: () => run('sidebar.toggle') },
-        { label: 'Toggle Bookmarks Bar', click: () => run('bookmarksBar.toggle') },
-        { label: 'Split View', click: () => run('split.toggle') },
+        { label: t('Command Palette'), click: () => run('palette.open') },
+        { label: t('Toggle Sidebar'), click: () => run('sidebar.toggle') },
+        { label: t('Toggle Bookmarks Bar'), click: () => run('bookmarksBar.toggle') },
+        { label: t('Split View'), click: () => run('split.toggle') },
         { type: 'separator' },
-        { label: 'Standard Mode', click: () => run('mode.standard') },
-        { label: 'Compact Mode', click: () => run('mode.compact') },
-        { label: 'Immersive Mode', click: () => run('mode.immersive') },
-        { label: 'Pure Mode', click: () => run('mode.pure') },
-        { label: 'Custom Mode', click: () => run('mode.custom') },
-        { label: 'Toggle Full Screen', click: () => run('fullscreen.window') },
+        { label: t('Standard Mode'), click: () => run('mode.standard') },
+        { label: t('Compact Mode'), click: () => run('mode.compact') },
+        { label: t('Immersive Mode'), click: () => run('mode.immersive') },
+        { label: t('Pure Mode'), click: () => run('mode.pure') },
+        { label: t('Custom Mode'), click: () => run('mode.custom') },
+        { label: t('Toggle Full Screen'), click: () => run('fullscreen.window') },
         { type: 'separator' },
-        { label: 'Zoom In', click: () => run('zoom.in') },
-        { label: 'Zoom Out', click: () => run('zoom.out') },
-        { label: 'Actual Size', click: () => run('zoom.reset') },
+        { label: t('Zoom In'), click: () => run('zoom.in') },
+        { label: t('Zoom Out'), click: () => run('zoom.out') },
+        { label: t('Actual Size'), click: () => run('zoom.reset') },
         { type: 'separator' },
         { label: 'Aether Studio', click: () => run('studio.open') },
-        { label: 'AI Chat', click: () => run('ai.open') },
+        { label: t('AI Chat'), click: () => run('ai.open') },
       ],
     },
     {
-      label: 'Go',
+      label: t('Go'),
       submenu: [
-        { label: 'Back', click: () => run('nav.back') },
-        { label: 'Forward', click: () => run('nav.forward') },
-        { label: 'Reload', click: () => run('nav.reload') },
-        { label: 'Home', click: () => run('nav.home') },
+        { label: t('Back'), click: () => run('nav.back') },
+        { label: t('Forward'), click: () => run('nav.forward') },
+        { label: t('Reload'), click: () => run('nav.reload') },
+        { label: t('Home'), click: () => run('nav.home') },
         { type: 'separator' },
-        { label: 'History', click: () => run('history.open') },
-        { label: 'Bookmarks', click: () => run('bookmarks.open') },
-        { label: 'Downloads', click: () => run('downloads.open') },
+        { label: t('History'), click: () => run('history.open') },
+        { label: t('Bookmarks'), click: () => run('bookmarks.open') },
+        { label: t('Downloads'), click: () => run('downloads.open') },
       ],
     },
     {
-      label: 'Tools',
+      label: t('Tools'),
       submenu: [
-        { label: 'AI Assistant', click: () => run('ai.toggle') },
-        { label: 'Dev Studio', click: () => run('devmode.toggle') },
-        { label: 'Media Center', click: () => run('media.panel') },
-        { label: 'Developer Tools', click: () => run('devtools.toggle') },
-        { label: 'Take Screenshot', click: () => run('page.screenshot') },
+        { label: t('AI Assistant'), click: () => run('ai.toggle') },
+        { label: t('Dev Studio'), click: () => run('devmode.toggle') },
+        { label: t('Media Center'), click: () => run('media.panel') },
+        { label: t('Developer Tools'), click: () => run('devtools.toggle') },
+        { label: t('Take Screenshot'), click: () => run('page.screenshot') },
       ],
     },
-    { role: 'windowMenu' },
+    {
+      role: 'windowMenu',
+      label: t('Window'),
+      submenu: isMac
+        ? [
+            { role: 'minimize', label: t('Minimize') },
+            { role: 'zoom', label: t('Zoom') },
+            { type: 'separator' },
+            { role: 'front', label: t('Bring All to Front') },
+          ]
+        : [
+            { role: 'minimize', label: t('Minimize') },
+            { role: 'close', label: t('Close') },
+          ],
+    },
   ];
   return Menu.buildFromTemplate(template);
 }

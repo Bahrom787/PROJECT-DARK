@@ -9,6 +9,7 @@ import type { Settings } from '@shared/settings';
 import type { DownloadManager } from './download-manager';
 import type { SettingsManager } from './settings-manager';
 import type { TabManager } from './tab-manager';
+import { mainTranslator } from '../i18n';
 
 const MODE_SLEEP_MINUTES: Record<Settings['performance']['mode'], number> = {
   performance: 0,
@@ -121,6 +122,7 @@ export class PerformanceManager {
   }
 
   metrics(): ProcessMetric[] {
+    const { t } = mainTranslator(this.settings.get());
     const byPid = new Map<number, { tabId: string; title: string }>();
     for (const tab of this.tabs.model.tabs) {
       const wc = this.tabs.webContentsOf(tab.id);
@@ -134,7 +136,7 @@ export class PerformanceManager {
         cpu: Math.round(m.cpu.percentCPUUsage * 10) / 10,
         memoryKb: m.memory.workingSetSize,
         tabId: tab?.tabId ?? null,
-        title: tab?.title ?? (m.type === 'Browser' ? 'Aether (main process)' : m.name ?? m.serviceName ?? m.type),
+        title: tab?.title ?? (m.type === 'Browser' ? t('Aether (main process)') : m.name ?? m.serviceName ?? m.type),
       };
     });
   }

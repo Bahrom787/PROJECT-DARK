@@ -2,6 +2,8 @@
  * Reads the parts of an extension's manifest.json the extensions panel needs. Kept free of
  * Electron so it can be unit-tested.
  */
+import { msg, translator, type Translator } from '@shared/i18n';
+
 type Icons = string | Record<string, string> | undefined;
 
 interface Manifest {
@@ -57,62 +59,62 @@ const SUPPORTED_PERMISSIONS = new Set([
 
 /** Chrome APIs that Electron 45 does not document at all; extensions that need them break. */
 const MISSING_APIS: Record<string, string> = {
-  contextMenus: 'right-click menu items',
-  notifications: 'notifications',
-  sidePanel: 'a side panel',
-  identity: 'signing in with Google or other accounts',
-  alarms: 'timers that run in the background',
-  bookmarks: 'reading or changing bookmarks',
-  history: 'reading history',
-  downloads: 'managing downloads',
-  cookies: 'reading or changing cookies',
-  declarativeNetRequest: 'blocking requests with rule lists',
-  declarativeNetRequestWithHostAccess: 'blocking requests with rule lists',
-  declarativeNetRequestFeedback: 'blocking requests with rule lists',
-  proxy: 'proxy settings',
-  tabGroups: 'tab groups',
-  offscreen: 'offscreen documents',
-  debugger: 'the debugger',
-  nativeMessaging: 'talking to programs on the computer',
-  topSites: 'top sites',
-  sessions: 'recently closed tabs',
-  privacy: 'privacy settings',
-  browsingData: 'clearing browsing data',
-  webNavigation: 'navigation events',
-  idle: 'idle detection',
-  power: 'keeping the computer awake',
-  tts: 'text to speech',
-  ttsEngine: 'text to speech',
-  fontSettings: 'font settings',
-  pageCapture: 'saving pages',
-  search: 'the search engine',
-  geolocation: 'location',
+  contextMenus: msg('right-click menu items'),
+  notifications: msg('notifications'),
+  sidePanel: msg('a side panel'),
+  identity: msg('signing in with Google or other accounts'),
+  alarms: msg('timers that run in the background'),
+  bookmarks: msg('reading or changing bookmarks'),
+  history: msg('reading history'),
+  downloads: msg('managing downloads'),
+  cookies: msg('reading or changing cookies'),
+  declarativeNetRequest: msg('blocking requests with rule lists'),
+  declarativeNetRequestWithHostAccess: msg('blocking requests with rule lists'),
+  declarativeNetRequestFeedback: msg('blocking requests with rule lists'),
+  proxy: msg('proxy settings'),
+  tabGroups: msg('tab groups'),
+  offscreen: msg('offscreen documents'),
+  debugger: msg('the debugger'),
+  nativeMessaging: msg('talking to programs on the computer'),
+  topSites: msg('top sites'),
+  sessions: msg('recently closed tabs'),
+  privacy: msg('privacy settings'),
+  browsingData: msg('clearing browsing data'),
+  webNavigation: msg('navigation events'),
+  idle: msg('idle detection'),
+  power: msg('keeping the computer awake'),
+  tts: msg('text to speech'),
+  ttsEngine: msg('text to speech'),
+  fontSettings: msg('font settings'),
+  pageCapture: msg('saving pages'),
+  search: msg('the search engine'),
+  geolocation: msg('location'),
 };
 
 const MISSING_KEYS: Record<string, string> = {
-  side_panel: 'a side panel',
-  chrome_url_overrides: 'replacing the new tab or other browser pages',
-  omnibox: 'an address bar keyword',
-  commands: 'keyboard shortcuts',
-  declarative_net_request: 'blocking requests with rule lists',
-  externally_connectable: 'messages from web pages',
+  side_panel: msg('a side panel'),
+  chrome_url_overrides: msg('replacing the new tab or other browser pages'),
+  omnibox: msg('an address bar keyword'),
+  commands: msg('keyboard shortcuts'),
+  declarative_net_request: msg('blocking requests with rule lists'),
+  externally_connectable: msg('messages from web pages'),
 };
 
 const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 200)) : []);
 const isHostPattern = (p: string) => p === '<all_urls>' || /^(\*|https?|wss?|file|ftp):\/\//.test(p);
 
-/** Lists, in plain words, the parts of an extension that will not work in Aether. */
-export function diagnoseManifest(m: Manifest): string[] {
+/** Lists, in plain words, the parts of an extension that will not work in Aether (English unless a translator is given). */
+export function diagnoseManifest(m: Manifest, { t }: Pick<Translator, 't'> = translator('en')): string[] {
   const issues: string[] = [];
   const version = typeof m.manifest_version === 'number' ? m.manifest_version : 0;
-  if (version !== 2 && version !== 3) issues.push('The manifest has no valid manifest_version, so the extension may not load.');
-  if (version === 2) issues.push('Manifest V2: Chrome no longer runs these extensions, and newer versions of Electron may stop loading them.');
+  if (version !== 2 && version !== 3) issues.push(t('The manifest has no valid manifest_version, so the extension may not load.'));
+  if (version === 2) issues.push(t('Manifest V2: Chrome no longer runs these extensions, and newer versions of Electron may stop loading them.'));
   const missing = new Set<string>();
-  for (const p of [...strings(m.permissions), ...strings(m.optional_permissions)]) if (MISSING_APIS[p]) missing.add(`${p} (${MISSING_APIS[p]})`);
-  for (const key of Object.keys(MISSING_KEYS)) if (m[key] !== undefined) missing.add(`${key} (${MISSING_KEYS[key]})`);
-  if (missing.size) issues.push(`Not available in Aether: ${[...missing].join(', ')}. The parts of the extension that use these will not work.`);
+  for (const p of [...strings(m.permissions), ...strings(m.optional_permissions)]) if (MISSING_APIS[p]) missing.add(`${p} (${t(MISSING_APIS[p])})`);
+  for (const key of Object.keys(MISSING_KEYS)) if (m[key] !== undefined) missing.add(`${key} (${t(MISSING_KEYS[key] ?? '')})`);
+  if (missing.size) issues.push(t('Not available in Aether: {list}. The parts of the extension that use these will not work.', { list: [...missing].join(', ') }));
   const unknown = [...strings(m.permissions), ...strings(m.optional_permissions)].filter((p) => !isHostPattern(p) && !SUPPORTED_PERMISSIONS.has(p) && !MISSING_APIS[p]);
-  if (unknown.length) issues.push(`Not documented as supported by Electron: ${[...new Set(unknown)].join(', ')}. These may or may not work.`);
+  if (unknown.length) issues.push(t('Not documented as supported by Electron: {list}. These may or may not work.', { list: [...new Set(unknown)].join(', ') }));
   return issues;
 }
 
@@ -150,7 +152,7 @@ export function localize(text: string | undefined, messages: Record<string, { me
   });
 }
 
-export function summarizeManifest(raw: unknown, messages: Record<string, { message?: string }> | null = null): ManifestSummary {
+export function summarizeManifest(raw: unknown, messages: Record<string, { message?: string }> | null = null, tr?: Pick<Translator, 't'>): ManifestSummary {
   const m = (raw && typeof raw === 'object' ? raw : {}) as Manifest;
   const action = m.action ?? m.browser_action ?? m.page_action;
   return {
@@ -168,6 +170,6 @@ export function summarizeManifest(raw: unknown, messages: Record<string, { messa
         ...(Array.isArray(m.content_scripts) ? m.content_scripts.flatMap((c) => strings(c?.matches)) : []),
       ]),
     ],
-    issues: diagnoseManifest(m),
+    issues: diagnoseManifest(m, tr),
   };
 }

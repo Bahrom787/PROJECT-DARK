@@ -8,7 +8,9 @@ import { type BrowserWindow, dialog, nativeImage, type Session } from 'electron'
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ExtensionInfo } from '@shared/types';
+import type { Translator } from '@shared/i18n';
 import { localize, safeExtensionPath, summarizeManifest } from '../extension-manifest';
+import { mainTranslator } from '../i18n';
 import type { SessionManager } from './session-manager';
 import type { SettingsManager } from './settings-manager';
 
@@ -17,6 +19,8 @@ export class ExtensionManager {
   private loaded = new Map<string, ExtensionInfo>();
   /** Why a folder did not load, by folder. */
   private failures = new Map<string, string>();
+  /** Manifests of loaded extensions, so their issues can be listed in the current language. */
+  private manifests = new Map<string, unknown>();
 
   constructor(
     private readonly sessions: SessionManager,
@@ -25,6 +29,11 @@ export class ExtensionManager {
 
   private get config() {
     return this.settings.get().extensions;
+  }
+
+  /** The interface language right now. */
+  private get tr(): Translator {
+    return mainTranslator(this.settings.get());
   }
 
   /** Loads the saved, enabled extensions into a freshly created profile session. */
@@ -40,9 +49,11 @@ export class ExtensionManager {
   }
 
   private async loadPath(ses: Session, path: string): Promise<ExtensionInfo> {
-    if (!existsSync(join(path, 'manifest.json'))) throw new Error('This folder has no manifest.json.');
+    const { t } = this.tr;
+    if (!existsSync(join(path, 'manifest.json'))) throw new Error(t('This folder has no manifest.json.'));
     const ext = await ses.extensions.loadExtension(path, { allowFileAccess: false });
     const info = describe(ext.path, ext.manifest, { id: ext.id, name: ext.name, version: ext.version });
+    this.manifests.set(path, ext.manifest);
     this.failures.delete(path);
     this.loaded.set(path, info);
     return info;
@@ -56,7 +67,7 @@ export class ExtensionManager {
     const { paths, disabled, pinned } = this.config;
     return paths.map((path) => {
       const loaded = this.loaded.get(path);
-      const base = loaded ?? this.fromDisk(path);
+      const base = loaded ? { ...loaded, issues: summarizeManifest(this.manifests.get(path), null, this.tr).issues } : this.fromDisk(path);
       return { ...base, enabled: !disabled.includes(path), pinned: pinned.includes(path), error: disabled.includes(path) ? null : (this.failures.get(path) ?? base.error) };
     });
   }
@@ -64,9 +75,10 @@ export class ExtensionManager {
   private fromDisk(path: string): ExtensionInfo {
     try {
       const manifest = JSON.parse(readFileSync(join(path, 'manifest.json'), 'utf8')) as Record<string, unknown>;
-      return describe(path, manifest, { id: '', name: String(manifest['name'] ?? ''), version: String(manifest['version'] ?? '') });
+      return describe(path, manifest, { id: '', name: String(manifest['name'] ?? ''), version: String(manifest['version'] ?? '') }, this.tr);
     } catch {
-      return { ...describe(path, {}, { id: '', name: basename(path), version: '' }), error: 'The folder or its manifest.json can no longer be read.' };
+      const { t } = this.tr;
+      return { ...describe(path, {}, { id: '', name: basename(path), version: '' }, this.tr), error: t('The folder or its manifest.json can no longer be read.') };
     }
   }
 
@@ -75,7 +87,8 @@ export class ExtensionManager {
   }
 
   async pickAndLoad(window: BrowserWindow | null): Promise<ExtensionInfo | null> {
-    const options: Electron.OpenDialogOptions = { title: 'Load unpacked extension', properties: ['openDirectory'] };
+    const { t } = this.tr;
+    const options: Electron.OpenDialogOptions = { title: t('Load unpacked extension'), properties: ['openDirectory'] };
     const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
@@ -89,7 +102,8 @@ export class ExtensionManager {
   /** Turns an extension off (it is unloaded from every profile) or back on. */
   async setEnabled(path: string, enabled: boolean): Promise<void> {
     const { paths, disabled } = this.config;
-    if (!paths.includes(path)) throw new Error('That extension is not in the list.');
+    const { t } = this.tr;
+    if (!paths.includes(path)) throw new Error(t('That extension is not in the list.'));
     if (enabled) {
       this.settings.update({ extensions: { disabled: disabled.filter((p) => p !== path) } });
       try {
@@ -106,7 +120,8 @@ export class ExtensionManager {
 
   setPinned(path: string, pinned: boolean): void {
     const current = this.config.pinned;
-    if (!this.config.paths.includes(path)) throw new Error('That extension is not in the list.');
+    const { t } = this.tr;
+    if (!this.config.paths.includes(path)) throw new Error(t('That extension is not in the list.'));
     this.settings.update({ extensions: { pinned: pinned ? [...new Set([...current, path])] : current.filter((p) => p !== path) } });
   }
 
@@ -126,12 +141,13 @@ export class ExtensionManager {
       if (ses.extensions.getExtension(info.id)) ses.extensions.removeExtension(info.id);
     }
     this.loaded.delete(path);
+    this.manifests.delete(path);
   }
 }
 
-function describe(path: string, manifest: unknown, ext: { id: string; name: string; version: string }): ExtensionInfo {
+function describe(path: string, manifest: unknown, ext: { id: string; name: string; version: string }, tr?: Translator): ExtensionInfo {
   const messages = readMessages(path, (manifest as { default_locale?: string }).default_locale);
-  const summary = summarizeManifest(manifest, messages);
+  const summary = summarizeManifest(manifest, messages, tr);
   return {
     id: ext.id,
     name: localize(ext.name, messages).slice(0, 120) || basename(path),

@@ -15,6 +15,7 @@ import {
 } from '@shared/reader';
 import type { AppDatabase } from './db/database';
 import type { ExtractResult } from './reader-extract';
+import { translator, type Translator } from '@shared/i18n';
 
 const MEMORY_LIMIT = 30;
 
@@ -36,7 +37,11 @@ export class ReaderManager {
   /** profileId -> id -> article */
   private readonly memory = new Map<string, Map<string, ReaderArticle>>();
 
-  constructor(private readonly db: AppDatabase) {}
+  constructor(
+    private readonly db: AppDatabase,
+    /** The interface language at the moment, for error text. */
+    private readonly tr: () => Translator = () => translator('en'),
+  ) {}
 
   /** Turns an extraction result into an article and keeps it in memory. */
   add(profileId: string, url: string, result: ExtractResult): ReaderArticle | null {
@@ -83,9 +88,10 @@ export class ReaderManager {
 
   setSaved(profileId: string, id: string, saved: boolean): ReaderArticle {
     const article = this.get(profileId, id);
-    if (!article) throw new Error('This article is no longer open. Open it in the reader again.');
+    const { t } = this.tr();
+    if (!article) throw new Error(t('This article is no longer open. Open it in the reader again.'));
     if (saved) {
-      if (article.noArchive) throw new Error('This site asks browsers not to keep copies of its pages, so it cannot be saved for offline reading.');
+      if (article.noArchive) throw new Error(t('This site asks browsers not to keep copies of its pages, so it cannot be saved for offline reading.'));
       article.saved = true;
       article.savedAt = article.savedAt ?? Date.now();
       this.write(profileId, article);
@@ -100,7 +106,8 @@ export class ReaderManager {
 
   setNotes(profileId: string, id: string, notes: string): void {
     const article = this.get(profileId, id);
-    if (!article) throw new Error('This article is no longer open.');
+    const { t } = this.tr();
+    if (!article) throw new Error(t('This article is no longer open.'));
     article.notes = notes.slice(0, READER_LIMITS.notes);
     if (article.saved) this.db.run('UPDATE reader_articles SET notes = ? WHERE profile_id = ? AND id = ?', article.notes, profileId, id);
     this.remember(profileId, article);
