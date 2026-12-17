@@ -1,7 +1,12 @@
 /**
  * Theme engine data. A theme is a small set of design tokens. The renderer turns the active
  * theme (plus the user's appearance overrides) into CSS custom properties.
+ *
+ * Built-in theme names are marked with msg() and shown through themeLabel(), so they follow the
+ * interface language. Tokyo Night, Nord and Windows Fluent are names of well-known colour schemes
+ * and stay as they are. The names of the user's own themes are never translated.
  */
+import { msg } from './i18n';
 
 export interface ThemeColors {
   /** Window background base colour, shown under the glass panels. */
@@ -87,10 +92,10 @@ function theme(
 }
 
 export const BUILT_IN_THEMES: Theme[] = [
-  theme('liquid-glass', 'Liquid Glass', 'system', {}, {}, { opacity: 0.5, blur: 36, saturation: 1.8 }, 16),
+  theme('liquid-glass', msg('Liquid Glass'), 'system', {}, {}, { opacity: 0.5, blur: 36, saturation: 1.8 }, 16),
   theme(
     'midnight-black',
-    'Midnight Black',
+    msg('Midnight Black'),
     'dark',
     {
       base: '#05060a',
@@ -103,7 +108,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   ),
   theme(
     'pure-white',
-    'Pure White',
+    msg('Pure White'),
     'light',
     {},
     {
@@ -115,7 +120,7 @@ export const BUILT_IN_THEMES: Theme[] = [
     },
     { opacity: 0.82, blur: 20, saturation: 1.2 },
   ),
-  theme('aurora', 'Aurora', 'dark', {
+  theme('aurora', msg('Aurora'), 'dark', {
     base: '#06121a',
     gradient: ['#00c9a7', '#845ec2', '#0081cf'],
     surface: 'rgba(8, 24, 32, 0.55)',
@@ -123,7 +128,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   }, {}),
   theme(
     'cyberpunk',
-    'Cyberpunk',
+    msg('Cyberpunk'),
     'dark',
     {
       base: '#0d0221',
@@ -140,7 +145,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   ),
   theme(
     'oled-black',
-    'OLED Black',
+    msg('OLED Black'),
     'dark',
     {
       base: '#000000',
@@ -156,7 +161,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   ),
   theme(
     'macos',
-    'macOS Style',
+    msg('macOS Style'),
     'system',
     { base: '#1e1e1e', gradient: ['#2c2c2e', '#1c1c1e', '#3a3a3c'], accent: '#0a84ff', accentText: '#ffffff' },
     { base: '#f5f5f7', gradient: ['#ffffff', '#f2f2f7', '#e5e5ea'], accent: '#007aff' },
@@ -203,15 +208,15 @@ export const BUILT_IN_THEMES: Theme[] = [
   }),
   theme(
     'minimal',
-    'Minimal',
+    msg('Minimal'),
     'system',
     { gradient: ['#111111', '#111111', '#111111'], surface: 'rgba(17, 17, 17, 0.96)', accent: '#e5e5e5', accentText: '#111111' },
     { gradient: ['#fafafa', '#fafafa', '#fafafa'], surface: 'rgba(250, 250, 250, 0.96)', accent: '#171717' },
     { opacity: 0.96, blur: 0, saturation: 1 },
     8,
   ),
-  theme('system', 'System Adaptive', 'system', {}, {}, { opacity: 0.6, blur: 28, saturation: 1.5 }),
-  theme('ocean', 'Ocean', 'system', {
+  theme('system', msg('System Adaptive'), 'system', {}, {}, { opacity: 0.6, blur: 28, saturation: 1.5 }),
+  theme('ocean', msg('Ocean'), 'system', {
     base: '#04141f',
     gradient: ['#0b3d5c', '#05668d', '#022b3a'],
     surface: 'rgba(5, 28, 42, 0.62)',
@@ -226,7 +231,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   }),
   theme(
     'graphite',
-    'Graphite',
+    msg('Graphite'),
     'dark',
     {
       base: '#151618',
@@ -242,7 +247,7 @@ export const BUILT_IN_THEMES: Theme[] = [
     { opacity: 0.82, blur: 16, saturation: 1.05 },
     10,
   ),
-  theme('emerald', 'Emerald', 'system', {
+  theme('emerald', msg('Emerald'), 'system', {
     base: '#04150f',
     gradient: ['#064e3b', '#065f46', '#022c22'],
     surface: 'rgba(4, 32, 24, 0.62)',
@@ -257,7 +262,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   }),
   theme(
     'frost',
-    'Frost',
+    msg('Frost'),
     'light',
     {},
     {
@@ -271,7 +276,7 @@ export const BUILT_IN_THEMES: Theme[] = [
     { opacity: 0.55, blur: 40, saturation: 1.4 },
     16,
   ),
-  theme('sunset', 'Sunset', 'dark', {
+  theme('sunset', msg('Sunset'), 'dark', {
     base: '#1a0b14',
     gradient: ['#ff7e5f', '#a8336b', '#2b1055'],
     surface: 'rgba(36, 12, 30, 0.6)',
@@ -282,7 +287,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   }, {}),
   theme(
     'monochrome',
-    'Monochrome',
+    msg('Monochrome'),
     'system',
     {
       base: '#0a0a0a',
@@ -312,7 +317,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   ),
   theme(
     'paper',
-    'Paper',
+    msg('Paper'),
     'light',
     {},
     {
@@ -331,7 +336,7 @@ export const BUILT_IN_THEMES: Theme[] = [
   ),
   theme(
     'liquid-crystal',
-    'Liquid Crystal',
+    msg('Liquid Crystal'),
     'system',
     {
       base: '#090b14',
@@ -352,6 +357,11 @@ export const BUILT_IN_THEMES: Theme[] = [
     20,
   ),
 ];
+
+/** The name to show: a built-in theme's name in the interface language, the user's own theme's name as typed. */
+export function themeLabel(theme: Theme, t: (text: string) => string): string {
+  return theme.builtIn ? t(theme.name) : theme.name;
+}
 
 /** Groups for the theme gallery. */
 export type ThemeKind = 'dark' | 'light' | 'both';
