@@ -1,10 +1,12 @@
 name: Windows installer
 
 # Builds the Windows setup wizard (NSIS, x64) and keeps it as a workflow artifact on the run's
-# page. Nothing is published and nothing is signed. Starts when a tag named win-installer-*
-# is pushed (a tag works from any branch), or by hand once this file is on the default branch.
+# page. Nothing is published and nothing is signed. Starts when a branch named installer/...
+# or a tag named win-installer-* is pushed (either works from any commit), or by hand once this
+# file is on the default branch. Point installer/windows at the commit to build and push it.
 on:
   push:
+    branches: ['installer/**']
     tags: ['win-installer-*']
   workflow_dispatch:
 
