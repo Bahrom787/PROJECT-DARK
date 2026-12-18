@@ -372,4 +372,9 @@ export const ai: Dictionary = {
     'Сертификату {host} нет доверия, поэтому Aether не стал подключаться. Aether никогда не пропускает проверку сертификатов.',
   'This computer is offline.': 'Этот компьютер не подключён к сети.',
   'The request failed.': 'Запрос не выполнен.',
+  '{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    'У {name} нет API моделей по адресу {baseUrl}: сервер ответил, но не списком моделей. Проверьте адрес (для LM Studio это обычно http://127.0.0.1:1234/v1).',
+  '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    'У {name} нет API чата по адресу {baseUrl}: сервер ответил, но без ответа модели. Проверьте адрес (для LM Studio это обычно http://127.0.0.1:1234/v1).',
+  '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} вернул пустой ответ. Попробуйте ещё раз или проверьте модель в {name}.',
 };

@@ -14,6 +14,8 @@ let server: Server;
 let base = '';
 let requireToken = false;
 let nativeApi = true;
+/** Answer unknown addresses like LM Studio does: status 200 with an error message. */
+let unknownAs200 = false;
 const bodies: Record<string, unknown>[] = [];
 
 const sse = (res: ServerResponse, payloads: unknown[]) => {
@@ -74,6 +76,13 @@ beforeAll(async () => {
         res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Unrecognized request argument: stream_options' }));
         return;
       }
+      if (model === 'silent') {
+        // A real stream that carries no text.
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        sse(res, [{ choices: [{ delta: {}, finish_reason: 'stop' }] }, '[DONE]']);
+        res.end();
+        return;
+      }
       if (model === 'slow-first') {
         setTimeout(() => {
           if (!res.destroyed) res.writeHead(200, { 'content-type': 'text/event-stream' }).end('data: [DONE]\n\n');
@@ -100,6 +109,11 @@ beforeAll(async () => {
       res.end();
       return;
     }
+    if (unknownAs200) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: `Unexpected endpoint or method. (${req.method} ${req.url})` }));
+      return;
+    }
     res.writeHead(404).end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -114,6 +128,7 @@ afterAll(() => {
 beforeEach(() => {
   requireToken = false;
   nativeApi = true;
+  unknownAs200 = false;
   bodies.length = 0;
 });
 
@@ -325,5 +340,40 @@ describe('watching', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(calls).toBe(before);
     client.dispose();
+  });
+});
+
+describe('server address without /v1', () => {
+  it('adds /v1 once to an LM Studio address typed without it, for the model list and for chat', async () => {
+    unknownAs200 = true;
+    const root = base.replace(/\/v1$/, '');
+    for (const typed of [root, `${root}/`]) {
+      const { client, textOf } = setup({ baseUrl: typed });
+      const status = await client.check('lm');
+      expect(status.state).toBe('online');
+      await client.chat({ requestId: 'v', providerId: 'lm', messages: user('Hi') });
+      expect(textOf('v')).toBe('Hello');
+    }
+    // An address that already ends in /v1 is not given a second one.
+    const { client, textOf } = setup({ baseUrl: base });
+    await client.chat({ requestId: 'w', providerId: 'lm', messages: user('Hi') });
+    expect(textOf('w')).toBe('Hello');
+  });
+  it('explains an address with no API instead of showing a blank answer or "connected"', async () => {
+    unknownAs200 = true;
+    const wrong = base.replace(/\/v1$/, '/api');
+    const { client, of } = setup({ baseUrl: wrong });
+    const status = await client.check('lm');
+    expect(status.state).toBe('error');
+    expect(status.code).toBe('bad-address');
+    expect(status.message).toMatch(/1234\/v1.*Unexpected endpoint/s);
+    await client.chat({ requestId: 'x', providerId: 'lm', messages: user('Hi') });
+    expect(of('x').some((e) => e.type === 'delta')).toBe(false);
+    expect(of('x').at(-1)).toMatchObject({ type: 'error', code: 'bad-address' });
+  });
+  it('reports an empty answer as an error', async () => {
+    const { client, of } = setup({ model: 'silent' });
+    await client.chat({ requestId: 's', providerId: 'lm', messages: user('Hi') });
+    expect(of('s').at(-1)).toMatchObject({ type: 'error', code: 'empty-response' });
   });
 });

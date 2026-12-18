@@ -352,4 +352,9 @@ export const ai: Dictionary = {
     '{host} sertifikati ishonchli emas, shuning uchun Aether ulanmadi. Aether sertifikat tekshiruvini hech qachon oʻtkazib yubormaydi.',
   'This computer is offline.': 'Bu kompyuter tarmoqqa ulanmagan.',
   'The request failed.': 'Soʻrov bajarilmadi.',
+  '{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    '{name} da {baseUrl} manzilida modellar API yoʻq: server javob berdi, lekin modellar roʻyxati bilan emas. Manzilni tekshiring (LM Studio uchun odatda http://127.0.0.1:1234/v1).',
+  '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    '{name} da {baseUrl} manzilida chat API yoʻq: server javob berdi, lekin model javobisiz. Manzilni tekshiring (LM Studio uchun odatda http://127.0.0.1:1234/v1).',
+  '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} boʻsh javob qaytardi. Yana urinib koʻring yoki {name} dagi modelni tekshiring.',
 };

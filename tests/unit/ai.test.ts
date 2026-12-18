@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyHttpError, classifyNetworkError, errorBodyText } from '../../src/main/ai/errors';
 import {
+  apiBaseUrl,
   buildChatRequest,
   buildModelsRequest,
   fitToContext,
@@ -136,5 +137,21 @@ describe('parameters', () => {
       { id: 'b' },
     ]);
     expect(parseLmStudioModels('<html>')).toEqual([]);
+  });
+});
+
+describe('API address', () => {
+  it('adds /v1 once to an OpenAI-style address that has no path', () => {
+    expect(apiBaseUrl('lmstudio', 'http://127.0.0.1:1234')).toBe('http://127.0.0.1:1234/v1');
+    expect(apiBaseUrl('lmstudio', 'http://127.0.0.1:1234/')).toBe('http://127.0.0.1:1234/v1');
+    expect(apiBaseUrl('lmstudio', 'http://127.0.0.1:1234/v1')).toBe('http://127.0.0.1:1234/v1');
+    expect(apiBaseUrl('openai-compatible', 'https://pc.tailnet.ts.net')).toBe('https://pc.tailnet.ts.net/v1');
+    expect(apiBaseUrl('ollama', 'http://127.0.0.1:11434/v1/')).toBe('http://127.0.0.1:11434/v1');
+    // A path the user typed is kept, and other kinds are left alone.
+    expect(apiBaseUrl('openai-compatible', 'https://host/llm/v2')).toBe('https://host/llm/v2');
+    expect(apiBaseUrl('openrouter', 'https://openrouter.ai/api/v1')).toBe('https://openrouter.ai/api/v1');
+    expect(apiBaseUrl('anthropic', 'https://api.anthropic.com')).toBe('https://api.anthropic.com');
+    expect(buildChatRequest('lmstudio', 'http://127.0.0.1:1234', null, 'm', [{ role: 'user', content: 'Hi' }]).url).toBe('http://127.0.0.1:1234/v1/chat/completions');
+    expect(buildModelsRequest('lmstudio', 'http://127.0.0.1:1234', null).url).toBe('http://127.0.0.1:1234/v1/models');
   });
 });

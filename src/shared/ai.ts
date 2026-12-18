@@ -69,6 +69,7 @@ export type AiErrorCode =
   | 'out-of-memory'
   | 'context-overflow'
   | 'bad-address'
+  | 'empty-response'
   | 'rate-limited'
   | 'server'
   | 'unknown';

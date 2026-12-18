@@ -11,12 +11,13 @@ import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
-import { AiError, classifyHttpError, classifyMessage, classifyNetworkError, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
+import { AiError, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
   buildChatRequest,
   buildLmStudioModelsRequest,
   buildModelsRequest,
   fitToContext,
+  isModelList,
   isOpenAiStyle,
   mergeModelInfo,
   parseLmStudioModels,
@@ -136,7 +137,15 @@ export class AiClient {
       const response = await this.request(buildModelsRequest(provider.kind, provider.baseUrl, key), timeoutMs, ctx);
       const latencyMs = this.now() - started;
       if (!response.ok) throw classifyHttpError(response.status, await response.text().catch(() => ''), ctx);
-      const ids = parseModels(provider.kind, await response.json());
+      const body = await response.text().catch(() => '');
+      let json: unknown = null;
+      try {
+        json = JSON.parse(body);
+      } catch {
+        // Not JSON: reported below as an address with no API.
+      }
+      if (!isModelList(provider.kind, json)) throw this.notAnApi(body, ctx, 'models');
+      const ids = parseModels(provider.kind, json);
       const extra = await details;
       const models = extra ? mergeModelInfo(ids, extra) : mergeModelInfo(ids, []);
       return this.setStatus({
@@ -162,6 +171,20 @@ export class AiClient {
       const state = e.code === 'unauthorized' ? 'unauthorized' : e.code === 'unreachable' || e.code === 'timeout' || e.code === 'not-found-host' ? 'offline' : 'error';
       return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message });
     }
+  }
+
+  /**
+   * A server answered 200, but not as the API: usually the address is missing /v1 or points
+   * somewhere else. The server's own words, if any, are added as they are.
+   */
+  private notAnApi(body: string, ctx: ErrorContext, what: 'models' | 'chat'): AiError {
+    const { t } = this.tr();
+    const said = errorBodyText(body);
+    const text =
+      what === 'models'
+        ? t('{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).', { name: ctx.name, baseUrl: ctx.baseUrl })
+        : t('{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).', { name: ctx.name, baseUrl: ctx.baseUrl });
+    return new AiError('bad-address', said ? `${text} (${said})` : text);
   }
 
   /** LM Studio's REST API is optional extra detail; older versions do not have it. */
@@ -380,10 +403,14 @@ export class AiClient {
           if (part.done) finished = true;
         }
       }
-      if (firstTokenAt === undefined && !raw.includes('data:')) {
-        // Not a stream at all: some servers answer an error as a plain JSON body with status 200.
-        const fromBody = classifyMessage(raw, ctx);
-        if (fromBody) throw fromBody;
+      if (firstTokenAt === undefined) {
+        if (!raw.includes('data:')) {
+          // Not a stream at all: some servers answer an error as a plain JSON body with status 200
+          // (LM Studio does at an address without /v1). Say so instead of showing a blank answer.
+          throw classifyMessage(errorBodyText(raw) || raw, ctx) ?? this.notAnApi(raw, ctx, 'chat');
+        }
+        // A real stream that carried no text at all.
+        throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
       }
       this.deps.emit({ requestId, type: 'done', stats: stats('done') });
     } catch (error) {

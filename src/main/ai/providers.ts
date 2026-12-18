@@ -42,6 +42,25 @@ function trimSlash(s: string): string {
   return s.replace(/\/+$/, '');
 }
 
+/**
+ * Where an OpenAI-style server keeps its API. LM Studio, Ollama, vLLM, llama.cpp and OpenAI all
+ * serve it under /v1, but LM Studio shows its address without it ("http://127.0.0.1:1234"), and
+ * at /chat/completions it answers 200 with no reply. So an address with no path gets /v1 added,
+ * once; an address that has a path is used as typed. OpenRouter's API is under /api/v1, so its
+ * address is left alone.
+ */
+export function apiBaseUrl(kind: AiProviderKind, baseUrl: string): string {
+  const base = trimSlash(baseUrl);
+  if (!isOpenAiStyle(kind) || kind === 'openrouter') return base;
+  try {
+    const url = new URL(base);
+    if (url.pathname === '/' || url.pathname === '') return `${base}/v1`;
+  } catch {
+    // validateBaseUrl reports addresses that are not valid.
+  }
+  return base;
+}
+
 export interface ChatOptions {
   params?: Partial<AiParams>;
   /** Ask OpenAI-style servers for token counts at the end of the stream. */
@@ -151,7 +170,7 @@ export function buildChatRequest(
   // OpenAI and every OpenAI-compatible server (OpenRouter, Ollama, LM Studio, vLLM...).
   return {
     method: 'POST',
-    url: `${base}/chat/completions`,
+    url: `${apiBaseUrl(kind, base)}/chat/completions`,
     headers: {
       'content-type': 'application/json',
       ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
@@ -228,7 +247,19 @@ export function buildModelsRequest(kind: AiProviderKind, baseUrl: string, apiKey
   if (kind === 'gemini') {
     return { method: 'GET', url: `${base}/v1beta/models?pageSize=200`, headers: apiKey ? { 'x-goog-api-key': apiKey } : {} };
   }
-  return { method: 'GET', url: `${base}/models`, headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {} };
+  return { method: 'GET', url: `${apiBaseUrl(kind, base)}/models`, headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {} };
+}
+
+/**
+ * Whether an answer is a model list at all. Some servers answer 200 at an address that is not
+ * their API (LM Studio does, with an error message), and that must not count as "connected".
+ */
+export function isModelList(kind: AiProviderKind, json: unknown): boolean {
+  if (!json || typeof json !== 'object') return false;
+  const data = json as { data?: unknown; models?: unknown };
+  if (kind === 'gemini') return Array.isArray(data.models);
+  if (kind === 'ollama' && Array.isArray(data.models)) return true;
+  return Array.isArray(data.data);
 }
 
 export function parseModels(kind: AiProviderKind, json: unknown): string[] {
