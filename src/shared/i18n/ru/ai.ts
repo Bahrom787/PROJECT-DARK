@@ -399,4 +399,77 @@ export const ai: Dictionary = {
     'изображения',
   'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
     'Никогда не открывайте порт Magnitude (10100) в интернет. Для другого компьютера включите в Magnitude доступ по сети (Network access) и используйте частную сеть, например Tailscale, с API-ключом Magnitude.',
+  'Attached image {n}':
+    'Прикреплённое изображение {n}',
+  'You can attach up to {count} images to one message.':
+    'К одному сообщению можно прикрепить не больше {count} изображений.',
+  '{file} is too large or not a PNG, JPEG, WebP or GIF image.':
+    '{file} слишком большой или это не изображение PNG, JPEG, WebP или GIF.',
+  '{file}: only text files (code, Markdown, CSV, JSON, logs…) and images (PNG, JPEG, WebP, GIF) can be attached.':
+    '{file}: можно прикреплять только текстовые файлы (код, Markdown, CSV, JSON, журналы…) и изображения (PNG, JPEG, WebP, GIF).',
+  'Images to send':
+    'Изображения для отправки',
+  'Remove image {n}':
+    'Убрать изображение {n}',
+  '{model} does not accept images, according to the server. Choose a model that does, or the Vision mode with one.':
+    'По данным сервера, {model} не принимает изображения. Выберите модель, которая их принимает, или режим Vision с такой моделью.',
+  'This mode uses its own connection or model: {name} · {model}':
+    'У этого режима своё подключение или модель: {name} · {model}',
+  'the server’s model':
+    'модель сервера',
+  'Attach images':
+    'Прикрепить изображения',
+  'Attach images for a model that accepts them (or paste or drop them here)':
+    'Прикрепить изображения для модели, которая их принимает (или вставьте или перетащите их сюда)',
+  'Top K':
+    'Top K',
+  '1 to 1000. Sent only to Magnitude, LM Studio and OpenAI-compatible servers.':
+    'От 1 до 1000. Отправляется только в Magnitude, LM Studio и OpenAI-совместимые серверы.',
+  'For reasoning models that accept it. Not sent to DeepSeek, Ollama, Anthropic or Gemini.':
+    'Для моделей с рассуждением, которые это принимают. Не отправляется в DeepSeek, Ollama, Anthropic и Gemini.',
+  'Reasoning effort':
+    'Глубина рассуждения',
+  'Off asks for the whole answer at once. Speed figures then cover the whole answer.':
+    'Если выключено, ответ приходит целиком. Тогда скорость считается по всему ответу сразу.',
+  'Stream the answer as it is written':
+    'Показывать ответ по мере написания',
+  'GPU offload, Flash Attention, quantization and the number of loaded models are set in the engine itself (LM Studio, Magnitude); the chat API cannot change them, so they are not offered here.':
+    'Выгрузка на GPU, Flash Attention, квантизация и число загруженных моделей настраиваются в самом движке (LM Studio, Magnitude); API чата не может их менять, поэтому здесь их нет.',
+  'Model for each mode':
+    'Модель для каждого режима',
+  'Give a mode its own connection, model and values, for example a small model for Fast and a reasoning model for Deep thinking. Empty fields use the chat’s connection. Nothing switches to a paid service unless you choose it here.':
+    'Задайте режиму своё подключение, модель и значения, например маленькую модель для Fast и модель с рассуждением для Deep thinking. Пустые поля берутся из подключения чата. На платный сервис ничего не переключается, если вы сами не выбрали его здесь.',
+  '{mode}: {field} is out of range.':
+    '{mode}: значение «{field}» вне допустимого диапазона.',
+  'Chat’s connection':
+    'Подключение чата',
+  'Uses the chat’s connection':
+    'Использует подключение чата',
+  'Connection for {mode}':
+    'Подключение для режима {mode}',
+  'Connection’s model':
+    'Модель подключения',
+  'Model for {mode}':
+    'Модель для режима {mode}',
+  'Use the chat’s connection again':
+    'Снова использовать подключение чата',
+  'Most tasks: everyday questions and writing.':
+    'Большинство задач: повседневные вопросы и тексты.',
+  'Fast':
+    'Fast (быстро)',
+  'Short, quick answers. Give it a small model for speed.':
+    'Короткие быстрые ответы. Для скорости назначьте ему маленькую модель.',
+  'Deep thinking':
+    'Deep thinking (глубокое размышление)',
+  'Careful reasoning for hard questions. Slower; works best with a reasoning model.':
+    'Тщательное рассуждение для сложных вопросов. Медленнее; лучше всего с моделью, умеющей рассуждать.',
+  'Math':
+    'Math (математика)',
+  'Step-by-step solutions with formulas, a check of the answer and of the domain.':
+    'Пошаговые решения с формулами, проверкой ответа и ОДЗ.',
+  'Vision':
+    'Vision (изображения)',
+  'Questions about pictures you attach. Needs a model that accepts images.':
+    'Вопросы о прикреплённых изображениях. Нужна модель, которая принимает изображения.',
+  '{n} images': { one: '{n} изображение', few: '{n} изображения', many: '{n} изображений', other: '{n} изображения' },
 };

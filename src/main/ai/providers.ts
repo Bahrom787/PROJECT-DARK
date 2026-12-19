@@ -5,6 +5,7 @@
 import type { AiModelInfo } from '@shared/ai';
 import { msg } from '@shared/i18n';
 import { networkOfHost } from '@shared/network';
+import { isAllowedImageDataUrl, splitDataUrl } from '@shared/ai-images';
 import type { AiChatMessage } from '@shared/ipc';
 import type { AiParams, AiProviderKind } from '@shared/settings';
 
@@ -142,7 +143,12 @@ export function buildChatRequest(
   if (!model) throw new Error('Choose a model for this provider first.');
   if (kind === 'anthropic') {
     const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
-    const chat = messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role, content: m.content }));
+    const chat = messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => {
+        const pictures = imagesOf(m).map(({ mimeType, data }) => ({ type: 'image', source: { type: 'base64', media_type: mimeType, data } }));
+        return { role: m.role, content: pictures.length ? [...pictures, { type: 'text', text: m.content }] : m.content };
+      });
     const sampling: Record<string, unknown> = {};
     // Recent Claude models accept temperature or top_p, not both.
     if (p.temperature != null) sampling['temperature'] = Math.min(1, p.temperature);
@@ -163,7 +169,7 @@ export function buildChatRequest(
     const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
     const contents = messages
       .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+      .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [...imagesOf(m).map((img) => ({ inlineData: img })), { text: m.content }] }));
     const modelPath = model.startsWith('models/') ? model : `models/${model}`;
     return {
       method: 'POST',
@@ -187,11 +193,29 @@ export function buildChatRequest(
     },
     body: JSON.stringify({
       model,
-      messages,
-      stream: true,
-      ...(options.includeUsage ? { stream_options: { include_usage: true } } : {}),
+      messages: messages.map(openAiMessage),
+      stream: p.stream !== false,
+      ...(options.includeUsage && p.stream !== false ? { stream_options: { include_usage: true } } : {}),
       ...openAiParams(kind, p),
     }),
+  };
+}
+
+/** Checked pictures of a message; anything that is not an allowed data: URL is left out. */
+function imagesOf(m: AiChatMessage): { mimeType: string; data: string }[] {
+  return (m.images ?? []).flatMap((url) => {
+    const part = isAllowedImageDataUrl(url) ? splitDataUrl(url) : null;
+    return part ? [part] : [];
+  });
+}
+
+/** OpenAI's message format: plain text, or text and image parts for models that accept images. */
+function openAiMessage(m: AiChatMessage): Record<string, unknown> {
+  const pictures = imagesOf(m);
+  if (!pictures.length) return { role: m.role, content: m.content };
+  return {
+    role: m.role,
+    content: [{ type: 'text', text: m.content }, ...pictures.map(({ mimeType, data }) => ({ type: 'image_url', image_url: { url: `data:${mimeType};base64,${data}` } }))],
   };
 }
 
@@ -446,4 +470,27 @@ export class SseParser {
     }
     return events;
   }
+}
+
+/** A whole (not streamed) OpenAI-style answer: choices[0].message, usage and timings. */
+export function parseCompletion(body: string): StreamPart | null {
+  let json: Record<string, unknown>;
+  try {
+    json = JSON.parse(body) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const choice = (json['choices'] as { message?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }; finish_reason?: unknown }[] | undefined)?.[0];
+  if (!choice?.message) return null;
+  const text = typeof choice.message.content === 'string' ? choice.message.content : '';
+  const reasoning = choice.message.reasoning_content ?? choice.message.reasoning;
+  const usage = json['usage'] as { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  const timings = parseTimings(json['timings']);
+  return {
+    text,
+    ...(typeof reasoning === 'string' && reasoning ? { reasoning } : {}),
+    ...(usage ? { usage: { promptTokens: count(usage.prompt_tokens), completionTokens: count(usage.completion_tokens) } } : {}),
+    ...(typeof choice.finish_reason === 'string' ? { finishReason: choice.finish_reason } : {}),
+    ...(timings ? { timings } : {}),
+  };
 }

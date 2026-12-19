@@ -9,7 +9,7 @@ import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
 import type { ReaderArticle, ReaderArticleSummary } from './reader';
 import type { BackupPartId, BackupPreview, BackupRestoreResult } from './backup';
-import type { Settings, SettingsPatch } from './settings';
+import type { AiParams, Settings, SettingsPatch } from './settings';
 import type { TabTextMatch } from './tab-search';
 import type {
   A11yIssue,
@@ -56,6 +56,8 @@ export interface CreateTabOptions {
 export interface AiChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  /** Pictures for models that accept images, as data: URLs (see shared/ai-images.ts). */
+  images?: string[];
 }
 
 export interface AiChatRequest {
@@ -64,6 +66,10 @@ export interface AiChatRequest {
   messages: AiChatMessage[];
   /** The mode's temperature; overrides the connection's for this request. */
   temperature?: number | null;
+  /** The mode's model on this connection; empty or missing uses the connection's model. */
+  model?: string;
+  /** The mode's sampling values; they replace the connection's for this request. */
+  params?: Partial<AiParams>;
 }
 
 export type AiStreamEvent =

@@ -2,7 +2,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { BUILT_IN_MODES, allModes } from '@shared/ai-modes';
-import { aiParamsSchema, type AiCustomMode, type AiParams, type AiProviderConfig } from '@shared/settings';
+import { aiParamsSchema, type AiCustomMode, type AiModeSettings, type AiParams, type AiProviderConfig, type AiProviderKind } from '@shared/settings';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { useCore } from '@common/store';
@@ -14,12 +14,16 @@ import { Field, Section, Select, Toggle } from '@common/ui';
  */
 export const SUGGESTED_LOCAL_30B: Partial<AiParams> = { contextLength: 8192, temperature: 0.3, maxTokens: 2048 };
 
-type NumberField = 'temperature' | 'maxTokens' | 'topP' | 'contextLength' | 'seed' | 'repeatPenalty';
+type NumberField = 'temperature' | 'maxTokens' | 'topP' | 'topK' | 'contextLength' | 'seed' | 'repeatPenalty';
 
-const NUMBER_FIELDS: { field: NumberField; label: string; hint: string; step: number; integer?: boolean; lmOnly?: boolean }[] = [
+/** Servers that accept top_k (see providers.ts openAiParams). */
+const TOP_K_KINDS: readonly AiProviderKind[] = ['lmstudio', 'magnitude', 'openai-compatible'];
+
+const NUMBER_FIELDS: { field: NumberField; label: string; hint: string; step: number; integer?: boolean; lmOnly?: boolean; topK?: boolean }[] = [
   { field: 'temperature', label: msg('Temperature'), hint: msg('0 to 2. Lower is steadier; empty uses the server’s default.'), step: 0.05 },
   { field: 'maxTokens', label: msg('Max tokens in an answer'), hint: msg('Empty lets the server decide.'), step: 1, integer: true },
   { field: 'topP', label: msg('Top P'), hint: msg('0 to 1. Empty uses the server’s default.'), step: 0.05 },
+  { field: 'topK', label: msg('Top K'), hint: msg('1 to 1000. Sent only to Magnitude, LM Studio and OpenAI-compatible servers.'), step: 1, integer: true, topK: true },
   {
     field: 'contextLength',
     label: msg('Context to fit into (tokens)'),
@@ -49,12 +53,14 @@ export function ModelParameters({ provider, onChange }: { provider: AiProviderCo
     return true;
   };
   const supportsRepeat = provider.kind === 'lmstudio' || provider.kind === 'openai-compatible';
+  const supportsTopK = TOP_K_KINDS.includes(provider.kind);
+  const openAiStyle = provider.kind !== 'anthropic' && provider.kind !== 'gemini';
   return (
     <details className="text-xs">
       <summary className="cursor-pointer text-muted">{t('Model parameters')}</summary>
       <div className="flex flex-col gap-2 pt-2" key={JSON.stringify(p)}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-          {NUMBER_FIELDS.filter((f) => !f.lmOnly || supportsRepeat).map((f) => (
+          {NUMBER_FIELDS.filter((f) => (!f.lmOnly || supportsRepeat) && (!f.topK || supportsTopK)).map((f) => (
             <label key={f.field} className="flex flex-col gap-1" title={t(f.hint)}>
               <span className="text-muted">{t(f.label)}</span>
               <input
@@ -91,6 +97,28 @@ export function ModelParameters({ provider, onChange }: { provider: AiProviderCo
             />
           </label>
         </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+          <label className="flex flex-col gap-1" title={t('For reasoning models that accept it. Not sent to DeepSeek, Ollama, Anthropic or Gemini.')}>
+            <span className="text-muted">{t('Reasoning effort')}</span>
+            <select
+              className="ae-input !h-8"
+              value={p.reasoningEffort ?? ''}
+              aria-label={t('Reasoning effort')}
+              onChange={(e) => apply({ reasoningEffort: (e.target.value || null) as AiParams['reasoningEffort'] })}
+            >
+              <option value="">{t('Default')}</option>
+              <option value="low">{t('Low')}</option>
+              <option value="medium">{t('Medium')}</option>
+              <option value="high">{t('High')}</option>
+            </select>
+          </label>
+          {openAiStyle ? (
+            <label className="flex items-center gap-2 mt-5" title={t('Off asks for the whole answer at once. Speed figures then cover the whole answer.')}>
+              <input type="checkbox" checked={p.stream !== false} onChange={(e) => apply({ stream: e.target.checked ? null : false })} />
+              <span>{t('Stream the answer as it is written')}</span>
+            </label>
+          ) : null}
+        </div>
         <label className="flex flex-col gap-1">
           <span className="text-muted">{t('System prompt for this connection (added to every request, after the mode’s instructions)')}</span>
           <textarea
@@ -102,7 +130,7 @@ export function ModelParameters({ provider, onChange }: { provider: AiProviderCo
           />
         </label>
         <p className="text-muted">
-          {t('GPU offload, quantization and the number of loaded models are set in LM Studio itself; the chat API cannot change them, so they are not offered here.')}
+          {t('GPU offload, Flash Attention, quantization and the number of loaded models are set in the engine itself (LM Studio, Magnitude); the chat API cannot change them, so they are not offered here.')}
         </p>
         <div className="flex flex-wrap gap-2 items-center">
           <button className="ae-btn subtle !h-7" onClick={() => apply(SUGGESTED_LOCAL_30B)} title={t('Context 8,192 tokens, temperature 0.3, answers up to 2,048 tokens')}>
@@ -218,6 +246,131 @@ export function AiModesSettings() {
           }}
         />
       ))}
+    </Section>
+  );
+}
+
+const MODE_NUMBERS: { field: 'temperature' | 'topP' | 'topK' | 'maxTokens' | 'contextLength'; label: string; step: number; integer?: boolean }[] = [
+  { field: 'temperature', label: msg('Temperature'), step: 0.05 },
+  { field: 'topP', label: msg('Top P'), step: 0.05 },
+  { field: 'topK', label: msg('Top K'), step: 1, integer: true },
+  { field: 'maxTokens', label: msg('Max tokens in an answer'), step: 1, integer: true },
+  { field: 'contextLength', label: msg('Context to fit into (tokens)'), step: 256, integer: true },
+];
+
+/**
+ * Per mode: its own connection, model and sampling values (for example a small fast model for
+ * Fast and a reasoning model for Deep thinking). Empty fields use the chat's connection.
+ */
+export function ModeConnectionsSettings() {
+  const settings = useCore((s) => s.settings);
+  const replace = useCore((s) => s.replaceSection);
+  const { t } = useT();
+  const [error, setError] = useState<string | null>(null);
+  if (!settings) return null;
+  const ai = settings.ai;
+  const modes = allModes(ai.customModes);
+  const save = (id: string, next: AiModeSettings | null) => {
+    const modeSettings = { ...ai.modeSettings };
+    if (next) modeSettings[id] = next;
+    else delete modeSettings[id];
+    void replace('ai', { ...ai, modeSettings });
+  };
+  return (
+    <Section
+      title={t('Model for each mode')}
+      description={t('Give a mode its own connection, model and values, for example a small model for Fast and a reasoning model for Deep thinking. Empty fields use the chat’s connection. Nothing switches to a paid service unless you choose it here.')}
+    >
+      {error ? <div className="text-xs text-[var(--ae-danger)] mb-1">{error}</div> : null}
+      {modes.map((mode) => {
+        const current = ai.modeSettings[mode.id];
+        const value: AiModeSettings = current ?? { providerId: null, model: '', params: {} };
+        const set = (patch: Partial<AiModeSettings>) => {
+          const next = { ...value, ...patch };
+          const empty = !next.providerId && !next.model && Object.values(next.params).every((v) => v === null || v === undefined);
+          save(mode.id, empty ? null : next);
+        };
+        const setParam = (field: keyof AiParams, raw: string, integer?: boolean) => {
+          const v = raw.trim() === '' ? null : integer ? Math.round(Number(raw)) : Number(raw);
+          if (v !== null && !Number.isFinite(v)) return false;
+          const params = { ...value.params, [field]: v };
+          const parsed = aiParamsSchema.partial().safeParse(params);
+          if (!parsed.success) {
+            setError(t('{mode}: {field} is out of range.', { mode: mode.custom ? mode.name : t(mode.name), field: t(MODE_NUMBERS.find((f) => f.field === field)?.label ?? field) }));
+            return false;
+          }
+          setError(null);
+          set({ params: parsed.data });
+          return true;
+        };
+        return (
+          <details key={mode.id} className="py-2 border-b border-ae-border last:border-0 text-xs" open={!!current}>
+            <summary className="cursor-pointer flex items-center gap-2">
+              <span className="font-medium">{mode.custom ? mode.name : t(mode.name)}</span>
+              <span className="text-muted truncate">
+                {current
+                  ? [ai.providers.find((p) => p.id === current.providerId)?.name ?? t('Chat’s connection'), current.model || null].filter(Boolean).join(' · ')
+                  : t('Uses the chat’s connection')}
+              </span>
+            </summary>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2" key={JSON.stringify(value)}>
+              <label className="flex flex-col gap-1">
+                <span className="text-muted">{t('Connection')}</span>
+                <select className="ae-input !h-8" value={value.providerId ?? ''} onChange={(e) => set({ providerId: e.target.value || null, model: '' })} aria-label={t('Connection for {mode}', { mode: mode.custom ? mode.name : t(mode.name) })}>
+                  <option value="">{t('Chat’s connection')}</option>
+                  {ai.providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-muted">{t('Model')}</span>
+                <input
+                  className="ae-input !h-8"
+                  defaultValue={value.model}
+                  placeholder={t('Connection’s model')}
+                  spellCheck={false}
+                  aria-label={t('Model for {mode}', { mode: mode.custom ? mode.name : t(mode.name) })}
+                  onBlur={(e) => e.target.value.trim() !== value.model && set({ model: e.target.value.trim().slice(0, 200) })}
+                />
+              </label>
+              {MODE_NUMBERS.map((f) => (
+                <label key={f.field} className="flex flex-col gap-1">
+                  <span className="text-muted">{t(f.label)}</span>
+                  <input
+                    className="ae-input !h-8"
+                    type="number"
+                    step={f.step}
+                    defaultValue={value.params[f.field] ?? ''}
+                    placeholder={f.field === 'temperature' && mode.temperature !== null ? String(mode.temperature) : t('Default')}
+                    aria-label={`${t(f.label)} (${mode.custom ? mode.name : t(mode.name)})`}
+                    onBlur={(e) => {
+                      if ((value.params[f.field] ?? '') === (e.target.value.trim() === '' ? '' : Number(e.target.value))) return;
+                      if (!setParam(f.field, e.target.value, f.integer)) e.target.value = String(value.params[f.field] ?? '');
+                    }}
+                  />
+                </label>
+              ))}
+              <label className="flex flex-col gap-1">
+                <span className="text-muted">{t('Reasoning effort')}</span>
+                <select className="ae-input !h-8" value={value.params.reasoningEffort ?? ''} onChange={(e) => set({ params: { ...value.params, reasoningEffort: (e.target.value || null) as AiParams['reasoningEffort'] } })}>
+                  <option value="">{t('Default')}</option>
+                  <option value="low">{t('Low')}</option>
+                  <option value="medium">{t('Medium')}</option>
+                  <option value="high">{t('High')}</option>
+                </select>
+              </label>
+            </div>
+            {current ? (
+              <button className="ae-btn subtle !h-7 mt-2" onClick={() => save(mode.id, null)}>
+                {t('Use the chat’s connection again')}
+              </button>
+            ) : null}
+          </details>
+        );
+      })}
     </Section>
   );
 }

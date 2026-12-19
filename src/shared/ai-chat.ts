@@ -10,6 +10,8 @@ export interface ChatMessage {
   /** Context messages show this instead of their content. */
   label?: string;
   context?: 'page' | 'file';
+  /** Pictures sent with this message (data: URLs). Kept for this session only, not saved. */
+  images?: string[];
   /** Reasoning the server streamed separately from the answer. */
   reasoning?: string;
   error?: boolean;

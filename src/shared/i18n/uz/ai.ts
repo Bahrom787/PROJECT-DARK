@@ -379,4 +379,77 @@ export const ai: Dictionary = {
     'rasmlar',
   'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
     'Magnitude portini (10100) hech qachon internetga ochmang. Boshqa kompyuter uchun Magnitude’da tarmoq orqali kirishni (Network access) yoqing va Tailscale kabi xususiy tarmoqdan Magnitude API kaliti bilan foydalaning.',
+  'Attached image {n}':
+    'Biriktirilgan rasm {n}',
+  'You can attach up to {count} images to one message.':
+    'Bitta xabarga ko‘pi bilan {count} ta rasm biriktirish mumkin.',
+  '{file} is too large or not a PNG, JPEG, WebP or GIF image.':
+    '{file} juda katta yoki PNG, JPEG, WebP yoki GIF rasm emas.',
+  '{file}: only text files (code, Markdown, CSV, JSON, logs…) and images (PNG, JPEG, WebP, GIF) can be attached.':
+    '{file}: faqat matnli fayllar (kod, Markdown, CSV, JSON, jurnallar…) va rasmlar (PNG, JPEG, WebP, GIF) biriktirilishi mumkin.',
+  'Images to send':
+    'Yuboriladigan rasmlar',
+  'Remove image {n}':
+    '{n}-rasmni olib tashlash',
+  '{model} does not accept images, according to the server. Choose a model that does, or the Vision mode with one.':
+    'Server ma’lumotiga ko‘ra, {model} rasmlarni qabul qilmaydi. Rasm qabul qiladigan modelni yoki shunday modelli Vision rejimini tanlang.',
+  'This mode uses its own connection or model: {name} · {model}':
+    'Bu rejimning o‘z ulanishi yoki modeli bor: {name} · {model}',
+  'the server’s model':
+    'server modeli',
+  'Attach images':
+    'Rasm biriktirish',
+  'Attach images for a model that accepts them (or paste or drop them here)':
+    'Rasm qabul qiladigan model uchun rasm biriktirish (yoki shu yerga qo‘ying yoki sudrab tashlang)',
+  'Top K':
+    'Top K',
+  '1 to 1000. Sent only to Magnitude, LM Studio and OpenAI-compatible servers.':
+    '1 dan 1000 gacha. Faqat Magnitude, LM Studio va OpenAI bilan mos serverlarga yuboriladi.',
+  'For reasoning models that accept it. Not sent to DeepSeek, Ollama, Anthropic or Gemini.':
+    'Buni qabul qiladigan fikrlovchi modellar uchun. DeepSeek, Ollama, Anthropic va Gemini’ga yuborilmaydi.',
+  'Reasoning effort':
+    'Fikrlash chuqurligi',
+  'Off asks for the whole answer at once. Speed figures then cover the whole answer.':
+    'O‘chirilsa, javob birdaniga to‘liq keladi. Unda tezlik butun javob bo‘yicha hisoblanadi.',
+  'Stream the answer as it is written':
+    'Javobni yozilishi bilan ko‘rsatish',
+  'GPU offload, Flash Attention, quantization and the number of loaded models are set in the engine itself (LM Studio, Magnitude); the chat API cannot change them, so they are not offered here.':
+    'GPU’ga yuklash, Flash Attention, kvantlash va yuklangan modellar soni dvigatelning o‘zida (LM Studio, Magnitude) sozlanadi; chat API ularni o‘zgartira olmaydi, shuning uchun bu yerda yo‘q.',
+  'Model for each mode':
+    'Har bir rejim uchun model',
+  'Give a mode its own connection, model and values, for example a small model for Fast and a reasoning model for Deep thinking. Empty fields use the chat’s connection. Nothing switches to a paid service unless you choose it here.':
+    'Rejimga o‘z ulanishi, modeli va qiymatlarini bering, masalan Fast uchun kichik model va Deep thinking uchun fikrlovchi model. Bo‘sh maydonlar chat ulanishidan olinadi. Bu yerda o‘zingiz tanlamaguningizcha hech narsa pullik xizmatga o‘tmaydi.',
+  '{mode}: {field} is out of range.':
+    '{mode}: «{field}» qiymati ruxsat etilgan oraliqdan tashqarida.',
+  'Chat’s connection':
+    'Chat ulanishi',
+  'Uses the chat’s connection':
+    'Chat ulanishidan foydalanadi',
+  'Connection for {mode}':
+    '{mode} rejimi uchun ulanish',
+  'Connection’s model':
+    'Ulanish modeli',
+  'Model for {mode}':
+    '{mode} rejimi uchun model',
+  'Use the chat’s connection again':
+    'Yana chat ulanishidan foydalanish',
+  'Most tasks: everyday questions and writing.':
+    'Ko‘pchilik vazifalar: kundalik savollar va matnlar.',
+  'Fast':
+    'Fast (tez)',
+  'Short, quick answers. Give it a small model for speed.':
+    'Qisqa va tez javoblar. Tezlik uchun unga kichik model bering.',
+  'Deep thinking':
+    'Deep thinking (chuqur fikrlash)',
+  'Careful reasoning for hard questions. Slower; works best with a reasoning model.':
+    'Qiyin savollar uchun puxta fikrlash. Sekinroq; fikrlovchi model bilan eng yaxshi ishlaydi.',
+  'Math':
+    'Math (matematika)',
+  'Step-by-step solutions with formulas, a check of the answer and of the domain.':
+    'Formulalar bilan bosqichma-bosqich yechim, javob va aniqlanish sohasini tekshirish.',
+  'Vision':
+    'Vision (rasmlar)',
+  'Questions about pictures you attach. Needs a model that accepts images.':
+    'Biriktirilgan rasmlar haqida savollar. Rasm qabul qiladigan model kerak.',
+  '{n} images': '{n} ta rasm',
 };

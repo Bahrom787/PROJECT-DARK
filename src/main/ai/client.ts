@@ -11,11 +11,12 @@ import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
-import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
+import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyCode, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
   buildChatRequest,
   buildLmStudioModelsRequest,
   parseModelDetails,
+  parseCompletion,
   buildModelsRequest,
   fitToContext,
   isModelList,
@@ -350,22 +351,24 @@ export class AiClient {
     };
     try {
       const provider = this.config(providerId);
-      model = provider.model;
+      // A mode may name its own model on this connection.
+      model = request.model?.trim() || provider.model;
       ctx = this.ctx(provider, model);
       if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
       const messages = withSystemPrompt(
-        request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000) })),
+        request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000), ...(m.images?.length ? { images: m.images } : {}) })),
         provider.params.systemPrompt,
       );
       // Keep within the context the user set, or the one LM Studio says the model was loaded with.
       const loadedContext = this.statuses.get(providerId)?.models.find((m) => m.id === model)?.loadedContext;
-      const contextLength = provider.params.contextLength ?? loadedContext ?? null;
-      const fitted = fitToContext(messages, contextLength, provider.params.maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
+      const contextLength = request.params?.contextLength ?? provider.params.contextLength ?? loadedContext ?? null;
+      const maxTokens = request.params?.maxTokens ?? provider.params.maxTokens;
+      const fitted = fitToContext(messages, contextLength, maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
       this.deps.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
 
       const key = this.deps.getKey(provider.id);
-      // A mode may set its own temperature for this request.
-      const params = typeof request.temperature === 'number' ? { ...provider.params, temperature: request.temperature } : provider.params;
+      // A mode may set its own values (temperature, top K...) for this request.
+      const params = { ...provider.params, ...(request.params ?? {}), ...(typeof request.temperature === 'number' ? { temperature: request.temperature } : {}) };
       const send = async (includeUsage: boolean) =>
         this.request(
           buildChatRequest(provider.kind, provider.baseUrl, key, model, fitted.messages, { params, includeUsage }),
@@ -383,6 +386,24 @@ export class AiClient {
         else throw classifyHttpError(response.status, body, ctx);
       }
       if (!response.ok || !response.body) throw classifyHttpError(response.status, await response.text().catch(() => ''), ctx);
+
+      // Streaming turned off: the whole answer arrives as one JSON body (OpenAI-style servers).
+      if (usageOption && params.stream === false) {
+        arm('first-token', Math.max(1, provider.timeouts.firstTokenSec - Math.floor((this.now() - startedAt) / 1000)));
+        const body = await response.text();
+        const whole = parseCompletion(body);
+        if (!whole) throw classifyCode(errorBodyCode(body), ctx) ?? classifyMessage(errorBodyText(body) || body, ctx) ?? this.notAnApi(body, ctx, 'chat');
+        firstTokenAt = this.now();
+        if (whole.reasoning) this.deps.emit({ requestId, type: 'reasoning', text: whole.reasoning });
+        if (!whole.text && !whole.reasoning) throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
+        if (whole.text) this.deps.emit({ requestId, type: 'delta', text: whole.text });
+        promptTokens = whole.usage?.promptTokens;
+        completionTokens = whole.usage?.completionTokens;
+        finishReason = whole.finishReason;
+        timings = whole.timings;
+        this.deps.emit({ requestId, type: 'done', stats: stats('done') });
+        return;
+      }
 
       // The first-token limit counts from when the request was sent.
       arm('first-token', Math.max(1, provider.timeouts.firstTokenSec - Math.floor((this.now() - startedAt) / 1000)));

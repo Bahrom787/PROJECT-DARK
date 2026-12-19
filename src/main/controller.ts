@@ -2,6 +2,7 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
+import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +11,8 @@ import type { CommandId } from '@shared/commands';
 import { COMMAND_IDS, findCommandForInput } from '@shared/commands';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem } from '@shared/types';
-import { appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, settingsSchema, type Settings } from '@shared/settings';
+import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, settingsSchema, type Settings } from '@shared/settings';
+import type { AiChatMessage } from '@shared/ipc';
 import {
   BACKUP_LIMITS,
   BACKUP_PARTS,
@@ -1399,12 +1401,28 @@ export class AetherController {
     router.handle('ai:chat', (sender, request) => {
       if (!Array.isArray(request.messages) || request.messages.length > 200) throw new TypeError('Bad request');
       const temperature = request.temperature === undefined || request.temperature === null ? null : num(request.temperature, 0, 2);
+      // A mode's values are checked against the same limits as a connection's.
+      const params = request.params === undefined ? null : aiParamsSchema.partial().strict().safeParse(request.params);
+      if (params && !params.success) throw new TypeError('Bad parameters');
+      let images = 0;
+      const messages = request.messages.map((m) => {
+        const message: AiChatMessage = { role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) };
+        if (m.images !== undefined) {
+          if (!Array.isArray(m.images) || m.images.length > MAX_IMAGES || !m.images.every(isAllowedImageDataUrl) || message.role !== 'user') throw new TypeError('Bad images');
+          images += m.images.length;
+          if (m.images.length) message.images = m.images;
+        }
+        return message;
+      });
+      if (images > MAX_IMAGES * 2) throw new TypeError('Too many images');
       this.ai.chat(
         {
           requestId: str(request.requestId, 64),
           providerId: str(request.providerId, 64),
-          messages: request.messages.map((m) => ({ role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) })),
+          messages,
           ...(temperature !== null ? { temperature } : {}),
+          ...(request.model ? { model: str(request.model, 200) } : {}),
+          ...(params?.data ? { params: params.data } : {}),
         },
         sender.contents,
       );

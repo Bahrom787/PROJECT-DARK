@@ -39,7 +39,7 @@ import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
-import { AiModesSettings, ModelParameters } from './AiOptions';
+import { AiModesSettings, ModeConnectionsSettings, ModelParameters } from './AiOptions';
 import { formatDate, formatDateTime, formatNumber } from '@shared/i18n/format';
 import { BACKUP_PARTS, type BackupPartId, type BackupPreview, type BackupRestoreResult } from '@shared/backup';
 
@@ -905,6 +905,7 @@ function AiSettings() {
         ))}
       </Section>
       <AiModesSettings />
+      <ModeConnectionsSettings />
     </>
   );
 }
