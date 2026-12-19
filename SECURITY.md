@@ -12,14 +12,15 @@ and your operating system. A small page or extension that shows the problem help
 
 ## Supported versions
 
-Aether is in early development (0.x). Only the latest code on `main` gets fixes.
+Aether 2.0 is not released yet and is unsigned. Only the latest code on `main` gets fixes.
 
 ## Scope
 
 In scope: anything that lets a web page, an extension, a downloaded file or text sent to the AI
 assistant get more access than the security model in [docs/SECURITY.md](docs/SECURITY.md)
-allows, for example reaching IPC channels, reading API keys, bypassing permission prompts or
-escaping Chromium's sandbox through Aether's code.
+allows, for example reaching IPC channels, reading API keys, bypassing permission prompts,
+escaping Chromium's sandbox through Aether's code, script in AI Studio's preview reaching
+Aether, or a sync file from another computer changing more than docs/SYNC.md describes.
 
 Out of scope: bugs in Chromium or Electron themselves (report those upstream), and problems that
 need someone who already controls your computer or your user account.

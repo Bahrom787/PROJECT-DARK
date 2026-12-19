@@ -280,6 +280,8 @@ export interface PerfOverview {
   background: { playing: number; downloads: number };
   /** Minutes before an unused tab sleeps (0: never). */
   sleepAfterMinutes: number;
+  /** Diagnostics: per-tab state kept for tabs that no longer exist (should stay 0). */
+  leakedTabState: number;
 }
 
 export interface CertificateSummary {

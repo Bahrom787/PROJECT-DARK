@@ -125,6 +125,41 @@ Medium, 5% at Low in a separate check). On a computer with working graphics acce
 cost is expected to be far lower, but it has not been measured here: there is no GPU in this
 environment. Run `npm run perf` on the target computer to get real numbers.
 
+## Aether 2.0 (2026-12-19)
+
+Same machine type as above (Linux, 4 cores, 15 GB, Xvfb, no graphics card), effects on Auto,
+5-second idle samples, one run per scenario. Before = commit efe9753 (the code 2.0 started
+from), built with the same `node_modules`, so only Aether's own code differs. After = the end of
+stage 9.
+
+| Scenario | Memory before → after | Aether's main process | Idle CPU before → after | Tab switch (median) |
+|---|---|---|---|---|
+| 1 tab | 590 → 591 MB | 190 → 189 MB | 4.9 → 5.2% | – |
+| 10 tabs | 1463 → 1475 MB | 201 → 202 MB | 8.5 → 8.9% | 22.7 → 21.6 ms |
+| 50 tabs | 5404 → 5393 MB | 245 → 246 MB | 22.0 → 21.5% | 29.2 → 28.6 ms |
+| 10 tabs + assistant + split | 1488 → 1489 MB | 202 → 201 MB | 9.0 → 9.3% | 24.0 → 23.6 ms |
+
+Start-up, three launches: before 983, 616, 713 ms; after 1136, 683, 591 ms (the first launch is
+the cold one). The UI drew 61 frames per second at rest before and after.
+
+**Found and fixed while measuring:** the first 2.0 run showed the main process 37–40 MB larger
+in every scenario. PDF.js (bundled for the assistant's PDF text) was loaded at start. It now
+loads with the first PDF the assistant reads, and the main process is back to its size before
+2.0. The heavy parts of 2.0 (Monaco, about 7.5 MB; JSXGraph and math.js) were already in
+chunks that load only with AI Studio and the Math Tutor.
+
+Reading: within the noise of one run, 2.0 costs the same as before for browsing. Memory Saver
+and Energy Saver lower these numbers when tabs sleep; they were not on during the run.
+
+### Memory Saver and Energy Saver
+
+- **Memory Saver** is the tab-sleeping setting under its own name: Automatic (the mode's value),
+  5 and 15 minutes, 1 and 4 hours, or Never.
+- **Energy Saver** (Off, Battery Saver = only on battery, Always on): effects Low, so the
+  background is still and blur is capped; no tab pictures for the palette; inactive tabs sleep
+  after 10 minutes at most, unless Memory Saver is set to Never. Battery Saver follows "on
+  battery", not a battery percentage, which the main process cannot read.
+
 ## Limits
 
 - No comparison with Chrome, Edge or other browsers has been run.

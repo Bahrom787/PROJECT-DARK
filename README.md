@@ -1,32 +1,38 @@
-# Aether Browser
+# Aether Browser 2.0
 
 A desktop browser for Windows and macOS built on Electron and Chromium, with a Liquid Glass
-interface you can reshape: themes, tab layouts, interface modes, a Bento start page, split view,
-workspaces, a command palette, developer tools, reader mode, a media center and an AI assistant
-that works with a local model in LM Studio or with your own keys for hosted services.
+interface you can reshape and a built-in AI that works with models on your own computer
+(LM Studio, Magnitude, Ollama) or with your own keys for hosted services. Besides browsing it
+has a math tutor with its own answer checker, a code studio, workspaces for study, coding and
+work, and sync between your computers through a folder you already share.
 
-> **Русский.** Aether — настольный браузер на Electron (Chromium) для Windows и macOS. Интерфейс
-> переведён на русский и узбекский (Настройки → Общие → Язык интерфейса). Подключение локальной
-> модели через LM Studio описано в [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md), доступ к
-> домашнему компьютеру с рабочего ноутбука — в [docs/REMOTE_AI_SETUP.md](docs/REMOTE_AI_SETUP.md).
-> Что проверено, а что нет, перечислено в разделе «Status».
+> **Русский.** Aether 2.0 — браузер на Electron (Chromium) для Windows и macOS. Интерфейс на
+> русском, узбекском и английском. Что нового во 2.0: Magnitude и DeepSeek среди AI-провайдеров,
+> режимы AI со своей моделью (Fast, Balanced, Deep thinking, Math, Coding, Vision), центр
+> производительности AI с тестом скорости и правильности, AI Math Tutor с проверкой ответов
+> математическим движком, AI Studio с редактором Monaco, защита набранного текста, Energy и
+> Memory Saver, погода на стартовой странице, синхронизация через общую папку с шифрованием.
+> Как подключить LM Studio: [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md), Magnitude:
+> [docs/MAGNITUDE_SETUP.md](docs/MAGNITUDE_SETUP.md), синхронизация: [docs/SYNC.md](docs/SYNC.md).
+> Что проверено, а что нет, — в разделе «Status».
 
 ![Start page](docs/images/new-tab-en.png)
 
 ## Status
 
-Version 0.1.0, early development. What has been verified, and how:
+Version 2.0.0, not released yet. What has been verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
 | --- | --- | --- |
-| Typecheck, ESLint, 257 unit tests (26 files) | Passing | CI runs the unit tests on Windows and macOS too; that job has not run yet |
-| 48 end-to-end tests in a real Electron window (Playwright + Xvfb) | Passing; one panel test is known to be flaky | Not run |
-| Packaged app starts (`electron-builder --dir`), Electron fuses checked | Yes | Not run on a real machine |
-| NSIS / portable EXE (x64, ARM64), DMG (x64, ARM64, Universal) | — | Built in GitHub Actions for an earlier version (2026-12-16), unsigned; not opened on a real machine |
-| Mica / Acrylic, Snap Layouts, macOS vibrancy and traffic lights | Written against Electron's documented APIs | Not checked on real machines |
+| Typecheck, ESLint, unit tests (Vitest) | Passing: 334 tests in 35 files | CI runs the unit tests on Windows and macOS too; not run for 2.0 (CI is started only by the maintainer) |
+| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 58 tests; on a loaded machine a test can time out now and then | Not run |
+| AI features (providers, Magnitude, modes, benchmark, Math Tutor, AI Studio) | Tested against stand-in servers (Mock API) that speak each provider's protocol | **No real model was run.** Steps to check with your own LM Studio and Magnitude are in [docs/AI_SETUP.md](docs/AI_SETUP.md#checking-with-your-own-models) |
+| Sync between computers | Two simulated computers on a real folder (unit tests); the refusal without a system keyring in the app | Not run on real computers; steps in [docs/SYNC.md](docs/SYNC.md#checking-it-on-your-computers) |
+| Packaged app starts (`electron-builder --dir`), Electron fuses checked | Yes, for 2.0 (run as a normal user: Electron refuses to start as root without turning off the sandbox, which Aether never does) | Not run on a real machine |
+| NSIS / portable EXE (x64, ARM64), DMG (x64, ARM64, Universal) | — | Built in GitHub Actions for an earlier version (2026-12-16), unsigned; not built for 2.0 |
 | Code signing, notarisation, update feed | Not configured on purpose | Needs certificates and a feed from the maintainers |
 
-Electron 45 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
+Electron 45.8 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
 later. Aether does not pin an older, unsupported Electron to reach older systems. Details are
 in [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
@@ -45,10 +51,12 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
 - **Aether Studio** (`aether://studio`): 20 built-in themes plus your own, colours, glass blur
   and transparency, fonts, sizes, animation, backgrounds, six tab layouts, toolbar order, window
   buttons, saved looks, JSON import and export. Changes show live.
-- **Start page:** a Bento grid of movable, resizable widgets (greeting, clock, search, quick
-  links, focus timer, recent sites, to-do, notes, recently closed tabs and more).
-- **Workspaces and profiles:** each workspace has its own tabs, groups, colour, icon and theme,
-  can start from a template, and its tabs can be saved, archived, exported and imported as a
+- **Start page:** a Bento grid of movable, resizable widgets (greeting, clock, weather for a
+  place you type, search, quick links, focus timer, recent sites, to-do, notes, recently closed
+  tabs and more).
+- **Workspaces and profiles:** each workspace has its own tabs, groups, colour, icon, theme, AI
+  connection and mode, new-tab page and tab layout, can start from a template (Personal, Study,
+  Coding, Work, Research...), and its tabs can be saved, archived, exported and imported as a
   tab set. Each profile has its own cookies, storage, cache, history and bookmarks. Moving a tab
   to a workspace with another profile reopens the page in that profile's session, so data does
   not mix.
@@ -65,13 +73,39 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
   mode. Electron covers only part of the Chrome extension APIs, so most Chrome Web Store
   extensions will not work.
 - **AI assistant** in a side panel, on its own page (`aether://ai`) and beside a page in split
-  view: LM Studio, Ollama, any OpenAI-compatible server, OpenRouter, OpenAI, Anthropic and
-  Gemini. Saved chats, modes, Markdown with formulas and code, live connection status, timings
-  and tokens per second. See [docs/AI_SETUP.md](docs/AI_SETUP.md).
+  view: Magnitude, LM Studio, Ollama, OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter
+  and any OpenAI-compatible server, switched inside the chat. Modes with their own connection,
+  model and values (Fast, Balanced, Deep thinking, Math, Coding, Vision and more), pictures for
+  Vision models, saved chats, Markdown with formulas and code, prompt and generation speed
+  measured separately. Local requests never move to a cloud service by themselves. See
+  [docs/AI_SETUP.md](docs/AI_SETUP.md) and [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md).
+- **AI Performance Center and AI Benchmark** (`aether://performance`): measured speed, time to
+  first token, tokens and context of every answer, a history, and a benchmark of 12 tasks
+  (algebra, geometry, logic, code, reading, pictures) whose answers are checked, saved locally.
+  Values the system or the server does not report, such as VRAM, are shown as unavailable.
+- **AI Math Tutor** (`aether://math`): grades 10–11 and SAT topics, hints, explanations,
+  step-by-step solutions, checking your own solution, similar problems, photos of a problem
+  for Vision models, and graphs. Roots, domains, intervals and derivatives are checked by
+  Aether's math engine (math.js in a restricted form), not taken on the model's word; no code
+  from the model is ever run.
+- **AI Studio** (`aether://code`): Monaco editor for HTML, CSS, JavaScript, TypeScript, React,
+  Python, SQL, JSON and Markdown, a sandboxed live preview, an assistant that explains, finds
+  bugs, refactors and generates code; every change is shown side by side before it goes in and
+  can be undone. A local folder opens only when you pick it.
+- **Page assistant:** summaries, terms, translation of a selection, notes, key ideas, tables,
+  comparing pages, questions about the page, flashcards and PDF text, from the page's context
+  menu. You see what will be sent and to which server before it goes.
+- **Sync between computers** through a folder they share (OneDrive, iCloud Drive, Syncthing...):
+  settings, themes, shortcuts, AI modes, bookmarks, workspaces and open tabs, encrypted with your
+  passphrase; AI chats only if you turn that on. No account, no Aether server, no keys or
+  passwords in the files. See [docs/SYNC.md](docs/SYNC.md).
 - **Backup and restore:** settings, themes, shortcuts, AI modes and connections, workspaces and
   bookmarks in one file. API keys never go into the file. Restoring merges and adds; it does
   not delete anything, and the previous settings can be put back.
-- **Performance:** sleeping tabs (never while media plays), Performance / Balanced / Eco modes,
+- **Typed text is not lost silently:** closing a tab, the window or a workspace asks first when a
+  page holds text you typed and did not send, and such a tab is never put to sleep.
+- **Performance:** Memory Saver (sleeping tabs, never while media plays or a download runs),
+  Energy Saver (always or on battery only), Performance / Balanced / Eco modes,
   visual effects quality (Auto picks Low on software graphics), crash recovery, and a
   Performance Center (`aether://performance`). Measurements are in
   [docs/PERFORMANCE.md](docs/PERFORMANCE.md); no claim is made that Aether is faster than other
@@ -134,7 +168,11 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Processes, tabs, storage, IPC, AI |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Connecting a model, keys, privacy |
+| [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | Every AI provider, modes, the benchmark |
 | [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md) | A local model in LM Studio, for example Qwen 30B |
+| [docs/MAGNITUDE_SETUP.md](docs/MAGNITUDE_SETUP.md) | A local model in Magnitude |
+| [docs/SYNC.md](docs/SYNC.md) | Sync between your computers |
+| [docs/AUDIT_2.0.md](docs/AUDIT_2.0.md) | The 2.0 audit: problems found and fixed |
 | [docs/REMOTE_AI_SETUP.md](docs/REMOTE_AI_SETUP.md) | Using the home computer's model from a work laptop |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows and macOS requirements, fuses, signing |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | How performance is measured, and the numbers |
@@ -151,7 +189,9 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 - Most Chrome Web Store extensions do not work; only unpacked extensions load.
 - Nothing has been run on a real Windows or Mac yet (see Status).
 - Installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn.
-- There is no sync between computers. Backups are local files you move yourself.
+- Sync goes through a folder you share; deleting something is not synced (see docs/SYNC.md).
+- No real AI model was run while building 2.0: everything AI was tested against stand-in
+  servers. Check it with your own models as docs/AI_SETUP.md describes.
 
 ## License
 

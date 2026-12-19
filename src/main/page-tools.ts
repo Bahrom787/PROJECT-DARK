@@ -5,7 +5,8 @@
  */
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { MAX_PDF_BYTES, pdfText } from './pdf-text';
+/** Largest PDF that is read, in bytes (pdf-text.ts loads PDF.js only when a PDF is read). */
+const MAX_PDF_BYTES = 30 * 1024 * 1024;
 import { app, nativeImage, type WebContents } from 'electron';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -547,6 +548,8 @@ export class PageTools {
         if (buffer.byteLength > MAX_PDF_BYTES) return null;
         bytes = new Uint8Array(buffer);
       }
+      // PDF.js is about 40 MB of memory once loaded, so it loads with the first PDF, not at start.
+      const { pdfText } = await import('./pdf-text');
       return await pdfText(bytes, maxChars);
     } catch {
       return null;

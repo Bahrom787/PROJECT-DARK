@@ -117,6 +117,7 @@ export class PerformanceManager {
         downloads: this.downloads.activeCount(),
       },
       sleepAfterMinutes: sleepThresholdMinutes(this.settings.get().performance, onBatteryPower()),
+      leakedTabState: this.tabs.leakedEntries(),
     };
   }
 
