@@ -13,6 +13,9 @@ import { formatNumber } from '@shared/i18n/format';
 
 const sec = (ms: number | undefined, { t, locale }: Translator) => (ms === undefined ? '—' : t('{seconds} s', { seconds: decimal(ms / 1000, locale) }));
 
+/** The server's own generation speed when it reports one, else Aether's measurement. */
+const speedOf = (r: AiRequestStats) => r.serverTokensPerSecond ?? r.tokensPerSecond;
+
 function average(values: number[]): number | undefined {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined;
 }
@@ -47,6 +50,12 @@ export function AiMonitor({ status }: { status: AiConnectionStatus | null }) {
   const speed = average(done.map((r) => r.tokensPerSecond).filter((v): v is number => v !== undefined));
   const ttft = average(done.map((r) => r.ttftMs).filter((v): v is number => v !== undefined));
   const errors = recent.filter((r) => r.outcome === 'error').length;
+  const promptSpeed = average(done.map((r) => r.promptTokensPerSecond).filter((v): v is number => v !== undefined));
+  // Share of the model's context the last answered request used, when the server says how long it is.
+  const last = [...done].reverse().find((r) => r.promptTokens !== undefined);
+  const model = last && status?.models.find((m) => m.id === last.model);
+  const context = model ? (model.loadedContext ?? model.maxContext) : undefined;
+  const contextUse = last?.promptTokens !== undefined && context ? Math.min(100, Math.round(((last.promptTokens + (last.completionTokens ?? 0)) / context) * 100)) : undefined;
   return (
     <section className="flex flex-col gap-2 p-3 text-[12px]" aria-label={t('AI performance')}>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -62,6 +71,16 @@ export function AiMonitor({ status }: { status: AiConnectionStatus | null }) {
           label={t('Avg. speed')}
           value={speed !== undefined ? t('{speed} tok/s', { speed: decimal(speed, tr.locale) }) : '—'}
           hint={t('Completion tokens per second, from token counts the server reported.')}
+        />
+        <Figure
+          label={t('Prompt speed (server)')}
+          value={promptSpeed !== undefined ? t('{speed} tok/s', { speed: decimal(promptSpeed, tr.locale) }) : '—'}
+          hint={t('How fast the server read the prompt, as it reports itself. Only some servers (Magnitude, llama.cpp) report it.')}
+        />
+        <Figure
+          label={t('Context used')}
+          value={contextUse !== undefined ? `${contextUse}%` : '—'}
+          hint={t('Tokens of the last request (prompt and answer) as a share of the context the server reports for the model.')}
         />
         <Figure label={t('Errors (recent)')} value={String(errors)} />
       </div>
@@ -89,7 +108,9 @@ export function AiMonitor({ status }: { status: AiConnectionStatus | null }) {
                   <td className="pr-2">
                     {r.promptTokens ?? '—'} / {r.completionTokens ?? '—'}
                   </td>
-                  <td className="pr-2">{r.tokensPerSecond !== undefined ? t('{speed} tok/s', { speed: tr.locale === 'en' ? r.tokensPerSecond : formatNumber(r.tokensPerSecond, tr.locale) }) : '—'}</td>
+                  <td className="pr-2" title={r.serverTokensPerSecond !== undefined ? t('Generation speed reported by the server') : t('Measured by Aether')}>
+                    {speedOf(r) !== undefined ? t('{speed} tok/s', { speed: tr.locale === 'en' ? (speedOf(r) as number) : formatNumber(speedOf(r) as number, tr.locale) }) : '—'}
+                  </td>
                   <td className={r.outcome === 'error' ? 'text-[var(--ae-danger)]' : ''}>{r.outcome === 'error' && r.errorCode ? t('Error ({code})', { code: r.errorCode }) : t(outcomeText[r.outcome])}</td>
                 </tr>
               ))}

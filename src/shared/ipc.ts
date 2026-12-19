@@ -3,7 +3,8 @@
  * handlers and the renderer-side client. Preload scripts only forward channels listed here.
  */
 import type { AiActionId } from './ai-actions';
-import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats } from './ai';
+import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
+import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
@@ -235,6 +236,15 @@ export interface InvokeMap {
   'ai:watch': (providerId: string | null) => void;
   'ai:detectLocal': () => AiDetectedServer[];
   'ai:metrics': () => AiMetrics;
+  /** Figures of earlier requests on this computer (no message text). */
+  'ai:history': () => AiRequestStats[];
+  'ai:clearHistory': () => void;
+  'ai:system': () => AiSystemInfo;
+  /** Starts the AI benchmark on these connections; progress arrives as 'ai:benchmark' events. */
+  'ai:benchmarkRun': (providerIds: string[], categories: BenchmarkCategory[]) => string;
+  'ai:benchmarkCancel': () => void;
+  'ai:benchmarkList': () => BenchmarkRun[];
+  'ai:benchmarkDelete': (id: string) => void;
 
   'chats:list': (query: string) => { chats: ChatSummary[]; folders: ChatFolder[] };
   'chats:get': (id: string) => Chat | null;
@@ -332,6 +342,7 @@ export interface EventMap {
   'download:started': DownloadInfo;
   'ai:stream': AiStreamEvent;
   'ai:status': AiConnectionStatus;
+  'ai:benchmark': { run: BenchmarkRun; done: number; total: number };
   /** Saved chats or folders changed (in any window or page). */
   'chats:changed': true;
   'context:action': ContextAction;
@@ -586,6 +597,13 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ai:watch',
   'ai:detectLocal',
   'ai:metrics',
+  'ai:history',
+  'ai:clearHistory',
+  'ai:system',
+  'ai:benchmarkRun',
+  'ai:benchmarkCancel',
+  'ai:benchmarkList',
+  'ai:benchmarkDelete',
   'ai:chat',
   'ai:cancel',
   'ai:pageContent',
@@ -644,7 +662,7 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'ext:showPanel',
 ];
 
-export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'chats:changed'];
+export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'chats:changed'];
 
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
@@ -749,11 +767,18 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'site:clearCache': ['settings'],
   'ai:listModels': ['ai', 'settings'],
   'ai:encryptionAvailable': ['ai', 'settings'],
-  'ai:check': ['ai', 'newtab', 'settings'],
-  'ai:status': ['ai', 'newtab'],
+  'ai:check': ['ai', 'newtab', 'settings', 'performance'],
+  'ai:status': ['ai', 'newtab', 'performance'],
   'ai:watch': ['ai'],
   'ai:detectLocal': ['ai', 'settings'],
-  'ai:metrics': ['ai'],
+  'ai:metrics': ['ai', 'performance'],
+  'ai:history': ['performance'],
+  'ai:clearHistory': ['performance'],
+  'ai:system': ['performance'],
+  'ai:benchmarkRun': ['performance'],
+  'ai:benchmarkCancel': ['performance'],
+  'ai:benchmarkList': ['performance'],
+  'ai:benchmarkDelete': ['performance'],
   'perf:metrics': ['newtab'],
   'ext:list': ['extensions'],
   'media:pickWallpaper': ['newtab', 'studio'],
@@ -765,7 +790,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
 };
 
 /** Events the extensions panel listens to. */
-export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
+export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

@@ -45,6 +45,17 @@ export interface AiClientDeps {
   now?: () => number;
   /** The interface language for messages the user reads; English when left out. */
   translator?: () => Translator;
+  /** Called with the figures of every finished request (kept as measurement history). */
+  onStats?: (stats: AiRequestStats) => void;
+}
+
+/** The whole outcome of one request, for callers that do not stream (the benchmark). */
+export interface AiCompletion {
+  text: string;
+  reasoning: string;
+  stats?: AiRequestStats;
+  error?: { code: string; message: string };
+  cancelled?: boolean;
 }
 
 /** Re-check delays while a watched server is unreachable, then once a minute while it is up. */
@@ -279,7 +290,7 @@ export class AiClient {
     const previous = this.chains.get(request.providerId);
     if (previous) {
       this.waiting.set(request.requestId, { controller });
-      this.deps.emit({ requestId: request.requestId, type: 'queued', position: [...this.waiting.keys()].length });
+      this.emit({ requestId: request.requestId, type: 'queued', position: [...this.waiting.keys()].length });
     }
     const run = (previous ?? Promise.resolve()).then(async () => {
       this.waiting.delete(request.requestId);
@@ -296,7 +307,39 @@ export class AiClient {
   private record(stats: AiRequestStats): AiRequestStats {
     this.recent.push(stats);
     if (this.recent.length > RECENT_LIMIT) this.recent.shift();
+    this.deps.onStats?.(stats);
     return stats;
+  }
+
+  /** Requests run by complete() report here instead of to a page. */
+  private readonly collectors = new Map<string, (event: AiStreamEvent) => void>();
+
+  private emit(event: AiStreamEvent): void {
+    const collect = this.collectors.get(event.requestId);
+    if (collect) collect(event);
+    else this.deps.emit(event);
+  }
+
+  /** Runs one request to the end and returns its text and figures. */
+  async complete(request: AiChatRequest): Promise<AiCompletion> {
+    const out: AiCompletion = { text: '', reasoning: '' };
+    this.collectors.set(request.requestId, (event) => {
+      if (event.type === 'delta') out.text += event.text;
+      else if (event.type === 'reasoning') out.reasoning += event.text;
+      else if (event.type === 'error') {
+        out.error = { code: event.code ?? 'unknown', message: event.message };
+        if (event.stats) out.stats = event.stats;
+      } else if (event.type === 'done') {
+        if (event.stats) out.stats = event.stats;
+        if (event.cancelled) out.cancelled = true;
+      }
+    });
+    try {
+      await this.chat(request);
+    } finally {
+      this.collectors.delete(request.requestId);
+    }
+    return out;
   }
 
   private async run(request: AiChatRequest, controller: AbortController): Promise<void> {
@@ -333,7 +376,7 @@ export class AiClient {
 
     if (controller.signal.aborted) {
       this.controllers.delete(requestId);
-      this.deps.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
+      this.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
       return;
     }
     this.active++;
@@ -364,7 +407,7 @@ export class AiClient {
       const contextLength = request.params?.contextLength ?? provider.params.contextLength ?? loadedContext ?? null;
       const maxTokens = request.params?.maxTokens ?? provider.params.maxTokens;
       const fitted = fitToContext(messages, contextLength, maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
-      this.deps.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
+      this.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
 
       const key = this.deps.getKey(provider.id);
       // A mode may set its own values (temperature, top K...) for this request.
@@ -394,14 +437,14 @@ export class AiClient {
         const whole = parseCompletion(body);
         if (!whole) throw classifyCode(errorBodyCode(body), ctx) ?? classifyMessage(errorBodyText(body) || body, ctx) ?? this.notAnApi(body, ctx, 'chat');
         firstTokenAt = this.now();
-        if (whole.reasoning) this.deps.emit({ requestId, type: 'reasoning', text: whole.reasoning });
+        if (whole.reasoning) this.emit({ requestId, type: 'reasoning', text: whole.reasoning });
         if (!whole.text && !whole.reasoning) throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
-        if (whole.text) this.deps.emit({ requestId, type: 'delta', text: whole.text });
+        if (whole.text) this.emit({ requestId, type: 'delta', text: whole.text });
         promptTokens = whole.usage?.promptTokens;
         completionTokens = whole.usage?.completionTokens;
         finishReason = whole.finishReason;
         timings = whole.timings;
-        this.deps.emit({ requestId, type: 'done', stats: stats('done') });
+        this.emit({ requestId, type: 'done', stats: stats('done') });
         return;
       }
 
@@ -425,8 +468,8 @@ export class AiClient {
           if (part.text || part.reasoning) {
             if (firstTokenAt === undefined) firstTokenAt = this.now();
             arm('idle', provider.timeouts.idleSec);
-            if (part.reasoning) this.deps.emit({ requestId, type: 'reasoning', text: part.reasoning });
-            if (part.text) this.deps.emit({ requestId, type: 'delta', text: part.text });
+            if (part.reasoning) this.emit({ requestId, type: 'reasoning', text: part.reasoning });
+            if (part.text) this.emit({ requestId, type: 'delta', text: part.text });
           }
           if (part.usage?.promptTokens !== undefined) promptTokens = part.usage.promptTokens;
           else if (part.timings?.promptTokens !== undefined && promptTokens === undefined) promptTokens = part.timings.promptTokens;
@@ -444,17 +487,17 @@ export class AiClient {
         // A real stream that carried no text at all.
         throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
       }
-      this.deps.emit({ requestId, type: 'done', stats: stats('done') });
+      this.emit({ requestId, type: 'done', stats: stats('done') });
     } catch (error) {
       if (timedOut) {
         const limit = timedOut as { phase: TimeoutPhase; seconds: number };
         const e = timeoutError(limit.phase, limit.seconds, ctx);
-        this.deps.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
+        this.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
       } else if (controller.signal.aborted) {
-        this.deps.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
+        this.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
       } else {
         const e = error instanceof AiError ? error : classifyNetworkError(error, ctx);
-        this.deps.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
+        this.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
       }
     } finally {
       if (timer) clearTimeout(timer);

@@ -472,4 +472,101 @@ export const ai: Dictionary = {
   'Questions about pictures you attach. Needs a model that accepts images.':
     'Вопросы о прикреплённых изображениях. Нужна модель, которая принимает изображения.',
   '{n} images': { one: '{n} изображение', few: '{n} изображения', many: '{n} изображений', other: '{n} изображения' },
+  'Prompt speed (server)':
+    'Скорость запроса (сервер)',
+  'How fast the server read the prompt, as it reports itself. Only some servers (Magnitude, llama.cpp) report it.':
+    'Как быстро сервер обработал запрос, по его собственным данным. Это сообщают только некоторые серверы (Magnitude, llama.cpp).',
+  'Context used':
+    'Занято контекста',
+  'Tokens of the last request (prompt and answer) as a share of the context the server reports for the model.':
+    'Токены последнего запроса (запрос и ответ) как доля контекста, который сервер указывает для модели.',
+  'Generation speed reported by the server':
+    'Скорость генерации по данным сервера',
+  'Measured by Aether':
+    'Измерено Aether',
+  'Figures measured by Aether for requests in this session. “Prompt” and “generation” speeds are shown only when the server reports them itself (Magnitude, llama.cpp).':
+    'Показатели, которые Aether измерил для запросов этого сеанса. Скорость обработки запроса и генерации показывается, только если сервер сообщает её сам (Magnitude, llama.cpp).',
+  'What the operating system and Chromium report. The AI server’s own memory and VRAM use are not available through its API, so they are not shown.':
+    'То, что сообщают операционная система и Chromium. Память и VRAM, которые занимает сам AI-сервер, через его API недоступны, поэтому не показываются.',
+  'Memory (RAM)':
+    'Память (RAM)',
+  '{free} free of {total}':
+    'свободно {free} из {total}',
+  'Graphics card':
+    'Видеокарта',
+  'Not reported':
+    'Не сообщается',
+  'VRAM in use':
+    'Занято VRAM',
+  'Not available':
+    'Недоступно',
+  'Measurement history':
+    'История измерений',
+  'Averages per model over the requests saved on this computer (up to 500). Only figures and model names are kept, never what was asked or answered.':
+    'Средние по каждой модели для запросов, сохранённых на этом компьютере (до 500). Хранятся только числа и названия моделей, но не вопросы и ответы.',
+  'Clear history':
+    'Очистить историю',
+  'Requests':
+    'Запросы',
+  'Prompt (server)':
+    'Запрос (сервер)',
+  'Generation (server)':
+    'Генерация (сервер)',
+  'No measurements yet. Ask the assistant something, or run the benchmark below.':
+    'Измерений пока нет. Задайте вопрос ассистенту или запустите бенчмарк ниже.',
+  'AI Benchmark':
+    'AI Benchmark',
+  'The same short tasks with the same settings (temperature 0, up to 1,024 tokens) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.':
+    'Одни и те же короткие задачи с одинаковыми настройками (temperature 0, до 1024 токенов) для каждого подключения, по одному запросу за раз. Каждый ответ сверяется с известным результатом, поэтому рядом со скоростью видна точность. Результаты остаются на этом компьютере.',
+  'Add a connection in Settings → AI assistant first.':
+    'Сначала добавьте подключение в Настройках → AI-ассистент.',
+  'Connections to test':
+    'Подключения для проверки',
+  'no model chosen':
+    'модель не выбрана',
+  'paid':
+    'платно',
+  'Task categories':
+    'Категории задач',
+  'Run benchmark':
+    'Запустить бенчмарк',
+  '{done} of {total} tasks':
+    '{done} из {total} задач',
+  'A paid service is ticked: its requests are billed to your key.':
+    'Отмечен платный сервис: его запросы оплачиваются по вашему ключу.',
+  'Earlier runs:':
+    'Прошлые запуски:',
+  'Delete this run':
+    'Удалить этот запуск',
+  'Connection and model':
+    'Подключение и модель',
+  'Correct':
+    'Верно',
+  '{correct} of {total}':
+    '{correct} из {total}',
+  'stopped before the end':
+    'остановлен до конца',
+  'Wrong':
+    'Неверно',
+  'Skipped: the server says this model does not accept images.':
+    'Пропущено: по данным сервера, модель не принимает изображения.',
+  'Skipped: the server does not say whether this model accepts images.':
+    'Пропущено: сервер не сообщает, принимает ли модель изображения.',
+  'expected: {answer}':
+    'ожидалось: {answer}',
+  'Algebra':
+    'Алгебра',
+  'Geometry':
+    'Геометрия',
+  'Logic':
+    'Логика',
+  'Programming':
+    'Программирование',
+  'Reading comprehension':
+    'Понимание текста',
+  'Images (Vision)':
+    'Изображения (Vision)',
+  'A benchmark is already running.':
+    'Бенчмарк уже запущен.',
+  'Show {n} answers': { one: 'Показать {n} ответ', few: 'Показать {n} ответа', many: 'Показать {n} ответов', other: 'Показать {n} ответа' },
 };

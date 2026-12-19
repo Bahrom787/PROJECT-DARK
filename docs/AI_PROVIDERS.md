@@ -90,3 +90,44 @@ use the AI Benchmark (Performance Center) with the same model family and the sam
   timings, error codes (`tests/unit/ai-client.test.ts`, `tests/unit/magnitude.test.ts`).
 - No real Magnitude, LM Studio or hosted model was run for these tests. Checks with real models
   on your PC are in [AI_SETUP.md](AI_SETUP.md#checking-with-your-own-models).
+
+## Modes and their models
+
+Settings → AI assistant → **Model for each mode** gives each mode its own connection, model and
+values: Fast, Balanced, Deep thinking, Math, Coding, Vision, the translation and study modes and
+your own. A field left empty uses the chat's connection. A suggestion for one 16 GB GPU, to be
+checked with the benchmark, not a measured optimum:
+
+| Mode | Model (example) | Values |
+| --- | --- | --- |
+| Fast | a 4B model (Qwen3-4B-Instruct-2507) | max tokens 512 |
+| Balanced | Qwen3-30B-A3B | context 8192 |
+| Deep thinking | Qwen3-30B-A3B or GPT-OSS-20B | reasoning effort high |
+| Math | Qwen3-30B-A3B | temperature 0.2, context 4096–8192 |
+| Coding | Qwen3-Coder-30B-A3B | temperature 0.3 |
+| Vision | a model the server lists with image input | — |
+
+Use only models your engine lists. Whether a model accepts images is taken from the server
+(Magnitude and OpenRouter say so); for other servers Aether does not guess.
+
+## AI Performance Center and AI Benchmark
+
+`aether://performance` → **AI performance**, **This computer**, **Measurement history** and
+**AI Benchmark**:
+
+- Live figures for recent requests: time to first token, total time, tokens in and out, the
+  server's own prompt and generation speed when it reports them, Aether's own tokens per second,
+  and how much of the model's context the last request used (when the server says how long the
+  context is).
+- RAM total and free, and the graphics card Chromium reports. VRAM use and the AI server's own
+  memory are shown as "not available": neither API reports them.
+- History: up to 500 requests' figures kept on this computer, averaged per model. No text.
+- Benchmark: 12 short tasks with known answers (algebra, geometry, logic, programming by reading
+  code, reading comprehension, and one image task for models that accept images), sent with
+  temperature 0 and at most 1,024 tokens to each chosen connection, one request at a time. Each
+  answer is checked automatically ("Answer: …" line, numbers compared, alternatives such as
+  "5 or 7" count as wrong), and accuracy is shown beside the speeds. Results stay on this
+  computer (the last 30 runs). Paid services are never ticked by default.
+
+To compare Magnitude, LM Studio and Ollama fairly, load the same model family and quant in each,
+unload it in the others (they share the GPU), and run the same categories.

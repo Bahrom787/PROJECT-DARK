@@ -145,6 +145,15 @@ export interface AiRequestStats {
   errorCode?: AiErrorCode;
 }
 
+/** What Aether can learn about the computer for the AI Performance Center. */
+export interface AiSystemInfo {
+  totalMemoryBytes: number;
+  freeMemoryBytes: number;
+  /** The graphics card Chromium reports, if any. Its memory use (VRAM) is not available. */
+  gpu: string | null;
+  platform: string;
+}
+
 export interface AiMetrics {
   active: number;
   queued: number;

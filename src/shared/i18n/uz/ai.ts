@@ -452,4 +452,101 @@ export const ai: Dictionary = {
   'Questions about pictures you attach. Needs a model that accepts images.':
     'Biriktirilgan rasmlar haqida savollar. Rasm qabul qiladigan model kerak.',
   '{n} images': '{n} ta rasm',
+  'Prompt speed (server)':
+    'So‘rov tezligi (server)',
+  'How fast the server read the prompt, as it reports itself. Only some servers (Magnitude, llama.cpp) report it.':
+    'Server so‘rovni qanchalik tez qayta ishlagani, o‘z ma’lumotiga ko‘ra. Buni faqat ayrim serverlar (Magnitude, llama.cpp) bildiradi.',
+  'Context used':
+    'Band kontekst',
+  'Tokens of the last request (prompt and answer) as a share of the context the server reports for the model.':
+    'Oxirgi so‘rov tokenlari (so‘rov va javob) server model uchun ko‘rsatgan kontekstga nisbatan.',
+  'Generation speed reported by the server':
+    'Server bildirgan generatsiya tezligi',
+  'Measured by Aether':
+    'Aether o‘lchagan',
+  'Figures measured by Aether for requests in this session. “Prompt” and “generation” speeds are shown only when the server reports them itself (Magnitude, llama.cpp).':
+    'Aether ushbu seansdagi so‘rovlar uchun o‘lchagan ko‘rsatkichlar. So‘rov va generatsiya tezligi faqat server o‘zi bildirsa ko‘rsatiladi (Magnitude, llama.cpp).',
+  'What the operating system and Chromium report. The AI server’s own memory and VRAM use are not available through its API, so they are not shown.':
+    'Operatsion tizim va Chromium bildirgan ma’lumotlar. AI serverning o‘zi egallagan xotira va VRAM uning API orqali mavjud emas, shuning uchun ko‘rsatilmaydi.',
+  'Memory (RAM)':
+    'Xotira (RAM)',
+  '{free} free of {total}':
+    '{total} dan {free} bo‘sh',
+  'Graphics card':
+    'Videokarta',
+  'Not reported':
+    'Bildirilmagan',
+  'VRAM in use':
+    'Band VRAM',
+  'Not available':
+    'Mavjud emas',
+  'Measurement history':
+    'O‘lchovlar tarixi',
+  'Averages per model over the requests saved on this computer (up to 500). Only figures and model names are kept, never what was asked or answered.':
+    'Ushbu kompyuterda saqlangan so‘rovlar (500 tagacha) bo‘yicha har bir model uchun o‘rtacha qiymatlar. Faqat raqamlar va model nomlari saqlanadi, savol va javoblar emas.',
+  'Clear history':
+    'Tarixni tozalash',
+  'Requests':
+    'So‘rovlar',
+  'Prompt (server)':
+    'So‘rov (server)',
+  'Generation (server)':
+    'Generatsiya (server)',
+  'No measurements yet. Ask the assistant something, or run the benchmark below.':
+    'Hozircha o‘lchovlar yo‘q. Yordamchiga savol bering yoki quyidagi benchmarkni ishga tushiring.',
+  'AI Benchmark':
+    'AI Benchmark',
+  'The same short tasks with the same settings (temperature 0, up to 1,024 tokens) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.':
+    'Har bir ulanish uchun bir xil sozlamalar (temperature 0, 1024 tokengacha) bilan bir xil qisqa vazifalar, bir vaqtda bitta so‘rov. Har bir javob ma’lum natija bilan solishtiriladi, shuning uchun tezlik yonida aniqlik ham ko‘rinadi. Natijalar shu kompyuterda qoladi.',
+  'Add a connection in Settings → AI assistant first.':
+    'Avval Sozlamalar → AI yordamchi bo‘limida ulanish qo‘shing.',
+  'Connections to test':
+    'Tekshiriladigan ulanishlar',
+  'no model chosen':
+    'model tanlanmagan',
+  'paid':
+    'pullik',
+  'Task categories':
+    'Vazifa toifalari',
+  'Run benchmark':
+    'Benchmarkni boshlash',
+  '{done} of {total} tasks':
+    '{total} tadan {done} ta vazifa',
+  'A paid service is ticked: its requests are billed to your key.':
+    'Pullik xizmat belgilangan: uning so‘rovlari kalitingiz hisobidan to‘lanadi.',
+  'Earlier runs:':
+    'Oldingi ishga tushirishlar:',
+  'Delete this run':
+    'Bu ishga tushirishni o‘chirish',
+  'Connection and model':
+    'Ulanish va model',
+  'Correct':
+    'To‘g‘ri',
+  '{correct} of {total}':
+    '{total} tadan {correct}',
+  'stopped before the end':
+    'oxirigacha yetmay to‘xtatilgan',
+  'Wrong':
+    'Noto‘g‘ri',
+  'Skipped: the server says this model does not accept images.':
+    'O‘tkazib yuborildi: server ma’lumotiga ko‘ra, model rasm qabul qilmaydi.',
+  'Skipped: the server does not say whether this model accepts images.':
+    'O‘tkazib yuborildi: server model rasm qabul qilish-qilmasligini bildirmaydi.',
+  'expected: {answer}':
+    'kutilgan: {answer}',
+  'Algebra':
+    'Algebra',
+  'Geometry':
+    'Geometriya',
+  'Logic':
+    'Mantiq',
+  'Programming':
+    'Dasturlash',
+  'Reading comprehension':
+    'Matnni tushunish',
+  'Images (Vision)':
+    'Rasmlar (Vision)',
+  'A benchmark is already running.':
+    'Benchmark allaqachon ishlamoqda.',
+  'Show {n} answers': '{n} ta javobni ko‘rsatish',
 };

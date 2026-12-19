@@ -6,8 +6,11 @@
  * connection's address changes, the key is not sent until the user enters it again.
  * Page text is only read when the user explicitly asks for it (the UI asks first).
  */
-import { net, safeStorage, type WebContents } from 'electron';
-import type { AiConnectionStatus, AiDetectedServer, AiMetrics } from '@shared/ai';
+import { app, net, safeStorage, type WebContents } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { freemem, totalmem } from 'node:os';
+import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiRequestStats, AiSystemInfo } from '@shared/ai';
+import { BENCHMARK_PARAMS, BENCHMARK_SYSTEM_PROMPT, BENCHMARK_TASKS, checkAnswer, finalAnswer, type BenchmarkCategory, type BenchmarkRun } from '@shared/ai-benchmark';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AppDatabase } from '../db/database';
 import type { Broadcaster } from '../broadcaster';
@@ -18,6 +21,11 @@ import { keyMatches, keyOrigin, readStoredKey, storedKeyRecord, type StoredKey }
 
 const LAST_ONLINE_PREFIX = 'ai.lastOnline.';
 const KEY_PREFIX = 'ai.key.';
+const HISTORY_KEY = 'ai.history';
+const BENCHMARKS_KEY = 'ai.benchmarks';
+/** Measurements kept on this computer: the newest requests and benchmark runs. */
+const HISTORY_LIMIT = 500;
+const BENCHMARK_LIMIT = 30;
 
 export class AiManager {
   private readonly client: AiClient;
@@ -37,6 +45,7 @@ export class AiManager {
       emit: (event) => this.deliver(event),
       emitStatus: (status) => this.broadcaster.toAll('ai:status', status),
       translator: () => mainTranslator(this.settings.get()),
+      onStats: (stats) => this.remember(stats),
       lastOnline: {
         get: (id) => {
           const at = this.db.getJson<number>(LAST_ONLINE_PREFIX + id);
@@ -167,7 +176,121 @@ export class AiManager {
     this.client.cancel(requestId);
   }
 
+  // ---------- measurement history ----------
+
+  private remember(stats: AiRequestStats): void {
+    const list = this.history();
+    list.push(stats);
+    this.db.setJson(HISTORY_KEY, list.slice(-HISTORY_LIMIT));
+  }
+
+  /** Figures of earlier requests, oldest first. Only numbers and model names, never text. */
+  history(): AiRequestStats[] {
+    const list = this.db.getJson<unknown>(HISTORY_KEY);
+    return Array.isArray(list) ? (list.filter((x) => x && typeof x === 'object' && typeof (x as AiRequestStats).requestId === 'string') as AiRequestStats[]) : [];
+  }
+
+  clearHistory(): void {
+    this.db.setJson(HISTORY_KEY, []);
+  }
+
+  /** What this computer can say about memory and the graphics card. VRAM use is not available. */
+  async systemInfo(): Promise<AiSystemInfo> {
+    let gpu: string | null;
+    try {
+      const info = (await Promise.race([app.getGPUInfo('complete'), new Promise((resolve) => setTimeout(() => resolve(null), 3000))])) as {
+        auxAttributes?: { glRenderer?: string };
+        gpuDevice?: { active?: boolean; deviceString?: string }[];
+      } | null;
+      gpu = info?.gpuDevice?.find((d) => d.active)?.deviceString || info?.auxAttributes?.glRenderer || null;
+    } catch {
+      gpu = null;
+    }
+    return { totalMemoryBytes: totalmem(), freeMemoryBytes: freemem(), gpu: gpu ? gpu.slice(0, 200) : null, platform: process.platform };
+  }
+
+  // ---------- benchmark ----------
+
+  private benchmark: { run: BenchmarkRun; cancelled: boolean; requestId: string | null } | null = null;
+
+  benchmarks(): BenchmarkRun[] {
+    const list = this.db.getJson<unknown>(BENCHMARKS_KEY);
+    return Array.isArray(list) ? (list as BenchmarkRun[]) : [];
+  }
+
+  deleteBenchmark(id: string): void {
+    this.db.setJson(
+      BENCHMARKS_KEY,
+      this.benchmarks().filter((r) => r.id !== id),
+    );
+  }
+
+  /**
+   * Sends the same tasks, with the same settings, to each connection in turn (one request at a
+   * time, so they do not compete for the GPU) and checks every answer.
+   */
+  runBenchmark(providerIds: string[], categories: BenchmarkCategory[], onProgress: (run: BenchmarkRun, done: number, total: number) => void): string {
+    if (this.benchmark && !this.benchmark.run.finishedAt) throw new Error(mainTranslator(this.settings.get()).t('A benchmark is already running.'));
+    const run: BenchmarkRun = { id: randomUUID(), startedAt: Date.now(), categories, results: [] };
+    const state = { run, cancelled: false, requestId: null as string | null };
+    this.benchmark = state;
+    const tasks = BENCHMARK_TASKS.filter((task) => categories.includes(task.category));
+    const total = tasks.length * providerIds.length;
+    void (async () => {
+      for (const providerId of providerIds) {
+        const provider = this.provider(providerId);
+        if (!provider) continue;
+        const status = this.client.lastStatus(providerId) ?? (await this.client.check(providerId));
+        for (const task of tasks) {
+          if (state.cancelled) break;
+          const base = { taskId: task.id, category: task.category, providerId, providerName: provider.name, model: provider.model };
+          const modelInfo = status.models.find((m) => m.id === provider.model);
+          if (task.image && modelInfo?.vision !== true) {
+            run.results.push({ ...base, correct: null, answer: '', skipped: modelInfo?.vision === false ? 'no-image-input' : 'image-input-unknown' });
+            onProgress(run, run.results.length, total);
+            continue;
+          }
+          const requestId = `bench-${run.id}-${task.id}-${providerId}`.slice(0, 64);
+          state.requestId = requestId;
+          const result = await this.client.complete({
+            requestId,
+            providerId,
+            messages: [
+              { role: 'system', content: BENCHMARK_SYSTEM_PROMPT },
+              { role: 'user', content: task.prompt, ...(task.image ? { images: [task.image] } : {}) },
+            ],
+            params: { ...BENCHMARK_PARAMS, stream: null },
+          });
+          state.requestId = null;
+          if (result.cancelled) break;
+          run.results.push({
+            ...base,
+            model: result.stats?.model || provider.model,
+            correct: result.error ? false : checkAnswer(task, result.text),
+            answer: finalAnswer(result.text).slice(0, 300),
+            ...(result.error ? { error: result.error.message.slice(0, 300) } : {}),
+            ...(result.stats ? { stats: result.stats } : {}),
+          });
+          onProgress(run, run.results.length, total);
+        }
+        if (state.cancelled) break;
+      }
+      run.finishedAt = Date.now();
+      if (state.cancelled) run.cancelled = true;
+      this.db.setJson(BENCHMARKS_KEY, [...this.benchmarks(), run].slice(-BENCHMARK_LIMIT));
+      onProgress(run, run.results.length, total);
+    })();
+    return run.id;
+  }
+
+  cancelBenchmark(): void {
+    if (!this.benchmark) return;
+    this.benchmark.cancelled = true;
+    if (this.benchmark.requestId) this.client.cancel(this.benchmark.requestId);
+  }
+
   dispose(): void {
+    this.cancelBenchmark();
     this.client.dispose();
   }
 }

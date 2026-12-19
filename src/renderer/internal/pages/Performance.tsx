@@ -10,6 +10,7 @@ import { useCore } from '@common/store';
 import { Field, Section, Select, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { formatBytes } from './Downloads';
+import { AiPerformanceCenter } from './AiPerformance';
 import { formatNumber } from '@shared/i18n/format';
 
 const QUALITY_LABEL: Record<ResolvedEffects, string> = { high: msg('High'), medium: msg('Medium'), low: msg('Low'), off: msg('Effects off') };
@@ -206,6 +207,8 @@ export default function Performance() {
           </div>
         ))}
       </Section>
+
+      <AiPerformanceCenter />
 
       <Section title={t('Processes')}>
         <table className="w-full text-sm">

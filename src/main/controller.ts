@@ -2,6 +2,7 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
+import { BENCHMARK_CATEGORIES } from '@shared/ai-benchmark';
 import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -1428,6 +1429,24 @@ export class AetherController {
       );
     });
     router.handle('ai:cancel', (sender, id) => this.ai.cancel(str(id, 64), sender.contents));
+    router.handle('ai:history', () => this.ai.history());
+    router.handle('ai:clearHistory', () => this.ai.clearHistory());
+    router.handle('ai:system', () => this.ai.systemInfo());
+    router.handle('ai:benchmarkRun', (sender, providerIds, categories) => {
+      if (!Array.isArray(providerIds) || providerIds.length === 0 || providerIds.length > 6) throw new TypeError('Choose one to six connections');
+      if (!Array.isArray(categories) || categories.length === 0) throw new TypeError('Choose at least one category');
+      const ids = [...new Set(providerIds.map((id) => str(id, 64)))];
+      const known = new Set(this.settings.get().ai.providers.map((p) => p.id));
+      if (!ids.every((id) => known.has(id))) throw new TypeError('Unknown connection');
+      const cats = [...new Set(categories.map((c) => oneOf(c, BENCHMARK_CATEGORIES.map((x) => x.id))))];
+      const contents = sender.contents;
+      return this.ai.runBenchmark(ids, cats, (run, done, total) => {
+        if (!contents.isDestroyed()) contents.send('aether-event:ai:benchmark', { run, done, total });
+      });
+    });
+    router.handle('ai:benchmarkCancel', () => this.ai.cancelBenchmark());
+    router.handle('ai:benchmarkList', () => this.ai.benchmarks());
+    router.handle('ai:benchmarkDelete', (_s, id) => this.ai.deleteBenchmark(str(id, 64)));
     const chatsChanged = () => this.broadcaster.toAll('chats:changed', true);
     router.handle('chats:list', (sender, query) => {
       const profile = this.profileFor(sender);
