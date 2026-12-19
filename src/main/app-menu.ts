@@ -85,6 +85,7 @@ export function buildAppMenu(run: (id: CommandId) => void, { t }: Pick<Translato
         { type: 'separator' },
         { label: 'Aether Studio', click: () => run('studio.open') },
         { label: t('AI Chat'), click: () => run('ai.open') },
+        { label: t('Math Tutor'), click: () => run('math.open') },
       ],
     },
     {

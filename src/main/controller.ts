@@ -119,6 +119,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'settings.open',
   'studio.open',
   'ai.open',
+  'math.open',
   'reader.toggle',
   'workspace.next',
   'workspace.previous',
@@ -611,6 +612,9 @@ export class AetherController {
         break;
       case 'ai.open':
         open('aether://ai/');
+        break;
+      case 'math.open':
+        open('aether://math/');
         break;
       case 'reader.toggle': {
         const active = this.model.activeTab();

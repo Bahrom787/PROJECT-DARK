@@ -374,4 +374,126 @@ export const pages: Dictionary = {
   '{minutes} min read': '{minutes} daqiqalik oʻqish',
   'Shown in reader mode from {site}. The content belongs to its authors and publisher.':
     '{site} saytidan oʻqish rejimida koʻrsatilgan. Kontent mualliflari va nashriyotiga tegishli.',
+  'A photo needs a model that accepts images (for example in the Vision or Math mode settings).':
+    'Rasm uchun rasm qabul qiladigan model kerak (masalan, Vision yoki Math rejimi sozlamalarida).',
+  'Check an answer yourself':
+    'Javobni o‘zingiz tekshiring',
+  'Check my solution':
+    'Yechimimni tekshirish',
+  'Checked numerically for real x from −100 to 100.':
+    '−100 dan 100 gacha haqiqiy x uchun sonli tekshirildi.',
+  'Correct: it matches the derivative at 60 sample points.':
+    'To‘g‘ri: 60 ta nazorat nuqtasida hosila bilan mos keladi.',
+  'Derivative of f(x), to check':
+    'Tekshirish uchun f(x) hosilasi',
+  'Derivative to check':
+    'Tekshiriladigan hosila',
+  'Derivatives':
+    'Hosilalar',
+  'Domain':
+    'Aniqlanish sohasi',
+  'Equation':
+    'Tenglama',
+  'Equations':
+    'Tenglamalar',
+  'Explain the topic':
+    'Mavzuni tushuntirish',
+  'Function to draw':
+    'Grafik uchun funksiya',
+  'Functions':
+    'Funksiyalar',
+  'Give a similar problem':
+    'O‘xshash masala berish',
+  'Grades 10–11 and SAT. The assistant explains; Aether’s math engine checks the answers.':
+    '10–11-sinflar va SAT. Yordamchi tushuntiradi, Aether matematik dvigateli javoblarni tekshiradi.',
+  'Graph':
+    'Grafik',
+  'Hint':
+    'Maslahat',
+  'Inequalities':
+    'Tengsizliklar',
+  'Inequality':
+    'Tengsizlik',
+  'Irrational equations':
+    'Irratsional tenglamalar',
+  'Loading the graph…':
+    'Grafik yuklanmoqda…',
+  'Logarithms':
+    'Logarifmlar',
+  'Math Tutor':
+    'Math Tutor (matematika)',
+  'Math engine check':
+    'Matematik dvigatel tekshiruvi',
+  'Method of intervals':
+    'Oraliqlar usuli',
+  'Missed roots: {roots}':
+    'Tushirib qoldirilgan ildizlar: {roots}',
+  'My answer':
+    'Mening javobim',
+  'My solution':
+    'Mening yechimim',
+  'My solution (for “Check my solution”)':
+    'Mening yechimim («Yechimimni tekshirish» uchun)',
+  'No “Answer:” line to check.':
+    '«Answer:» qatori yo‘q, tekshiriladigan narsa yo‘q.',
+  'Not correct. The engine gets: {expected}':
+    'Noto‘g‘ri. Dvigatel natijasi: {expected}',
+  'Photo of the task':
+    'Topshiriq rasmi',
+  'Photo of the task {n}':
+    'Topshiriq rasmi {n}',
+  'Probability':
+    'Ehtimollar nazariyasi',
+  'Progressions':
+    'Progressiyalar',
+  'Roots found by the engine':
+    'Dvigatel topgan ildizlar',
+  'SAT Math':
+    'SAT Math',
+  'Sends to {name} at {host} · {model}':
+    '{name} ({host}) ga yuboriladi · {model}',
+  'Show the answer':
+    'Javobni ko‘rsatish',
+  'Show the answer to this problem':
+    'Bu masala javobini ko‘rsatish',
+  'Solution by the method of intervals':
+    'Oraliqlar usuli bilan yechim',
+  'Solve step by step':
+    'Bosqichma-bosqich yechish',
+  'Systems of equations':
+    'Tenglamalar sistemalari',
+  'Task':
+    'Topshiriq',
+  'The answer could not be read as intervals, so it was not checked.':
+    'Javobni oraliqlar sifatida o‘qib bo‘lmadi, shuning uchun tekshirilmadi.',
+  'The answer {answer} does not match.':
+    '{answer} javobi mos kelmaydi.',
+  'The answer {answer} matches.':
+    '{answer} javobi mos keladi.',
+  'The math engine could not read “{task}”: {message}':
+    'Matematik dvigatel «{task}» ni o‘qiy olmadi: {message}',
+  'This sends the photo of the task to {name} at {host}, which is not this computer. Send it?':
+    'Topshiriq rasmi {name} ({host}) ga yuboriladi, bu shu kompyuter emas. Yuborilsinmi?',
+  'Topic':
+    'Mavzu',
+  'Trigonometry':
+    'Trigonometriya',
+  'Type a function or a task to see its graph.':
+    'Grafikni ko‘rish uchun funksiya yoki topshiriq kiriting.',
+  'Type the task or attach a photo of it first.':
+    'Avval topshiriqni kiriting yoki uning rasmini biriktiring.',
+  'Type the task, for example: sqrt(x + 3) = x - 3, or (x - 2)/(x + 1) >= 0':
+    'Topshiriqni kiriting, masalan: sqrt(x + 3) = x - 3 yoki (x - 2)/(x + 1) >= 0',
+  'Uses the task above. Type your values separated by commas, or intervals for an inequality.':
+    'Yuqoridagi topshiriq olinadi. Qiymatlarni vergul bilan yoki tengsizlik uchun oraliqlarni kiriting.',
+  'correct, the equation holds':
+    'to‘g‘ri, tenglik bajariladi',
+  'f(x), for example x^2 - 4x + 3 (empty: both sides of the task)':
+    'f(x), masalan x^2 - 4x + 3 (bo‘sh: topshiriqning ikki tomoni)',
+  'for example 6 or (-inf; -1) U [2; +inf)':
+    'masalan 6 yoki (-inf; -1) U [2; +inf)',
+  'outside the domain (an extraneous root)':
+    'aniqlanish sohasidan tashqarida (begona ildiz)',
+  'the equation does not hold':
+    'tenglik bajarilmaydi',
 };

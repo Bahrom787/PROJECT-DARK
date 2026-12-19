@@ -672,8 +672,8 @@ export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'd
  * are shared by every internal page.
  */
 export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]>> = {
-  'ai:chat': ['ai'],
-  'ai:cancel': ['ai'],
+  'ai:chat': ['ai', 'math'],
+  'ai:cancel': ['ai', 'math'],
   'ai:pageContent': ['ai'],
   'chats:list': ['ai'],
   'chats:get': ['ai'],

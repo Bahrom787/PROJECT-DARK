@@ -20,6 +20,7 @@ const TITLES: Partial<Record<InternalPage, string>> = {
   performance: msg('Performance'),
   extensions: msg('Extensions'),
   reader: msg('Reader'),
+  math: msg('Math Tutor'),
 };
 
 /** Pages that talk to the browser: they follow the live theme and settings. */

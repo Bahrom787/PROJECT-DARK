@@ -382,4 +382,126 @@ export const pages: Dictionary = {
   '{minutes} min read': '{minutes} мин чтения',
   'Shown in reader mode from {site}. The content belongs to its authors and publisher.':
     'Показано в режиме чтения с сайта {site}. Содержимое принадлежит авторам и издателю.',
+  'A photo needs a model that accepts images (for example in the Vision or Math mode settings).':
+    'Для фотографии нужна модель, которая принимает изображения (например, в настройках режимов Vision или Math).',
+  'Check an answer yourself':
+    'Проверить ответ самостоятельно',
+  'Check my solution':
+    'Проверить моё решение',
+  'Checked numerically for real x from −100 to 100.':
+    'Проверено численно для действительных x от −100 до 100.',
+  'Correct: it matches the derivative at 60 sample points.':
+    'Верно: совпадает с производной в 60 контрольных точках.',
+  'Derivative of f(x), to check':
+    'Производная f(x) для проверки',
+  'Derivative to check':
+    'Производная для проверки',
+  'Derivatives':
+    'Производные',
+  'Domain':
+    'ОДЗ',
+  'Equation':
+    'Уравнение',
+  'Equations':
+    'Уравнения',
+  'Explain the topic':
+    'Объяснить тему',
+  'Function to draw':
+    'Функция для графика',
+  'Functions':
+    'Функции',
+  'Give a similar problem':
+    'Дать похожую задачу',
+  'Grades 10–11 and SAT. The assistant explains; Aether’s math engine checks the answers.':
+    '10–11 классы и SAT. Ассистент объясняет, а математический движок Aether проверяет ответы.',
+  'Graph':
+    'График',
+  'Hint':
+    'Подсказка',
+  'Inequalities':
+    'Неравенства',
+  'Inequality':
+    'Неравенство',
+  'Irrational equations':
+    'Иррациональные уравнения',
+  'Loading the graph…':
+    'Загрузка графика…',
+  'Logarithms':
+    'Логарифмы',
+  'Math Tutor':
+    'Math Tutor (математика)',
+  'Math engine check':
+    'Проверка математическим движком',
+  'Method of intervals':
+    'Метод интервалов',
+  'Missed roots: {roots}':
+    'Пропущенные корни: {roots}',
+  'My answer':
+    'Мой ответ',
+  'My solution':
+    'Моё решение',
+  'My solution (for “Check my solution”)':
+    'Моё решение (для «Проверить моё решение»)',
+  'No “Answer:” line to check.':
+    'Нет строки «Answer:», нечего проверять.',
+  'Not correct. The engine gets: {expected}':
+    'Неверно. У движка получилось: {expected}',
+  'Photo of the task':
+    'Фото задания',
+  'Photo of the task {n}':
+    'Фото задания {n}',
+  'Probability':
+    'Теория вероятностей',
+  'Progressions':
+    'Прогрессии',
+  'Roots found by the engine':
+    'Корни, найденные движком',
+  'SAT Math':
+    'SAT Math',
+  'Sends to {name} at {host} · {model}':
+    'Отправляется в {name} ({host}) · {model}',
+  'Show the answer':
+    'Показать ответ',
+  'Show the answer to this problem':
+    'Показать ответ к этой задаче',
+  'Solution by the method of intervals':
+    'Решение методом интервалов',
+  'Solve step by step':
+    'Решить пошагово',
+  'Systems of equations':
+    'Системы уравнений',
+  'Task':
+    'Задание',
+  'The answer could not be read as intervals, so it was not checked.':
+    'Ответ не удалось прочитать как промежутки, поэтому он не проверен.',
+  'The answer {answer} does not match.':
+    'Ответ {answer} не совпадает.',
+  'The answer {answer} matches.':
+    'Ответ {answer} совпадает.',
+  'The math engine could not read “{task}”: {message}':
+    'Математический движок не смог прочитать «{task}»: {message}',
+  'This sends the photo of the task to {name} at {host}, which is not this computer. Send it?':
+    'Фото задания будет отправлено в {name} ({host}), это не этот компьютер. Отправить?',
+  'Topic':
+    'Тема',
+  'Trigonometry':
+    'Тригонометрия',
+  'Type a function or a task to see its graph.':
+    'Введите функцию или задание, чтобы увидеть график.',
+  'Type the task or attach a photo of it first.':
+    'Сначала введите задание или прикрепите его фото.',
+  'Type the task, for example: sqrt(x + 3) = x - 3, or (x - 2)/(x + 1) >= 0':
+    'Введите задание, например: sqrt(x + 3) = x - 3 или (x - 2)/(x + 1) >= 0',
+  'Uses the task above. Type your values separated by commas, or intervals for an inequality.':
+    'Берётся задание выше. Введите значения через запятую или промежутки для неравенства.',
+  'correct, the equation holds':
+    'верно, равенство выполняется',
+  'f(x), for example x^2 - 4x + 3 (empty: both sides of the task)':
+    'f(x), например x^2 - 4x + 3 (пусто: обе части задания)',
+  'for example 6 or (-inf; -1) U [2; +inf)':
+    'например 6 или (-inf; -1) U [2; +inf)',
+  'outside the domain (an extraneous root)':
+    'вне ОДЗ (посторонний корень)',
+  'the equation does not hold':
+    'равенство не выполняется',
 };

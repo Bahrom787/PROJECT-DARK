@@ -54,6 +54,7 @@ export const INTERNAL_PAGES = [
   'performance',
   'extensions',
   'reader',
+  'math',
 ] as const;
 export type InternalPage = (typeof INTERNAL_PAGES)[number];
 

@@ -53,6 +53,7 @@ export type CommandId =
   | 'sidebar.toggle'
   | 'ai.toggle'
   | 'ai.open'
+  | 'math.open'
   | 'devmode.toggle'
   | 'media.panel'
   | 'reader.toggle'
@@ -130,6 +131,7 @@ export const COMMANDS: CommandDefinition[] = [
   { id: 'sidebar.toggle', title: msg('Show or hide sidebar'), category: 'View', defaultKey: 'CmdOrCtrl+Shift+L' },
   { id: 'ai.toggle', title: msg('AI Assistant'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+Space' },
   { id: 'ai.open', title: msg('AI Chat in a tab'), category: 'Tools', defaultKey: null },
+  { id: 'math.open', title: msg('Math Tutor'), category: 'Tools', defaultKey: null },
   { id: 'devmode.toggle', title: msg('Dev Studio panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+E' },
   { id: 'media.panel', title: msg('Media Center'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+M' },
   { id: 'reader.toggle', title: msg('Reader mode'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+R' },

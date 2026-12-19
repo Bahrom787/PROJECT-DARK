@@ -68,7 +68,8 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    resolve: { alias },
+    // JSXGraph's stylesheet is not in its package exports, so it is reached by path.
+    resolve: { alias: { ...alias, 'jsxgraph-css': resolve(__dirname, 'node_modules/jsxgraph/distrib/jsxgraph.css') } },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     build: {
       rolldownOptions: {
