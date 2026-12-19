@@ -274,7 +274,12 @@ export interface EquationCheck {
   answers: AnswerCheck[];
   /** Roots the engine found in RANGE that are not among the answers. */
   missing: number[];
+  /** So many roots (a periodic equation, sin x = 0) that missed roots are not judged. */
+  periodic: boolean;
 }
+
+/** Above this many roots in RANGE the equation is treated as periodic (sin x = 0 has 64). */
+export const PERIODIC_ROOTS = 20;
 
 const TOL = 1e-6;
 
@@ -311,8 +316,9 @@ export function checkEquation(input: string, answers: string[]): EquationCheck {
     const defined = Number.isFinite(l) && Number.isFinite(r);
     return { value, text, defined, holds: defined && holdsAt(problem, l, r), residual: defined ? Math.abs(l - r) : NaN };
   });
-  const missing = roots.filter((root) => !checked.some((a) => a.holds && Math.abs(a.value - root) < 1e-4));
-  return { problem, domain, roots, answers: checked, missing };
+  const periodic = roots.length > PERIODIC_ROOTS;
+  const missing = periodic ? [] : roots.filter((root) => !checked.some((a) => a.holds && Math.abs(a.value - root) < 1e-4));
+  return { problem, domain, roots: periodic ? [] : roots, answers: checked, missing, periodic };
 }
 
 export interface SignInterval extends Interval {

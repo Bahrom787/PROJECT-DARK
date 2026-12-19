@@ -377,9 +377,13 @@ export default function MathPage() {
           <div>
             {t('Domain')}: <code>{formatIntervals(r.domain)}</code>
           </div>
-          <div>
-            {t('Roots found by the engine')}: <code>{r.roots.length ? r.roots.map(formatValue).join(', ') : '∅'}</code>
-          </div>
+          {r.periodic ? (
+            <div className="text-muted">{t('The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.')}</div>
+          ) : (
+            <div>
+              {t('Roots found by the engine')}: <code>{r.roots.length ? r.roots.map(formatValue).join(', ') : '∅'}</code>
+            </div>
+          )}
           {r.answers.map((a) => (
             <div key={a.text} className={a.holds ? 'text-[var(--ae-success,#3c9)]' : 'text-[var(--ae-danger)]'}>
               {a.holds ? <Check size={13} className="inline" /> : <X size={13} className="inline" />} {a.text}:{' '}

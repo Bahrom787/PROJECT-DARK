@@ -496,4 +496,6 @@ export const pages: Dictionary = {
     'aniqlanish sohasidan tashqarida (begona ildiz)',
   'the equation does not hold':
     'tenglik bajarilmaydi',
+  'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
+    'Tenglamaning ildizlari juda ko‘p (davriy ko‘rinadi), shuning uchun dvigatel faqat berilgan javoblarni tekshiradi, barcha ildizlar topilganini emas.',
 };

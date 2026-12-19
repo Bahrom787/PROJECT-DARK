@@ -504,4 +504,6 @@ export const pages: Dictionary = {
     'вне ОДЗ (посторонний корень)',
   'the equation does not hold':
     'равенство не выполняется',
+  'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
+    'У уравнения очень много корней (похоже, оно периодическое), поэтому движок проверяет только данные ответы, а не то, все ли корни найдены.',
 };

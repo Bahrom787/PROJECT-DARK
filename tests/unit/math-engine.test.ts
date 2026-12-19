@@ -96,3 +96,12 @@ describe('tutor lines', () => {
     expect(tutorInstruction('solve', 'equations', 'Russian', true)).toMatch(/^The task is in the attached photo/);
   });
 });
+
+describe('periodic equations', () => {
+  it('checks the given answers but does not call the rest missing', () => {
+    const c = checkEquation('sin(x) = 0', ['pi', '1']);
+    expect(c.periodic).toBe(true);
+    expect(c.missing).toEqual([]);
+    expect(c.answers.map((a) => a.holds)).toEqual([true, false]);
+  });
+});
