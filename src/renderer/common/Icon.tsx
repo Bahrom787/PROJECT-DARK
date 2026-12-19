@@ -13,6 +13,7 @@ import {
   Palette,
   Plane,
   Rocket,
+  Search,
   ShoppingBag,
   Sparkles,
   Star,
@@ -39,6 +40,7 @@ export const WORKSPACE_ICONS: Record<string, LucideIcon> = {
   heart: Heart,
   star: Star,
   rocket: Rocket,
+  search: Search,
   sparkles: Sparkles,
 };
 

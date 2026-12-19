@@ -6,6 +6,7 @@ import type { AiActionId } from './ai-actions';
 import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
 import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
 import type { CodeProject } from './code';
+import type { WeatherPlace, WeatherReport } from './weather';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
@@ -147,6 +148,8 @@ export interface InvokeMap {
 
   'workspace:create': (data: Partial<Omit<Workspace, 'id' | 'order'>>) => string;
   'workspace:update': (id: string, patch: Partial<Omit<Workspace, 'id'>>) => void;
+  /** Only the AI connection and mode of a workspace, for chats (the other fields need Settings). */
+  'workspace:setAi': (id: string, patch: { aiProviderId?: string | null; aiMode?: string | null }) => void;
   'spaces:list': (query: string) => TabSet[];
   'spaces:saveTabs': (workspaceId: string) => string;
   'spaces:archive': (workspaceId: string) => string;
@@ -230,6 +233,12 @@ export interface InvokeMap {
   'ai:listModels': (providerId: string) => string[];
   'ai:chat': (request: AiChatRequest) => void;
   'ai:cancel': (requestId: string) => void;
+  /** Places that match what the user typed, for the weather widget (Open-Meteo geocoding). */
+  'weather:search': (query: string) => WeatherPlace[];
+  /** Weather now at the widget's place, or null when no place is chosen. */
+  'weather:get': () => WeatherReport | null;
+  /** The tab that shows the asking internal page, or null outside a tab (for its workspace theme). */
+  'page:ownTab': () => TabId | null;
   'ai:pageContent': (tabId: TabId) => { title: string; url: string; text: string; truncated: boolean };
   'ai:encryptionAvailable': () => boolean;
   'ai:check': (providerId: string) => AiConnectionStatus;
@@ -371,6 +380,8 @@ export type EventChannel = keyof EventMap;
 
 /** Channels the privileged browser UI may call. */
 export const UI_CHANNELS: readonly InvokeChannel[] = [
+  'workspace:setAi',
+  'page:ownTab',
   'state:get',
   'settings:get',
   'settings:update',
@@ -528,6 +539,10 @@ export const PANEL_CHANNELS: readonly InvokeChannel[] = [
  */
 
 export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
+  'weather:search',
+  'weather:get',
+  'workspace:setAi',
+  'page:ownTab',
   'state:get',
   'settings:get',
   'settings:update',
@@ -751,6 +766,9 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'tab:navigate': ['bookmarks', 'history', 'newtab', 'reader'],
   'workspace:create': ['settings'],
   'workspace:update': ['settings'],
+  'workspace:setAi': ['ai', 'settings'],
+  'weather:search': ['newtab'],
+  'weather:get': ['newtab'],
   'workspace:remove': ['settings'],
   'profile:create': ['settings'],
   'profile:rename': ['settings'],

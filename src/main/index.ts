@@ -78,10 +78,17 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     if (!controller || cleaned) return;
     event.preventDefault();
-    if (!controller.confirmQuitWithDownloads()) return;
-    void controller.beforeQuit().finally(() => {
-      cleaned = true;
-      app.quit();
+    const current = controller;
+    void current.confirmCloseUnsaved().then((ok) => {
+      if (!ok) return;
+      if (!current.confirmQuitWithDownloads()) {
+        current.resetCloseChecks();
+        return;
+      }
+      void current.beforeQuit().finally(() => {
+        cleaned = true;
+        app.quit();
+      });
     });
   });
 

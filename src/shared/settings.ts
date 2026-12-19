@@ -61,6 +61,7 @@ export type ToolbarItem = (typeof TOOLBAR_ITEMS)[number];
 
 export const WIDGET_TYPES = [
   'greeting',
+  'weather',
   'clock',
   'search',
   'quicklinks',
@@ -181,6 +182,16 @@ const dashboardSchema = z
     pomodoro: z
       .object({ focusMinutes: z.number().int().min(1).max(120).default(25), breakMinutes: z.number().int().min(1).max(60).default(5) })
       .default({ focusMinutes: 25, breakMinutes: 5 }),
+    /** The weather widget's place (typed by the user, never the computer's location) and units. */
+    weather: z
+      .object({
+        place: z
+          .object({ name: z.string().min(1).max(80), detail: z.string().max(170), latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
+          .nullable()
+          .default(null),
+        units: z.enum(['celsius', 'fahrenheit']).default('celsius'),
+      })
+      .default({ place: null, units: 'celsius' }),
   });
 
 /**
@@ -288,8 +299,13 @@ export const settingsSchema = z.object({
       /** Quality of visual effects; see src/shared/performance.ts. */
       effectsQuality: z.enum(['auto', 'high', 'medium', 'low', 'off']).default('auto'),
       pauseBackgroundAnimations: z.boolean().default(true),
+      /**
+       * Energy Saver: low effects, no tab pictures for the palette and tabs asleep after at most
+       * 10 minutes. 'battery' turns it on only while the computer runs on battery (Battery Saver).
+       */
+      energySaver: z.enum(['off', 'battery', 'always']).default('off'),
     })
-    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true }),
+    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true, energySaver: 'off' }),
   privacy: z
     .object({
       sendGlobalPrivacyControl: z.boolean().default(true),

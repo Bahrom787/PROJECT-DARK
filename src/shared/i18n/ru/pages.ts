@@ -570,4 +570,110 @@ export const pages: Dictionary = {
     'Сначала напишите, что нужно сделать.',
   '{n} files were left out (not text, too large or too many).':
     'Пропущено файлов: {n} (не текст, слишком большие или их слишком много).',
+  'AI connection in this workspace':
+    'AI-подключение в этом пространстве',
+  'AI mode in this workspace':
+    'Режим AI в этом пространстве',
+  'AI: the connection from Settings':
+    'AI: подключение из настроек',
+  'AI: the default mode':
+    'AI: режим по умолчанию',
+  'Always on':
+    'Всегда включён',
+  'Battery Saver':
+    'Экономия батареи',
+  'Battery Saver: on battery only':
+    'Экономия батареи: только от батареи',
+  'Blue':
+    'Синий',
+  'Change place':
+    'Сменить место',
+  'City for the weather':
+    'Город для погоды',
+  'Clear sky':
+    'Ясно',
+  'Close anyway':
+    'Всё равно закрыть',
+  'Cyan':
+    'Бирюзовый',
+  'Drizzle':
+    'Морось',
+  'Energy Saver':
+    'Энергосбережение',
+  'Exit fullscreen':
+    'Выйти из полноэкранного режима',
+  'Feels like {n}':
+    'Ощущается как {n}',
+  'Find':
+    'Найти',
+  'Fog':
+    'Туман',
+  'Green':
+    'Зелёный',
+  'Group colour':
+    'Цвет группы',
+  'If you close them, the text is lost.':
+    'Если закрыть, этот текст пропадёт.',
+  'Keep open':
+    'Оставить открытыми',
+  'Mainly clear':
+    'Преимущественно ясно',
+  'Memory Saver: sleep inactive tabs after':
+    'Экономия памяти: усыплять неактивные вкладки через',
+  'New tab opens: start page':
+    'Новая вкладка: стартовая страница',
+  'No place found with this name.':
+    'Место с таким названием не найдено.',
+  'Only the place you choose is sent to Open-Meteo, not your location.':
+    'В Open-Meteo уходит только выбранное вами место, а не ваше местоположение.',
+  'Overcast':
+    'Пасмурно',
+  'Page a new tab opens in this workspace':
+    'Страница, которую открывает новая вкладка в этом пространстве',
+  'Partly cloudy':
+    'Переменная облачность',
+  'Pink':
+    'Розовый',
+  'Purple':
+    'Фиолетовый',
+  'Rain':
+    'Дождь',
+  'Rain showers':
+    'Ливень',
+  'Red':
+    'Красный',
+  'Snow':
+    'Снег',
+  'Snow showers':
+    'Снегопад',
+  'Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.':
+    'Неподвижный фон, меньше размытия, без снимков вкладок для палитры, а неактивные вкладки засыпают не позже чем через 10 минут. Экономия батареи включает это только при работе от батареи.',
+  'Tab layout in this workspace':
+    'Расположение вкладок в этом пространстве',
+  'Tabs on the left':
+    'Вкладки слева',
+  'Tabs on the right':
+    'Вкладки справа',
+  'Tabs: as in Aether Studio':
+    'Вкладки: как в Aether Studio',
+  'This AI connection does not exist any more.':
+    'Этого AI-подключения больше нет.',
+  'This address cannot be a start page.':
+    'Этот адрес нельзя сделать стартовой страницей.',
+  'Thunderstorm':
+    'Гроза',
+  'Unknown weather':
+    'Погода неизвестна',
+  'Weather':
+    'Погода',
+  'Weather data by Open-Meteo.com':
+    'Данные о погоде: Open-Meteo.com',
+  'Weather is not available right now. Check the connection and try again.':
+    'Погода сейчас недоступна. Проверьте подключение и попробуйте ещё раз.',
+  'Wind {n} km/h':
+    'Ветер {n} км/ч',
+  'Yellow':
+    'Жёлтый',
+  '{title} and {n} more tabs in the same process':
+    '{title} и ещё вкладок в том же процессе: {n}',
 };

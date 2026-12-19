@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import { Copy, Download, GripVertical, Image, LayoutPanelLeft, Palette, RotateCcw, Save, Sparkles, SwatchBook, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TAB_LAYOUTS, TOOLBAR_ITEMS, type Appearance, type Settings, type ToolbarItem } from '@shared/settings';
-import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind } from '@shared/themes';
+import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind, themeAppearance } from '@shared/themes';
 import { msg } from '@shared/i18n';
 import { call, platform } from '@common/api';
 import { useT } from '@common/i18n';
@@ -233,7 +233,7 @@ function Themes() {
         {shown.length === 0 ? <p className="text-sm text-muted pt-3">{t('No theme matches. Duplicate one to make your own.')}</p> : null}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3 pt-2" data-testid="theme-gallery">
           {shown.map((theme) => (
-            <ThemeCard key={theme.id} theme={theme} active={a.themeId === theme.id} systemDark={systemDark} onPick={() => void update({ appearance: { themeId: theme.id } })} />
+            <ThemeCard key={theme.id} theme={theme} active={a.themeId === theme.id} systemDark={systemDark} onPick={() => void update({ appearance: themeAppearance(theme) })} />
           ))}
         </div>
       </Section>

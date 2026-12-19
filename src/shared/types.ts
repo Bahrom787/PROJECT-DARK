@@ -77,6 +77,14 @@ export interface Workspace {
   /** Optional theme override for this workspace. */
   themeId: string | null;
   order: number;
+  /** The AI connection chats in this workspace start with; null uses the one chosen in Settings. */
+  aiProviderId?: string | null;
+  /** The AI mode new chats in this workspace start in; null uses the default mode. */
+  aiMode?: string | null;
+  /** What a new tab in this workspace opens; null opens the start page. */
+  startPage?: string | null;
+  /** Where the tabs are shown in this workspace; null follows Aether Studio. */
+  tabLayout?: 'top' | 'bottom' | 'left' | 'right' | 'floating' | 'icons' | null;
 }
 
 /** A tab kept in a saved set: only its address, title and pin. */

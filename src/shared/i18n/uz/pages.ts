@@ -562,4 +562,110 @@ export const pages: Dictionary = {
     'Avval nima qilish kerakligini yozing.',
   '{n} files were left out (not text, too large or too many).':
     '{n} ta fayl o‘tkazib yuborildi (matn emas, juda katta yoki juda ko‘p).',
+  'AI connection in this workspace':
+    'Bu maydondagi AI ulanishi',
+  'AI mode in this workspace':
+    'Bu maydondagi AI rejimi',
+  'AI: the connection from Settings':
+    'AI: sozlamalardagi ulanish',
+  'AI: the default mode':
+    'AI: standart rejim',
+  'Always on':
+    'Doim yoqilgan',
+  'Battery Saver':
+    'Batareyani tejash',
+  'Battery Saver: on battery only':
+    'Batareyani tejash: faqat batareyada',
+  'Blue':
+    'Ko‘k',
+  'Change place':
+    'Joyni o‘zgartirish',
+  'City for the weather':
+    'Ob-havo uchun shahar',
+  'Clear sky':
+    'Ochiq osmon',
+  'Close anyway':
+    'Baribir yopish',
+  'Cyan':
+    'Moviy',
+  'Drizzle':
+    'Mayda yomg‘ir',
+  'Energy Saver':
+    'Energiyani tejash',
+  'Exit fullscreen':
+    'To‘liq ekrandan chiqish',
+  'Feels like {n}':
+    '{n} kabi seziladi',
+  'Find':
+    'Topish',
+  'Fog':
+    'Tuman',
+  'Green':
+    'Yashil',
+  'Group colour':
+    'Guruh rangi',
+  'If you close them, the text is lost.':
+    'Yopilsa, bu matn yo‘qoladi.',
+  'Keep open':
+    'Ochiq qoldirish',
+  'Mainly clear':
+    'Asosan ochiq',
+  'Memory Saver: sleep inactive tabs after':
+    'Xotirani tejash: faol bo‘lmagan varaqlarni uxlatish vaqti',
+  'New tab opens: start page':
+    'Yangi varaq: boshlang‘ich sahifa',
+  'No place found with this name.':
+    'Bunday nomli joy topilmadi.',
+  'Only the place you choose is sent to Open-Meteo, not your location.':
+    'Open-Meteo’ga faqat siz tanlagan joy yuboriladi, joylashuvingiz emas.',
+  'Overcast':
+    'Bulutli',
+  'Page a new tab opens in this workspace':
+    'Bu maydonda yangi varaq ochadigan sahifa',
+  'Partly cloudy':
+    'Qisman bulutli',
+  'Pink':
+    'Pushti',
+  'Purple':
+    'Binafsha',
+  'Rain':
+    'Yomg‘ir',
+  'Rain showers':
+    'Jala',
+  'Red':
+    'Qizil',
+  'Snow':
+    'Qor',
+  'Snow showers':
+    'Qor yog‘ishi',
+  'Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.':
+    'Harakatsiz fon, kamroq xiralik, palitra uchun varaq rasmlari yo‘q, faol bo‘lmagan varaqlar ko‘pi bilan 10 daqiqada uxlaydi. Batareyani tejash buni faqat kompyuter batareyada ishlaganda yoqadi.',
+  'Tab layout in this workspace':
+    'Bu maydonda varaqlar joylashuvi',
+  'Tabs on the left':
+    'Varaqlar chapda',
+  'Tabs on the right':
+    'Varaqlar o‘ngda',
+  'Tabs: as in Aether Studio':
+    'Varaqlar: Aether Studio’dagidek',
+  'This AI connection does not exist any more.':
+    'Bu AI ulanishi endi mavjud emas.',
+  'This address cannot be a start page.':
+    'Bu manzil boshlang‘ich sahifa bo‘la olmaydi.',
+  'Thunderstorm':
+    'Momaqaldiroq',
+  'Unknown weather':
+    'Ob-havo noma’lum',
+  'Weather':
+    'Ob-havo',
+  'Weather data by Open-Meteo.com':
+    'Ob-havo ma’lumotlari: Open-Meteo.com',
+  'Weather is not available right now. Check the connection and try again.':
+    'Ob-havo hozir mavjud emas. Ulanishni tekshirib, qayta urinib ko‘ring.',
+  'Wind {n} km/h':
+    'Shamol {n} km/soat',
+  'Yellow':
+    'Sariq',
+  '{title} and {n} more tabs in the same process':
+    '{title} va shu jarayondagi yana {n} ta varaq',
 };

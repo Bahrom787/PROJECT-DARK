@@ -30,7 +30,7 @@ export class FullscreenManager {
     private readonly exitPageFullscreen: () => void = () => undefined,
   ) {
     settings.on('change', (next, prev) => {
-      if (next.fullscreen !== prev.fullscreen) this.updateWatcher();
+      if (next.fullscreen !== prev.fullscreen || next.layout.sidebarSide !== prev.layout.sidebarSide) this.updateWatcher();
     });
   }
 
@@ -149,7 +149,7 @@ export class FullscreenManager {
   private updateWatcher(): void {
     const fs = this.settings.get().fullscreen;
     const preset = fs.presets.find((p) => p.id === fs.activePresetId) ?? null;
-    const config = edgeWatchConfig(fs.mode, preset, fs.sensitivity, fs.revealDelay);
+    const config = edgeWatchConfig(fs.mode, preset, fs.sensitivity, fs.revealDelay, this.settings.get().layout.sidebarSide);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (!config.enabled || !this.window) return;

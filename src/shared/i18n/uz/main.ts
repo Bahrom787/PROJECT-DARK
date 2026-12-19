@@ -228,4 +228,8 @@ export const main: Dictionary = {
     'Faylni eksport qilish',
   'Open a project folder':
     'Loyiha jildini ochish',
+  '{n} tabs have text you typed that has not been sent.': {
+    one: '{n} ta varaqda hali yuborilmagan yozilgan matn bor.',
+    other: '{n} ta varaqda hali yuborilmagan yozilgan matn bor.',
+  },
 };

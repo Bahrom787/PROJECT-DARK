@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import type { InternalPage } from '@shared/url';
-import { startCoreSync, useCore } from '@common/store';
+import { startCoreSync, useCore, useOwnWorkspace } from '@common/store';
 import { applyAppearance, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
 import { useEffects } from '@common/effects';
@@ -38,7 +38,9 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
     const title = TITLES[page];
     document.title = title ? t(title) : 'Aether';
   }, [page, t]);
-  const workspaceTheme = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId)?.themeId ?? null;
+  // This page's own tab decides the workspace (a background tab or a split pane may belong to
+  // another one than the workspace on screen).
+  const workspaceTheme = useOwnWorkspace()?.themeId ?? null;
   const effects = useEffects();
   useEffect(() => {
     if (settings) applyAppearance(settings, systemDark, workspaceTheme, effects.quality);
@@ -56,7 +58,7 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
         value={bg.value}
         dim={showWallpaper ? bg.dim : 0.35}
         colors={{ base: colors.base, g1: colors.gradient[0], g2: colors.gradient[1], g3: colors.gradient[2] }}
-        paused={false}
+        paused={settings.performance.pauseBackgroundAnimations && !(snapshot?.window.isFocused ?? true)}
         quality={effects.quality}
         reducedMotion={effects.reducedMotion}
         mediaUrl={(id) => `aether://media/${encodeURIComponent(id)}`}

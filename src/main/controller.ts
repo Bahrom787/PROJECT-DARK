@@ -3,6 +3,7 @@
  * session persistence and the state broadcast to the UI.
  */
 import { CodeProjects } from './code-projects';
+import { WeatherService } from './weather';
 import { BENCHMARK_CATEGORIES } from '@shared/ai-benchmark';
 import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
@@ -10,10 +11,11 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
 import type { CommandId } from '@shared/commands';
-import { COMMAND_IDS, findCommandForInput } from '@shared/commands';
+import { COMMAND_IDS, findCommandForInput, matchesAccelerator } from '@shared/commands';
+import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
-import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem } from '@shared/types';
-import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, settingsSchema, type Settings } from '@shared/settings';
+import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
+import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
   BACKUP_LIMITS,
@@ -77,7 +79,6 @@ const SESSION_KEY = 'session';
 const BEFORE_RESTORE_KEY = 'backup.beforeRestore';
 /** Today's date for a folder name: ISO in English as before, the language's own format otherwise. */
 const localDate = (locale: Locale) => (locale === 'en' ? new Date().toLocaleDateString('en-CA') : formatDate(new Date(), locale));
-const GROUP_COLORS = ['#7c9cff', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185'];
 
 /** Commands the main process carries out itself; all others are forwarded to the UI. */
 const MAIN_COMMANDS = new Set<CommandId>([
@@ -175,6 +176,7 @@ export class AetherController {
   /** Counts views:overlay calls, so an open that finishes after a close is dropped. */
   private overlayRequest = 0;
   private readonly codeProjects = new CodeProjects();
+  private readonly weather = new WeatherService();
   readonly tools: PageTools;
   window: BrowserWindow | null = null;
   private stateTimer: NodeJS.Timeout | null = null;
@@ -197,6 +199,7 @@ export class AetherController {
     this.updates = new UpdateManager((status) => this.broadcaster.toAll('update', status), () => this.tr());
     this.sessions = new SessionManager(this.settings, this.permissions, this.downloads);
     this.tabs = new TabManager(this.model, this.sessions, this.history, this.settings);
+    this.tabs.downloadsFrom = (id) => this.downloads.hasActiveDownloadFrom(id);
     this.fullscreen = new FullscreenManager(
       this.settings,
       this.broadcaster,
@@ -285,8 +288,18 @@ export class AetherController {
     win.on('focus', refresh);
     win.on('blur', refresh);
     win.on('close', (event) => {
+      if (!this.unsavedConfirmed) {
+        // Pages with text the user typed are asked about first (an async check), then the
+        // window closes again with the answer.
+        event.preventDefault();
+        void this.confirmCloseUnsaved().then((ok) => {
+          if (ok && !win.isDestroyed()) win.close();
+        });
+        return;
+      }
       if (!this.confirmQuitWithDownloads()) {
         event.preventDefault();
+        this.unsavedConfirmed = false;
         return;
       }
       this.saveSession();
@@ -341,7 +354,7 @@ export class AetherController {
     // The page is still on screen at this moment, so the picture is not empty.
     this.tabs.on('hiding', (tabId) => {
       // Eco mode skips the picture taken for the palette's tab previews.
-      if (!capturesTabPreviews(this.settings.get().performance)) return;
+      if (!capturesTabPreviews(this.settings.get().performance, powerMonitor.isOnBatteryPower())) return;
       void this.tools
         .thumbnail(tabId)
         .then((data) => {
@@ -488,7 +501,15 @@ export class AetherController {
     }
     const settings = this.settings.get();
     const id = findCommandForInput(effectiveKeybindings(settings, process.platform), input, process.platform);
-    if (!id) return;
+    if (!id) {
+      // A fullscreen preset's own hotkey applies that preset (commands come first).
+      const preset = settings.fullscreen.presets.find((p) => matchesAccelerator(p.hotkey, input, process.platform));
+      if (preset) {
+        event.preventDefault();
+        this.fullscreen.setMode('custom', preset.id);
+      }
+      return;
+    }
     debugLog('shortcut', tabId ?? 'ui', id);
     event.preventDefault();
     this.runCommand(id);
@@ -1116,6 +1137,7 @@ export class AetherController {
         color: data.color ? str(data.color, 32) : '#7c9cff',
         profileId: data.profileId && this.model.profiles.some((p) => p.id === data.profileId) ? data.profileId : 'default',
         themeId: data.themeId ? str(data.themeId, 64) : null,
+        ...this.workspaceChoices(data),
       });
       this.scheduleState();
       return ws.id;
@@ -1128,15 +1150,28 @@ export class AetherController {
       if (patch.themeId !== undefined) clean.themeId = patch.themeId === null ? null : str(patch.themeId, 64);
       // The profile select in Settings sent this before, but it was dropped here, so the choice never stuck.
       if (patch.profileId !== undefined) clean.profileId = str(patch.profileId, 64);
+      Object.assign(clean, this.workspaceChoices(patch));
       const wsId = str(id, 64);
       this.model.updateWorkspace(wsId, clean);
       // Open tabs follow the new profile, so one workspace never mixes two profiles' cookies.
       if (clean.profileId !== undefined) this.tabs.rebindWorkspace(wsId);
       this.scheduleState();
     });
-    router.handle('workspace:remove', (_s, id) => {
+    // Chats switch the connection of the workspace they run in, when it has its own (no other field).
+    router.handle('workspace:setAi', (_s, id, patch) => {
+      const wsId = str(id, 64);
+      const ws = this.model.workspaces.find((w) => w.id === wsId);
+      if (!ws) return;
+      const choices = this.workspaceChoices({ aiProviderId: patch.aiProviderId, aiMode: patch.aiMode });
+      this.model.updateWorkspace(wsId, { ...(choices.aiProviderId !== undefined ? { aiProviderId: choices.aiProviderId } : {}), ...(choices.aiMode !== undefined ? { aiMode: choices.aiMode } : {}) });
+      this.scheduleState();
+    });
+    router.handle('workspace:remove', async (_s, id) => {
+      const wsId = str(id, 64);
       if (this.model.workspaces.length <= 1) throw new Error(t('At least one workspace is required.'));
-      const closed = this.model.removeWorkspace(str(id, 64));
+      const unsaved = await this.tabs.tabsWithUnsavedInput(this.model.tabsOf(wsId).map((x) => x.id));
+      if (unsaved.length && !this.tabs.confirmDiscard(unsaved)) return;
+      const closed = this.model.removeWorkspace(wsId);
       this.tabs.disposeRemoved(closed);
       this.activateWorkspace(this.model.activeWorkspaceId);
     });
@@ -1540,6 +1575,23 @@ export class AetherController {
     router.handle('chats:folderDelete', (sender, id) => {
       if (this.chats.removeFolder(this.profileFor(sender), str(id, 64))) chatsChanged();
     });
+    router.handle('weather:search', async (_s, query) => {
+      try {
+        return await this.weather.search(str(query, 100), this.tr().locale === 'en' ? 'en' : this.tr().locale);
+      } catch {
+        throw new Error(t('Weather is not available right now. Check the connection and try again.'));
+      }
+    });
+    router.handle('weather:get', async () => {
+      const w = this.settings.get().dashboard.weather;
+      if (!w.place) return null;
+      try {
+        return await this.weather.forecast(w.place, w.units);
+      } catch {
+        throw new Error(t('Weather is not available right now. Check the connection and try again.'));
+      }
+    });
+    router.handle('page:ownTab', (sender) => (sender.kind === 'internal' ? this.tabIdOf(sender.contents) : null));
     router.handle('ai:pageContent', async (_s, id) => {
       const result = await this.tools.pageText(tab(id), this.settings.get().ai.maxPageCharacters);
       return { title: result.title, url: result.url, text: result.text, truncated: result.truncated };
@@ -1743,7 +1795,9 @@ export class AetherController {
 
   private exportAppearance(): string {
     const s = this.settings.get();
-    return JSON.stringify({ format: 'aether-appearance', version: 1, appearance: s.appearance, fullscreen: s.fullscreen }, null, 2);
+    // The modes remembered per site are a list of sites the user visited: they stay on this computer.
+    const { perSite: _visited, ...fullscreen } = s.fullscreen;
+    return JSON.stringify({ format: 'aether-appearance', version: 1, appearance: s.appearance, fullscreen }, null, 2);
   }
 
   private importAppearance(json: string): Settings {
@@ -1757,7 +1811,11 @@ export class AetherController {
     const parsed = appearanceExportSchema.safeParse(raw);
     if (!parsed.success) throw new Error(t('This file is not an Aether appearance export.'));
     this.settings.replaceSection('appearance', parsed.data.appearance);
-    if (parsed.data.fullscreen) this.settings.update({ fullscreen: parsed.data.fullscreen });
+    if (parsed.data.fullscreen) {
+      // A shared file never replaces this computer's per-site modes.
+      const { perSite: _theirs, ...fullscreen } = parsed.data.fullscreen;
+      this.settings.update({ fullscreen });
+    }
     return this.settings.get();
   }
 
@@ -1768,6 +1826,50 @@ export class AetherController {
    * Asks before quitting while files are still downloading, because they cannot continue after a
    * restart. Returns false when the user chose to stay.
    */
+  /** Set once the user agreed to lose typed text (or there was none), for this close or quit. */
+  private unsavedConfirmed = false;
+
+  /**
+   * Before the window closes or Aether quits: warns once about awake tabs whose pages hold text
+   * the user typed and has not sent. True when nothing is lost or the user agreed.
+   */
+  async confirmCloseUnsaved(): Promise<boolean> {
+    if (this.unsavedConfirmed) return true;
+    const unsaved = await this.tabs.tabsWithUnsavedInput(this.model.tabs.filter((x) => !x.sleeping).map((x) => x.id));
+    const ok = !unsaved.length || this.tabs.confirmDiscard(unsaved);
+    this.unsavedConfirmed = ok;
+    return ok;
+  }
+
+  /** Checks the per-workspace choices of a workspace:update. Absent fields stay undefined. */
+  private workspaceChoices(patch: Partial<Workspace>): Partial<Workspace> {
+    const { t } = this.tr();
+    const out: Partial<Workspace> = {};
+    const optional = (v: unknown, max: number) => (v === null || v === '' ? null : str(v, max));
+    if (patch.aiProviderId !== undefined) {
+      const id = optional(patch.aiProviderId, 64);
+      if (id !== null && !this.settings.get().ai.providers.some((p) => p.id === id)) throw new Error(t('This AI connection does not exist any more.'));
+      out.aiProviderId = id;
+    }
+    if (patch.aiMode !== undefined) out.aiMode = optional(patch.aiMode, 64);
+    if (patch.startPage !== undefined) {
+      const raw = optional(patch.startPage, 2048);
+      if (raw === null) out.startPage = null;
+      else {
+        const url = this.tabs.resolveInput(raw);
+        if (!isAllowedTabUrl(url)) throw new Error(t('This address cannot be a start page.'));
+        out.startPage = url;
+      }
+    }
+    if (patch.tabLayout !== undefined) out.tabLayout = patch.tabLayout === null ? null : oneOf(patch.tabLayout, TAB_LAYOUTS);
+    return out;
+  }
+
+  /** The quit was cancelled after all: ask about typed text again next time. */
+  resetCloseChecks(): void {
+    this.unsavedConfirmed = false;
+  }
+
   confirmQuitWithDownloads(): boolean {
     if (this.quitWithDownloadsConfirmed || !this.downloads.hasActiveDownloads()) return true;
     const { t } = this.tr();

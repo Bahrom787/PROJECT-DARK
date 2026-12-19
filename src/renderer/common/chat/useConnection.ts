@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AiConnectionStatus } from '@shared/ai';
 import type { AiProviderConfig } from '@shared/settings';
 import { call, on } from '../api';
-import { useCore } from '../store';
+import { useCore, useOwnWorkspace } from '../store';
 
 export interface Connection {
   provider: AiProviderConfig | null;
@@ -17,11 +17,18 @@ export interface Connection {
 
 export function useConnection(): Connection {
   const settings = useCore((s) => s.settings);
+  const workspace = useOwnWorkspace();
+  const ownProvider = workspace?.aiProviderId ?? null;
   const [status, setStatus] = useState<AiConnectionStatus | null>(null);
   const [checking, setChecking] = useState(false);
+  // A workspace may have its own connection; otherwise the one chosen in Settings.
   const provider = useMemo(
-    () => settings?.ai.providers.find((p) => p.id === settings.ai.activeProviderId) ?? settings?.ai.providers[0] ?? null,
-    [settings],
+    () =>
+      (ownProvider ? settings?.ai.providers.find((p) => p.id === ownProvider) : undefined) ??
+      settings?.ai.providers.find((p) => p.id === settings.ai.activeProviderId) ??
+      settings?.ai.providers[0] ??
+      null,
+    [settings, ownProvider],
   );
   const providerId = provider?.id ?? null;
   const providerKey = provider ? `${provider.id}|${provider.baseUrl}` : null;
@@ -73,6 +80,11 @@ export function useConnection(): Connection {
     },
     setModel,
     setActive: (id) => {
+      // Switching in a workspace with its own connection changes that workspace's choice.
+      if (workspace?.aiProviderId) {
+        void call('workspace:setAi', workspace.id, { aiProviderId: id });
+        return;
+      }
       const s = useCore.getState().settings;
       if (s) void useCore.getState().replaceSection('ai', { ...s.ai, activeProviderId: id });
     },

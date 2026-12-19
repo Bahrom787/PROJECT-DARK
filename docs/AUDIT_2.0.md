@@ -60,3 +60,36 @@ error; history search escapes `LIKE` patterns; permission prompts time out after
 | Start page weather (13) | Low | Greeting, clock, search, quick links, favourites, recent, notes, to-do, calendar, focus timer, system, AI and workspaces widgets exist; weather is missing. |
 | Sync between devices (14) | Medium | Missing; backup files and remote AI over a private network exist. |
 | macOS build and real-device runs (17) | Medium | Windows installer built in CI; macOS not built on this branch; neither run on a real desktop. |
+
+## Stage 7 review: tabs, workspaces, fullscreen, design, start page
+
+A second read of the areas in ТЗ sections 9–13 and 15 found these problems. All are fixed except
+where the last column says otherwise.
+
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| S1 | `tab-manager.ts` `sleep` | Sleeping a tab by hand (menu, Performance page) skipped the check for running downloads. | One check (`sleepBlocker`) for every way of sleeping. |
+| S2 | `tab-manager.ts` `sleep` | It reported success even when the page's beforeunload kept it awake, so "has unsaved changes" never showed. | Resolves only when the page really closed. |
+| S3 | `controller.ts` window close, quit | Closing the window or quitting dropped text typed into forms without a word. | Awake tabs are checked for typed text first; one question lists them. |
+| S4 | `controller.ts` `workspace:remove` | Removing a workspace closed its pages without asking about typed text. | Same question first. |
+| S5 | `Settings.tsx`, `controller.ts` | A fullscreen preset's hotkey was recorded but did nothing. | It applies the preset (commands keep priority). |
+| S6 | `fullscreen.ts` | The global panel opacity did nothing. | Used for floating panels in Immersive and Pure. |
+| S7 | `App.tsx` | Tab layout "floating" looked like "top". | Panels sit on detached glass cards. |
+| S8 | `theme.ts`, `themes.ts` | A theme's own glass and corner values were never used. | Picking a theme sets them; the sliders still change them. |
+| S9 | `NewTab.tsx` | Pausing the focus timer reset it. | Pause keeps the time left. |
+| S10 | `Shell.tsx` | "Pause background when not focused" was ignored on internal pages. | Honoured. |
+| S11 | `Shell.tsx` | Internal pages used the visible workspace's theme, not their own tab's. | Own tab's workspace (`page:ownTab`). |
+| S12 | `performance-manager.ts` | Memory of tabs sharing one process showed under one tab only. | The row names the other tabs too. Each tab's own share cannot be measured. |
+| S13 | `Settings.tsx` | "Ctrl+K" and "CmdOrCtrl+K" were not shown as the same shortcut. | Compared by their keys on this platform. |
+| S14 | `controller.ts` appearance export | The shareable theme file listed sites the user visited (per-site modes). | Left out of export and ignored on import. |
+| S15 | `fullscreen.ts` | Immersive revealed from the left even with the sidebar on the right. | From the sidebar's own side. |
+| S16 | `Bars.tsx`, `Toolbar.tsx` | No visible way out of window fullscreen. | A hint on entering and an "Exit fullscreen" button in the toolbar. Pure mode still shows only the hint and keeps the keys. |
+
+Added in stage 7: group colours (tab menu), templates Personal, Study, Coding, Work, Research,
+Reading, Projects with their AI mode, per-workspace AI connection and mode, new-tab page and tab
+layout, Energy Saver with Battery Saver, the Memory Saver label on tab sleeping, typed-text
+protection for sleeping and closing, and the weather widget (Open-Meteo, a place the user types).
+
+Not done: WebRTC calls that make no sound and uploads are not detected, so such a tab can sleep;
+the computer's battery percentage is not available to the main process, so Battery Saver follows
+"on battery", not a level; per-workspace bookmarks still come from a separate profile.

@@ -234,6 +234,15 @@ const CODE_KEYS: Record<string, string> = {
   '`': 'Backquote',
 };
 
+/** Whether two accelerators mean the same keys on this platform ("Ctrl+K" and "CmdOrCtrl+K" on Windows). */
+export function sameAccelerator(a: string | null, b: string | null, platform: string): boolean {
+  if (!a || !b) return false;
+  const x = parseAccelerator(a, platform);
+  const y = parseAccelerator(b, platform);
+  if (!x || !y) return a === b;
+  return x.ctrl === y.ctrl && x.meta === y.meta && x.alt === y.alt && x.shift === y.shift && x.key === y.key;
+}
+
 export function matchesAccelerator(accelerator: string | null, input: KeyInput, platform: string): boolean {
   if (!accelerator) return false;
   const parsed = parseAccelerator(accelerator, platform);

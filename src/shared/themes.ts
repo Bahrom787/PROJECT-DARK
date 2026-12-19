@@ -392,3 +392,13 @@ export function cloneTheme(source: Theme, id: string, name: string): Theme {
     builtIn: false,
   };
 }
+
+/**
+ * The settings to change when the user picks a theme: the theme itself and its own glass and
+ * corner tuning, which the user can still change afterwards with the sliders.
+ */
+export function themeAppearance(theme: Theme): { themeId: string; transparency: number; blur: number; radius: number } {
+  // Panel alpha is 1 - transparency × 0.8 (see renderer/common/theme.ts).
+  const transparency = Math.round(Math.min(1, Math.max(0, (1 - theme.glass.opacity) / 0.8)) * 100) / 100;
+  return { themeId: theme.id, transparency, blur: theme.glass.blur, radius: theme.radius };
+}

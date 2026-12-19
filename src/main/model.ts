@@ -4,7 +4,7 @@
  * mirrors this state onto real WebContentsViews.
  */
 import { randomUUID } from 'node:crypto';
-import { failedUrlOf } from '@shared/url';
+import { failedUrlOf, isAllowedTabUrl } from '@shared/url';
 import type { Profile, SplitLayout, SplitMode, TabGroup, TabState, Workspace } from '@shared/types';
 
 export interface ClosedTab {
@@ -92,6 +92,10 @@ export class BrowserModel {
       profileId: data.profileId && this.profiles.some((p) => p.id === data.profileId) ? data.profileId : DEFAULT_PROFILE.id,
       themeId: data.themeId ?? null,
       order: this.workspaces.length,
+      aiProviderId: data.aiProviderId ?? null,
+      aiMode: data.aiMode ?? null,
+      startPage: data.startPage ?? null,
+      tabLayout: data.tabLayout ?? null,
     };
     this.workspaces.push(ws);
     this.activeTabs[ws.id] = null;
@@ -448,7 +452,7 @@ export class BrowserModel {
     if (state.version !== 1 || !Array.isArray(state.workspaces) || state.workspaces.length === 0) return;
     this.profiles = state.profiles?.length ? state.profiles : [DEFAULT_PROFILE];
     if (!this.profiles.some((p) => p.id === DEFAULT_PROFILE.id)) this.profiles.unshift(DEFAULT_PROFILE);
-    this.workspaces = state.workspaces.map((w, i) => ({ ...w, order: i }));
+    this.workspaces = state.workspaces.map((w, i) => cleanWorkspace({ ...w, order: i }));
     const wsIds = new Set(this.workspaces.map((w) => w.id));
     this.activeWorkspaceId = wsIds.has(state.activeWorkspaceId) ? state.activeWorkspaceId : (this.workspaces[0] as Workspace).id;
     this.activeTabs = Object.fromEntries(this.workspaces.map((w) => [w.id, null]));
@@ -499,4 +503,18 @@ export function normalizeSizes(sizes: number[], count: number, independent = fal
     for (let i = 0; i < count; i++) shares[i] = fixed.has(i) ? min : ((shares[i] as number) / freeTotal) * remaining;
   }
   return shares;
+}
+
+const LAYOUTS = new Set(['top', 'bottom', 'left', 'right', 'floating', 'icons']);
+
+/** Drops per-workspace choices that a saved session holds in a wrong shape. */
+export function cleanWorkspace(w: Workspace): Workspace {
+  const text = (v: unknown, max: number) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
+  return {
+    ...w,
+    aiProviderId: text(w.aiProviderId, 64),
+    aiMode: text(w.aiMode, 64),
+    startPage: text(w.startPage, 2048) && isAllowedTabUrl(w.startPage as string) ? (w.startPage as string) : null,
+    tabLayout: typeof w.tabLayout === 'string' && LAYOUTS.has(w.tabLayout) ? w.tabLayout : null,
+  };
 }

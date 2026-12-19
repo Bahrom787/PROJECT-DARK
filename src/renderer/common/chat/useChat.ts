@@ -11,7 +11,7 @@ import { msg } from '@shared/i18n';
 import type { AiChatMessage } from '@shared/ipc';
 import { call, on } from '../api';
 import { useT } from '../i18n';
-import { useCore } from '../store';
+import { useCore, useOwnWorkspace } from '../store';
 import { cleanError, newId } from './useConnection';
 
 /** Text the user approved for sending: a page or a file, already redacted and wrapped. */
@@ -40,13 +40,16 @@ export interface ChatState {
 
 export function useChat(initialChatId: string | null = null, onSaved?: (id: string) => void): ChatState {
   const settings = useCore((s) => s.settings);
+  const workspaceMode = useOwnWorkspace()?.aiMode ?? null;
   const [chatId, setChatId] = useState<string | null>(initialChatId);
-  const [mode, setModeState] = useState<string>(settings?.ai.defaultMode ?? 'general');
+  const [mode, setModeState] = useState<string>(workspaceMode ?? settings?.ai.defaultMode ?? 'general');
   const [messages, setMessagesState] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const chatIdRef = useRef<string | null>(initialChatId);
   const modeRef = useRef(mode);
+  const workspaceModeRef = useRef(workspaceMode);
+  workspaceModeRef.current = workspaceMode;
   const streamTarget = useRef<string | null>(null);
   const savedRef = useRef(onSaved);
   savedRef.current = onSaved;
@@ -136,7 +139,7 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     setChatId(id);
     if (!id) {
       setMessages([]);
-      const def = useCore.getState().settings?.ai.defaultMode ?? 'general';
+      const def = workspaceModeRef.current ?? useCore.getState().settings?.ai.defaultMode ?? 'general';
       modeRef.current = def;
       setModeState(def);
       return;

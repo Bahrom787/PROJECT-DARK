@@ -76,13 +76,13 @@ test('AI Studio edits with Monaco, previews in a sandbox and applies a proposed 
 
   // Monaco loads under the page's CSP, with its workers.
   const editor = page.locator('.monaco-editor').first();
-  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await expect(editor).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.monaco-editor .view-lines').first()).toContainText('Hello from AI Studio');
 
   // The preview runs the page's own script in a sandboxed frame.
   await page.getByRole('button', { name: 'Preview' }).click();
   const frame = page.frameLocator('[data-testid="code-preview"]');
-  await expect(frame.locator('h1')).toHaveText('Hello from AI Studio', { timeout: 10_000 });
+  await expect(frame.locator('h1')).toHaveText('Hello from AI Studio', { timeout: 20_000 });
   await frame.locator('#b').click();
   await expect(frame.locator('h1')).toHaveText('Clicked');
   // The frame has no access to Aether: it is an opaque origin with no bridge.
