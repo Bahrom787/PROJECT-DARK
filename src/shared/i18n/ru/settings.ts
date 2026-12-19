@@ -294,4 +294,120 @@ export const settings: Dictionary = {
   "Appearance imported.": "Оформление импортировано.",
   'No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
     'На обычных портах этого компьютера не ответил ни Magnitude, ни LM Studio, ни Ollama, ни сервер llama.cpp.',
+  'A laptop can use the AI server of your home computer (LM Studio, Magnitude, Ollama) over a private network you trust, such as your home Wi-Fi or a VPN like Tailscale: add a connection in AI assistant settings with the home computer’s private address. Never open these servers to the public internet. Connections and keys are not synced; add them on each computer.':
+    'Ноутбук может пользоваться AI-сервером домашнего компьютера (LM Studio, Magnitude, Ollama) через частную сеть, которой вы доверяете: домашний Wi-Fi или VPN вроде Tailscale. Добавьте подключение в настройках AI-ассистента с частным адресом домашнего компьютера. Никогда не открывайте эти серверы в публичный интернет. Подключения и ключи не синхронизируются: добавьте их на каждом компьютере.',
+  'Aether keeps bookmarks, workspaces, settings, themes, AI modes and the list of open tabs the same on your computers through a folder they share, such as a OneDrive, iCloud Drive, Google Drive, Dropbox or Syncthing folder. There is no account. Files are encrypted with your passphrase before they reach the folder. AI keys, passwords, cookies and history are never synced.':
+    'Aether держит одинаковыми закладки, рабочие пространства, настройки, темы, режимы AI и список открытых вкладок на ваших компьютерах через общую папку: OneDrive, iCloud Drive, Google Drive, Dropbox или Syncthing. Аккаунт не нужен. Файлы шифруются вашей парольной фразой до того, как попадут в папку. Ключи AI, пароли, cookie и история никогда не синхронизируются.',
+  'Also sync AI chats':
+    'Синхронизировать и AI-чаты',
+  'At least 10 characters. Use the same one on every computer. It is not stored; if you forget it, set up sync again in a new folder.':
+    'Не меньше 10 символов. На всех компьютерах одна и та же. Она нигде не хранится: если забудете, настройте синхронизацию заново в новой папке.',
+  'Choose a folder.':
+    'Выберите папку.',
+  'Choose folder…':
+    'Выбрать папку…',
+  'Choose the sync folder':
+    'Выберите папку для синхронизации',
+  'For example, Home PC':
+    'Например, Домашний ПК',
+  'If the folder already holds Aether sync files, this computer joins them and takes their settings. Deleting something is not synced: it stays on the other computers.':
+    'Если в папке уже есть файлы синхронизации Aether, этот компьютер присоединится к ним и возьмёт их настройки. Удаление не синхронизируется: на других компьютерах удалённое останется.',
+  'Last sync':
+    'Последняя синхронизация',
+  'Last written {time}':
+    'Последняя запись: {time}',
+  'Name of this computer':
+    'Имя этого компьютера',
+  'No folder chosen':
+    'Папка не выбрана',
+  'Not yet':
+    'Ещё не было',
+  'Off by default. Chats go to your other computers that also have this on, without the page or file text attached to messages. Deleting a chat on one computer does not delete it on the others.':
+    'По умолчанию выключено. Чаты попадают на те ваши компьютеры, где это тоже включено, без текста страниц и файлов, прикреплённых к сообщениям. Удаление чата на одном компьютере не удаляет его на других.',
+  'Open tabs as of each computer’s last sync. They open here only when you choose one.':
+    'Открытые вкладки на момент последней синхронизации каждого компьютера. Здесь они открываются, только когда вы выберете вкладку.',
+  'Other computers':
+    'Другие компьютеры',
+  'Passphrase':
+    'Парольная фраза',
+  'Setting up…':
+    'Настройка…',
+  'Stop syncing here':
+    'Выключить синхронизацию здесь',
+  'Stop syncing on this computer? Its file is removed from the folder; your data here and on the other computers stays.':
+    'Выключить синхронизацию на этом компьютере? Его файл будет удалён из папки, а ваши данные здесь и на других компьютерах останутся.',
+  'Sync':
+    'Синхронизация',
+  'Sync between computers':
+    'Синхронизация между компьютерами',
+  'Sync is not set up on this computer.':
+    'На этом компьютере синхронизация не настроена.',
+  'Sync now':
+    'Синхронизировать сейчас',
+  'Syncing…':
+    'Синхронизация…',
+  'Tabs on other computers':
+    'Вкладки на других компьютерах',
+  'The passphrase does not match the one this sync folder was set up with.':
+    'Парольная фраза не совпадает с той, с которой настроена эта папка.',
+  'The same folder on every computer. Aether puts aether-sync.json and a devices folder in it.':
+    'Одна и та же папка на всех компьютерах. Aether кладёт в неё aether-sync.json и папку devices.',
+  'The sync folder has a damaged aether-sync.json. Choose another folder or repair it from a copy.':
+    'В папке синхронизации повреждён aether-sync.json. Выберите другую папку или восстановите файл из копии.',
+  'This computer cannot keep the sync key safely, so sync cannot be turned on.':
+    'Этот компьютер не может надёжно хранить ключ синхронизации, поэтому синхронизацию включить нельзя.',
+  'Turn on sync':
+    'Включить синхронизацию',
+  'Use a passphrase of at least 10 characters.':
+    'Используйте парольную фразу не короче 10 символов.',
+  'Your home computer’s AI on a laptop':
+    'AI домашнего компьютера на ноутбуке',
+  '{n} AI chats added': {
+    one: 'Добавлен {n} AI-чат',
+    few: 'Добавлено {n} AI-чата',
+    many: 'Добавлено {n} AI-чатов',
+    other: 'Добавлено {n} AI-чата',
+  },
+  '{n} AI modes added or updated': {
+    one: 'Добавлен или обновлён {n} режим AI',
+    few: 'Добавлено или обновлено {n} режима AI',
+    many: 'Добавлено или обновлено {n} режимов AI',
+    other: 'Добавлено или обновлено {n} режима AI',
+  },
+  '{n} bookmarks added': {
+    one: 'Добавлена {n} закладка',
+    few: 'Добавлено {n} закладки',
+    many: 'Добавлено {n} закладок',
+    other: 'Добавлено {n} закладки',
+  },
+  '{n} files could not be read': {
+    one: '{n} файл не удалось прочитать',
+    few: '{n} файла не удалось прочитать',
+    many: '{n} файлов не удалось прочитать',
+    other: '{n} файла не удалось прочитать',
+  },
+  '{n} other computers': {
+    one: '{n} другой компьютер',
+    few: '{n} других компьютера',
+    many: '{n} других компьютеров',
+    other: '{n} другого компьютера',
+  },
+  '{n} settings sections taken': {
+    one: 'Взят {n} раздел настроек',
+    few: 'Взято {n} раздела настроек',
+    many: 'Взято {n} разделов настроек',
+    other: 'Взято {n} раздела настроек',
+  },
+  '{n} themes added or updated': {
+    one: 'Добавлена или обновлена {n} тема',
+    few: 'Добавлено или обновлено {n} темы',
+    many: 'Добавлено или обновлено {n} тем',
+    other: 'Добавлено или обновлено {n} темы',
+  },
+  '{n} workspaces added': {
+    one: 'Добавлено {n} рабочее пространство',
+    few: 'Добавлено {n} рабочих пространства',
+    many: 'Добавлено {n} рабочих пространств',
+    other: 'Добавлено {n} рабочего пространства',
+  },
 };

@@ -13,6 +13,7 @@ import {
   Monitor,
   Palette,
   Puzzle,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -40,6 +41,7 @@ import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
+import { SyncSettings } from './SyncSettings';
 import { AiModesSettings, ModeConnectionsSettings, ModelParameters } from './AiOptions';
 import { formatDate, formatDateTime, formatNumber } from '@shared/i18n/format';
 import { BACKUP_PARTS, type BackupPartId, type BackupPreview, type BackupRestoreResult } from '@shared/backup';
@@ -53,6 +55,7 @@ const SECTIONS = [
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
   { id: 'shortcuts', title: msg('Keyboard shortcuts'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
+  { id: 'sync', title: msg('Sync'), icon: RefreshCw },
   { id: 'backup', title: msg('Backup, import & reset'), icon: Upload },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
@@ -1315,6 +1318,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   ai: AiSettings,
   shortcuts: Shortcuts,
   developer: Developer,
+  sync: SyncSettings,
   backup: Backup,
 };
 

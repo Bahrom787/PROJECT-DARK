@@ -284,4 +284,80 @@ export const settings: Dictionary = {
   "Appearance imported.": "Koʻrinish import qilindi.",
   'No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
     'Bu kompyuterning odatiy portlarida Magnitude, LM Studio, Ollama yoki llama.cpp serveri javob bermadi.',
+  'A laptop can use the AI server of your home computer (LM Studio, Magnitude, Ollama) over a private network you trust, such as your home Wi-Fi or a VPN like Tailscale: add a connection in AI assistant settings with the home computer’s private address. Never open these servers to the public internet. Connections and keys are not synced; add them on each computer.':
+    'Noutbuk uy kompyuteringizning AI serveridan (LM Studio, Magnitude, Ollama) siz ishonadigan xususiy tarmoq orqali foydalanishi mumkin: uy Wi-Fi yoki Tailscale kabi VPN. AI yordamchi sozlamalarida uy kompyuterining xususiy manzili bilan ulanish qo‘shing. Bu serverlarni hech qachon ommaviy internetga ochmang. Ulanishlar va kalitlar sinxronlanmaydi: ularni har bir kompyuterda qo‘shing.',
+  'Aether keeps bookmarks, workspaces, settings, themes, AI modes and the list of open tabs the same on your computers through a folder they share, such as a OneDrive, iCloud Drive, Google Drive, Dropbox or Syncthing folder. There is no account. Files are encrypted with your passphrase before they reach the folder. AI keys, passwords, cookies and history are never synced.':
+    'Aether xatcho‘plar, ish maydonlari, sozlamalar, mavzular, AI rejimlari va ochiq varaqlar ro‘yxatini kompyuterlaringizda umumiy jild orqali bir xil saqlaydi: OneDrive, iCloud Drive, Google Drive, Dropbox yoki Syncthing. Hisob kerak emas. Fayllar jildga tushishidan oldin parol iborangiz bilan shifrlanadi. AI kalitlari, parollar, cookie va tarix hech qachon sinxronlanmaydi.',
+  'Also sync AI chats':
+    'AI suhbatlarini ham sinxronlash',
+  'At least 10 characters. Use the same one on every computer. It is not stored; if you forget it, set up sync again in a new folder.':
+    'Kamida 10 belgi. Har bir kompyuterda bir xil. U saqlanmaydi: unutsangiz, sinxronlashni yangi jildda qaytadan sozlang.',
+  'Choose a folder.':
+    'Jildni tanlang.',
+  'Choose folder…':
+    'Jildni tanlash…',
+  'Choose the sync folder':
+    'Sinxronlash jildini tanlang',
+  'For example, Home PC':
+    'Masalan, Uy kompyuteri',
+  'If the folder already holds Aether sync files, this computer joins them and takes their settings. Deleting something is not synced: it stays on the other computers.':
+    'Agar jildda Aether sinxron fayllari bo‘lsa, bu kompyuter ularga qo‘shiladi va sozlamalarini oladi. O‘chirish sinxronlanmaydi: boshqa kompyuterlarda qoladi.',
+  'Last sync':
+    'Oxirgi sinxronlash',
+  'Last written {time}':
+    'Oxirgi yozuv: {time}',
+  'Name of this computer':
+    'Bu kompyuter nomi',
+  'No folder chosen':
+    'Jild tanlanmagan',
+  'Not yet':
+    'Hali bo‘lmagan',
+  'Off by default. Chats go to your other computers that also have this on, without the page or file text attached to messages. Deleting a chat on one computer does not delete it on the others.':
+    'Odatda o‘chiq. Suhbatlar buni ham yoqgan boshqa kompyuterlaringizga xabarlarga biriktirilgan sahifa va fayl matnisiz boradi. Bir kompyuterda suhbatni o‘chirish uni boshqalarida o‘chirmaydi.',
+  'Open tabs as of each computer’s last sync. They open here only when you choose one.':
+    'Har bir kompyuterning oxirgi sinxronlashidagi ochiq varaqlar. Bu yerda faqat siz tanlaganingizda ochiladi.',
+  'Other computers':
+    'Boshqa kompyuterlar',
+  'Passphrase':
+    'Parol iborasi',
+  'Setting up…':
+    'Sozlanmoqda…',
+  'Stop syncing here':
+    'Bu yerda sinxronlashni to‘xtatish',
+  'Stop syncing on this computer? Its file is removed from the folder; your data here and on the other computers stays.':
+    'Bu kompyuterda sinxronlash to‘xtatilsinmi? Uning fayli jilddan o‘chiriladi, bu yerdagi va boshqa kompyuterlardagi ma’lumotlaringiz qoladi.',
+  'Sync':
+    'Sinxronlash',
+  'Sync between computers':
+    'Kompyuterlar orasida sinxronlash',
+  'Sync is not set up on this computer.':
+    'Bu kompyuterda sinxronlash sozlanmagan.',
+  'Sync now':
+    'Hozir sinxronlash',
+  'Syncing…':
+    'Sinxronlanmoqda…',
+  'Tabs on other computers':
+    'Boshqa kompyuterlardagi varaqlar',
+  'The passphrase does not match the one this sync folder was set up with.':
+    'Parol iborasi bu jild sozlangan ibora bilan mos emas.',
+  'The same folder on every computer. Aether puts aether-sync.json and a devices folder in it.':
+    'Har bir kompyuterda bir xil jild. Aether unga aether-sync.json va devices jildini joylaydi.',
+  'The sync folder has a damaged aether-sync.json. Choose another folder or repair it from a copy.':
+    'Sinxronlash jildida aether-sync.json shikastlangan. Boshqa jild tanlang yoki uni nusxadan tiklang.',
+  'This computer cannot keep the sync key safely, so sync cannot be turned on.':
+    'Bu kompyuter sinxron kalitini xavfsiz saqlay olmaydi, shuning uchun sinxronlashni yoqib bo‘lmaydi.',
+  'Turn on sync':
+    'Sinxronlashni yoqish',
+  'Use a passphrase of at least 10 characters.':
+    'Kamida 10 belgidan iborat parol iborasidan foydalaning.',
+  'Your home computer’s AI on a laptop':
+    'Uy kompyuteri AI’si noutbukda',
+  '{n} AI chats added': { one: '{n} ta AI suhbat qo‘shildi', other: '{n} ta AI suhbat qo‘shildi' },
+  '{n} AI modes added or updated': { one: '{n} ta AI rejimi qo‘shildi yoki yangilandi', other: '{n} ta AI rejimi qo‘shildi yoki yangilandi' },
+  '{n} bookmarks added': { one: '{n} ta xatcho‘p qo‘shildi', other: '{n} ta xatcho‘p qo‘shildi' },
+  '{n} files could not be read': { one: '{n} ta faylni o‘qib bo‘lmadi', other: '{n} ta faylni o‘qib bo‘lmadi' },
+  '{n} other computers': { one: '{n} ta boshqa kompyuter', other: '{n} ta boshqa kompyuter' },
+  '{n} settings sections taken': { one: '{n} ta sozlamalar bo‘limi olindi', other: '{n} ta sozlamalar bo‘limi olindi' },
+  '{n} themes added or updated': { one: '{n} ta mavzu qo‘shildi yoki yangilandi', other: '{n} ta mavzu qo‘shildi yoki yangilandi' },
+  '{n} workspaces added': { one: '{n} ta ish maydoni qo‘shildi', other: '{n} ta ish maydoni qo‘shildi' },
 };

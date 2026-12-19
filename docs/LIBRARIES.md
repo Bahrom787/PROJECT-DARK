@@ -57,3 +57,9 @@ in its own chunk that loads only when its page opens.
 | monaco-editor | 0.58.0 | MIT | The code editor of AI Studio, with its own web workers (allowed by `worker-src 'self' blob:`). |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Text of PDF pages for the assistant. Bundled into the main process and run there with fonts, XFA and scripts off; only text comes out. |
 | dompurify | 3.5.1 | MPL-2.0 OR Apache-2.0 | Not used directly: monaco-editor depends on it. Forced to 3.5.x with an `overrides` entry because the version monaco pulls in has a known advisory. |
+
+## Services
+
+| Service | Used for | Terms |
+| --- | --- | --- |
+| Open-Meteo (open-meteo.com) | The start page's weather widget, only when the widget is on the page | Free for non-commercial use without a key; data under CC BY 4.0, credited in the widget. Only the place the user typed is sent, from the main process. |

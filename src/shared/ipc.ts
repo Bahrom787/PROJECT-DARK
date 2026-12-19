@@ -7,6 +7,7 @@ import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRe
 import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
 import type { CodeProject } from './code';
 import type { WeatherPlace, WeatherReport } from './weather';
+import type { SyncResult, SyncStatus } from './sync';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
@@ -233,6 +234,15 @@ export interface InvokeMap {
   'ai:listModels': (providerId: string) => string[];
   'ai:chat': (request: AiChatRequest) => void;
   'ai:cancel': (requestId: string) => void;
+  /** Sync through a shared folder (Settings → Sync). */
+  'sync:status': () => SyncStatus;
+  /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
+  'sync:chooseFolder': () => string | null;
+  'sync:setup': (passphrase: string, deviceName: string) => SyncResult;
+  'sync:now': () => SyncResult;
+  'sync:setIncludeChats': (include: boolean) => void;
+  'sync:disconnect': () => void;
+  'sync:remoteTabs': () => { device: string; tabs: { title: string; url: string; workspace: string }[] }[];
   /** Places that match what the user typed, for the weather widget (Open-Meteo geocoding). */
   'weather:search': (query: string) => WeatherPlace[];
   /** Weather now at the widget's place, or null when no place is chosen. */
@@ -539,6 +549,13 @@ export const PANEL_CHANNELS: readonly InvokeChannel[] = [
  */
 
 export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
+  'sync:status',
+  'sync:chooseFolder',
+  'sync:setup',
+  'sync:now',
+  'sync:setIncludeChats',
+  'sync:disconnect',
+  'sync:remoteTabs',
   'weather:search',
   'weather:get',
   'workspace:setAi',
@@ -762,12 +779,20 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'settings:importAppearance': ['studio'],
   'settings:exportToFile': ['settings'],
   'settings:importFromFile': ['settings'],
-  'tab:create': ['ai', 'bookmarks', 'history', 'newtab', 'reader'],
+  'tab:create': ['ai', 'bookmarks', 'history', 'newtab', 'reader', 'settings'],
   'tab:navigate': ['bookmarks', 'history', 'newtab', 'reader'],
   'workspace:create': ['settings'],
   'workspace:update': ['settings'],
   'workspace:setAi': ['ai', 'settings'],
   'weather:search': ['newtab'],
+  'sync:status': ['settings'],
+  'sync:chooseFolder': ['settings'],
+  'sync:setup': ['settings'],
+  'sync:now': ['settings'],
+  'sync:setIncludeChats': ['settings'],
+  'sync:disconnect': ['settings'],
+  'sync:remoteTabs': ['settings'],
+
   'weather:get': ['newtab'],
   'workspace:remove': ['settings'],
   'profile:create': ['settings'],

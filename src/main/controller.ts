@@ -4,9 +4,11 @@
  */
 import { CodeProjects } from './code-projects';
 import { WeatherService } from './weather';
+import { SyncManager } from './sync/sync-manager';
+import type { SyncWorkspace } from '@shared/sync';
 import { BENCHMARK_CATEGORIES } from '@shared/ai-benchmark';
 import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
-import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, safeStorage, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
@@ -177,6 +179,10 @@ export class AetherController {
   private overlayRequest = 0;
   private readonly codeProjects = new CodeProjects();
   private readonly weather = new WeatherService();
+  private sync!: SyncManager;
+  private syncTimer: NodeJS.Timeout | null = null;
+  /** The folder the user picked in the system dialog, the only one sync:setup accepts. */
+  private pickedSyncFolder: string | null = null;
   readonly tools: PageTools;
   window: BrowserWindow | null = null;
   private stateTimer: NodeJS.Timeout | null = null;
@@ -247,6 +253,13 @@ export class AetherController {
     this.wireEvents();
     this.createWindow();
     this.performance.start();
+    this.sync = this.createSync();
+    // Sync shortly after start and every 5 minutes while it is set up.
+    const syncSoon = () => {
+      if (this.sync.status().configured) void this.sync.syncNow().then(() => this.scheduleState(), () => undefined);
+    };
+    setTimeout(syncSoon, 20_000).unref?.();
+    this.syncTimer = setInterval(syncSoon, 5 * 60_000);
     this.installAppMenu();
   }
 
@@ -1575,6 +1588,32 @@ export class AetherController {
     router.handle('chats:folderDelete', (sender, id) => {
       if (this.chats.removeFolder(this.profileFor(sender), str(id, 64))) chatsChanged();
     });
+    router.handle('sync:status', () => this.sync.status());
+    router.handle('sync:chooseFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Choose the sync folder'), properties: ['openDirectory', 'createDirectory'] });
+      this.pickedSyncFolder = result.canceled ? null : (result.filePaths[0] ?? null);
+      return this.pickedSyncFolder;
+    });
+    router.handle('sync:setup', (_s, passphrase, deviceName) => {
+      const folder = this.pickedSyncFolder;
+      if (!folder) throw new Error(t('Choose a folder.'));
+      return this.syncAction(() => this.sync.setup(folder, str(passphrase, 1000), str(deviceName, 60))).then((r) => {
+        this.scheduleState();
+        return r;
+      });
+    });
+    router.handle('sync:now', () =>
+      this.syncAction(() => this.sync.syncNow()).then((r) => {
+        this.scheduleState();
+        return r;
+      }),
+    );
+    router.handle('sync:setIncludeChats', (_s, include) => this.sync.setIncludeChats(bool(include)));
+    router.handle('sync:disconnect', async () => {
+      await this.sync.disconnect();
+      this.pickedSyncFolder = null;
+    });
+    router.handle('sync:remoteTabs', () => this.sync.remoteTabs());
     router.handle('weather:search', async (_s, query) => {
       try {
         return await this.weather.search(str(query, 100), this.tr().locale === 'en' ? 'en' : this.tr().locale);
@@ -1841,6 +1880,81 @@ export class AetherController {
     return ok;
   }
 
+  // ---------------- sync ----------------
+
+  private createSync(): SyncManager {
+    const PROFILE = DEFAULT_PROFILE.id;
+    return new SyncManager({
+      settings: () => this.settings.get(),
+      replaceSettings: (next) => this.settings.replaceAll(next),
+      bookmarks: () => this.bookmarks.list(PROFILE),
+      addBookmarks: (items) => {
+        let added = 0;
+        for (const item of items) {
+          let parent: string = item.root;
+          for (const title of item.path) {
+            const folder = this.bookmarks.list(PROFILE).find((b) => b.parentId === parent && b.type === 'folder' && b.title === title);
+            parent = folder ? folder.id : this.bookmarks.add({ parentId: parent, title, url: null, type: 'folder' }, PROFILE);
+          }
+          const id = this.bookmarks.add({ parentId: parent, title: item.title, url: item.url, type: 'bookmark' }, PROFILE);
+          if (item.tags.length || item.favorite) this.bookmarks.update(id, { tags: item.tags, favorite: item.favorite }, PROFILE);
+          added++;
+        }
+        return added;
+      },
+      workspaces: () =>
+        this.model.workspaces.map(
+          (w): SyncWorkspace => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, themeId: w.themeId, aiMode: w.aiMode ?? null, startPage: w.startPage ?? null, tabLayout: w.tabLayout ?? null, order: w.order }),
+        ),
+      applyWorkspaces: (plan) => {
+        for (const w of plan.update) {
+          const { id, order: _order, ...fields } = w;
+          this.model.updateWorkspace(id, fields);
+        }
+        for (const w of plan.add) {
+          const { order: _order, ...fields } = w;
+          this.model.addSyncedWorkspace(fields);
+        }
+        this.scheduleState();
+      },
+      openTabs: () =>
+        this.model.tabs
+          .filter((x) => /^https?:\/\//i.test(x.url))
+          .map((x) => ({ title: x.title.slice(0, 300), url: x.url.slice(0, 2048), workspace: this.model.workspaces.find((w) => w.id === x.workspaceId)?.name ?? '' })),
+      chats: (limit) =>
+        this.chats
+          .list(PROFILE)
+          .slice(0, limit)
+          .map((c) => this.chats.get(PROFILE, c.id))
+          .filter((c): c is NonNullable<typeof c> => c !== null),
+      chatTimes: () => this.chats.list(PROFILE).map((c) => ({ id: c.id, updatedAt: c.updatedAt })),
+      importChats: (chats) => chats.filter((c) => this.chats.importChat(PROFILE, c)).length,
+      store: {
+        get: <T,>(key: string) => this.db.getJson<T>(key),
+        set: (key, value) => this.db.setJson(key, value),
+        remove: (key) => void this.db.run('DELETE FROM kv WHERE key = ?', key),
+      },
+      protect: {
+        available: () => safeStorage.isEncryptionAvailable(),
+        encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+        decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+      },
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      now: () => Date.now(),
+    });
+  }
+
+  /** Runs a sync action and shows its error in the user's language. */
+  private async syncAction<T>(action: () => Promise<T>): Promise<T> {
+    const { t } = this.tr();
+    try {
+      return await action();
+    } catch (e) {
+      throw new Error(t(e instanceof Error ? e.message : String(e)), { cause: e });
+    }
+  }
+
   /** Checks the per-workspace choices of a workspace:update. Absent fields stay undefined. */
   private workspaceChoices(patch: Partial<Workspace>): Partial<Workspace> {
     const { t } = this.tr();
@@ -1890,6 +2004,9 @@ export class AetherController {
     if (this.quitting) return;
     this.quitting = true;
     this.saveSession();
+    if (this.syncTimer) clearInterval(this.syncTimer);
+    // The other computers see this computer's tabs as they were at quit (at most 3 seconds).
+    if (this.sync?.status().configured) await Promise.race([this.sync.syncNow().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
     this.performance.stop();
     this.fullscreen.dispose();
     this.extensionPanel.destroy();

@@ -102,6 +102,13 @@ export class BrowserModel {
     return ws;
   }
 
+  /** Adds a workspace that another computer made (sync), with its id, in the default profile. */
+  addSyncedWorkspace(w: Omit<Workspace, 'profileId' | 'order'>): void {
+    if (this.workspaces.some((x) => x.id === w.id)) return;
+    this.workspaces.push(cleanWorkspace({ ...w, profileId: DEFAULT_PROFILE.id, aiProviderId: null, order: this.workspaces.length }));
+    this.activeTabs[w.id] = null;
+  }
+
   updateWorkspace(id: string, patch: Partial<Omit<Workspace, 'id'>>): void {
     const ws = this.workspaces.find((w) => w.id === id);
     if (!ws) return;
