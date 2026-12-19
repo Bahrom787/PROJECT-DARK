@@ -54,3 +54,7 @@ More AI messages and their fixes are in [LM_STUDIO_SETUP.md](LM_STUDIO_SETUP.md#
 - Start Aether with the environment variable `AETHER_DEBUG=1` to print layout, navigation and
   console messages from the main process. It does not print what you type or your keys.
 - For a crash, note what you did just before; the Performance Center lists crashed tabs.
+- Crashes are also written to `crash.log` in the user data folder (Windows:
+  `%APPDATA%\Aether Browser`, macOS: `~/Library/Application Support/Aether Browser`). It holds the
+  time, the kind of process and the error, with web addresses cut to the site name and long
+  tokens removed. Nothing is sent anywhere; attach it to a bug report only if you want to.

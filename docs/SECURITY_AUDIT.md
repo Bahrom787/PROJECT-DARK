@@ -155,3 +155,26 @@ audit).
 - **Update signatures** rely on `electron-updater` and platform code signing; not re-verified.
 - `AETHER_DEBUG=1` still logs page console messages and URLs; it is a developer switch and
   should not be set in normal use.
+
+## Aether 2.0 review (2026-12-19)
+
+Re-checked on `feature/aether-2` against the 2.0 requirements:
+
+| Requirement | Where | Result |
+| --- | --- | --- |
+| `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false` for every window and view | window-manager, tab-manager (tabs and site popups), extension-panel | Yes; lint rules refuse code that turns them off |
+| `webSecurity` and insecure-content blocking never disabled | eslint.config.js rules | Yes |
+| Minimal IPC with argument checks; sites isolated from the browser UI | shared/ipc.ts channel lists, main/ipc.ts sender check, controller.ts validators | Yes; web pages get no channels. `tab:create` now also validates `afterTabId` |
+| Camera and microphone | permission-manager.ts | Asked per site and per device; a grant for one device now passes Chromium's check (it did not before) |
+| External links | tab-manager `will-navigate`, permission-manager | `mailto:`, `tel:` and app links are asked about per scheme; schemes such as `ms-msdt:`, `search-ms:`, `file:` are never opened |
+| XSS in the privileged UI | electron.vite.config.ts | Strict CSP in production builds of the UI; `aether://` pages get their own CSP header; model answers render raw HTML as text |
+| Downloads | download-manager.ts | Executables flagged; names cleaned; paths of running downloads reserved (two downloads can no longer write one file); quitting with running downloads asks first |
+| API keys | ai/key-store, key-binding | `safeStorage` only, bound to the server origin, never in settings, backups or logs |
+| Electron and Chromium up to date | package.json | Updated 45.7.0 → 45.8.2 (the newest 45.x on npm on 2026-12-19) |
+| Crash diagnostics | main/crash-log.ts | New local `crash.log` with addresses cut to the site and tokens removed; nothing is sent |
+| Insecure connections | address bar security state, `privacy.httpsWarning` | Shown, unchanged |
+| OS restrictions and parental controls | Chromium network stack | Aether uses the system proxy and certificate store and adds no way around them |
+
+Build tooling advisories (`npm audit`: 12 moderate, 1 high, all in the electron-builder chain,
+none shipped) are unchanged; `npm audit fix` without `--force` would update the lock file for
+`tar` and the Squirrel packages and needs the maintainer's go-ahead.

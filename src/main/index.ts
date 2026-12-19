@@ -6,6 +6,7 @@ import { registerPrivilegedSchemes } from './protocol';
 import { AetherController } from './controller';
 import { AppDatabase } from './db/database';
 import { join } from 'node:path';
+import { CrashLog } from './crash-log';
 
 // Must run before the app is ready.
 registerPrivilegedSchemes();
@@ -28,6 +29,18 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   let controller: AetherController | null = null;
+
+  // Crashes are written to crash.log in the profile folder (see TROUBLESHOOTING.md). A main-process
+  // error is logged and the browser keeps running, as Electron does by default.
+  const crashLog = new CrashLog(app.getPath('userData'));
+  process.on('uncaughtException', (error) => crashLog.write('main-error', error.stack ?? String(error)));
+  process.on('unhandledRejection', (reason) => crashLog.write('main-rejection', reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)));
+  app.on('child-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit') crashLog.write('process-gone', `${details.type} ${details.reason} exit=${details.exitCode}${details.name ? ` ${details.name}` : ''}`);
+  });
+  app.on('render-process-gone', (_event, contents, details) => {
+    if (details.reason !== 'clean-exit') crashLog.write('renderer-gone', `${contents.getType()} ${details.reason} exit=${details.exitCode} ${contents.getURL()}`);
+  });
 
   app.on('second-instance', (_event, argv) => {
     const win = controller?.window;

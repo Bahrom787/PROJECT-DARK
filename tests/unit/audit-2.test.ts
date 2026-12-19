@@ -75,3 +75,14 @@ describe('download names', () => {
     expect(uniquePath('/d', 'a.zip', (p) => reserved.has(p))).toBe(join('/d', 'a (1).zip'));
   });
 });
+
+describe('crash log', () => {
+  it('keeps no page paths, queries or tokens', async () => {
+    const { scrubLogText } = await import('../../src/main/crash-log');
+    const out = scrubLogText('failed https://mail.example.com/inbox?id=42&token=abc at file:///C:/Users/me/a.js key sk-abcdefghijklmnop1234');
+    expect(out).toContain('https://mail.example.com/…');
+    expect(out).not.toContain('inbox');
+    expect(out).not.toContain('Users');
+    expect(out).not.toContain('abcdefghijklmnop');
+  });
+});
