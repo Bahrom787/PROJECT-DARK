@@ -3,6 +3,9 @@
  * tab's own WebContents: scripts run in an isolated world (the page cannot see or tamper with
  * them) and nothing weakens the page's security settings.
  */
+import { readFile, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { MAX_PDF_BYTES, pdfText } from './pdf-text';
 import { app, nativeImage, type WebContents } from 'electron';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -520,7 +523,33 @@ export class PageTools {
       wc,
       `({ text: (document.body ? document.body.innerText : document.documentElement.textContent || ''), contentType: document.contentType })`,
     );
+    // A PDF shows in Chromium's viewer, which has no readable page text: read the file itself.
+    if (result.contentType === 'application/pdf' || (!result.text.trim() && /\.pdf(?:$|[?#])/i.test(url))) {
+      const pdf = await this.pdfTextOf(wc, url, maxChars);
+      if (pdf) return { title: wc.getTitle(), url, text: pdf.text, truncated: pdf.truncated, contentType: 'application/pdf' };
+    }
     const text = result.text.replace(/\n{3,}/g, '\n\n').trim();
     return { title: wc.getTitle(), url, text: text.slice(0, maxChars), truncated: text.length > maxChars, contentType: result.contentType };
+  }
+
+  /** Fetches the PDF again in the tab's own session (same cookies) and reads its text. */
+  private async pdfTextOf(wc: WebContents, url: string, maxChars: number): Promise<{ text: string; truncated: boolean } | null> {
+    try {
+      let bytes: Uint8Array;
+      if (url.startsWith('file:')) {
+        const path = fileURLToPath(url);
+        if ((await stat(path)).size > MAX_PDF_BYTES) return null;
+        bytes = new Uint8Array(await readFile(path));
+      } else {
+        const response = await wc.session.fetch(url, { credentials: 'include' } as RequestInit);
+        if (!response.ok || Number(response.headers.get('content-length') ?? 0) > MAX_PDF_BYTES) return null;
+        const buffer = await response.arrayBuffer();
+        if (buffer.byteLength > MAX_PDF_BYTES) return null;
+        bytes = new Uint8Array(buffer);
+      }
+      return await pdfText(bytes, maxChars);
+    } catch {
+      return null;
+    }
   }
 }

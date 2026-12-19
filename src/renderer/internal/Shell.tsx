@@ -21,6 +21,7 @@ const TITLES: Partial<Record<InternalPage, string>> = {
   extensions: msg('Extensions'),
   reader: msg('Reader'),
   math: msg('Math Tutor'),
+  code: msg('AI Studio'),
 };
 
 /** Pages that talk to the browser: they follow the live theme and settings. */

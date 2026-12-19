@@ -5,6 +5,7 @@
 import type { AiActionId } from './ai-actions';
 import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
 import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
+import type { CodeProject } from './code';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
@@ -245,6 +246,12 @@ export interface InvokeMap {
   'ai:benchmarkCancel': () => void;
   'ai:benchmarkList': () => BenchmarkRun[];
   'ai:benchmarkDelete': (id: string) => void;
+  /** AI Studio: reads a folder the user picks in the system dialog (text files only). */
+  'code:openFolder': () => CodeProject | null;
+  /** Writes one file back into a folder opened in this session; returns the old content. */
+  'code:save': (projectId: string, path: string, content: string) => { previous: string | null };
+  'code:export': (name: string, content: string) => boolean;
+  'code:close': (projectId: string) => void;
 
   'chats:list': (query: string) => { chats: ChatSummary[]; folders: ChatFolder[] };
   'chats:get': (id: string) => Chat | null;
@@ -604,6 +611,10 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ai:benchmarkCancel',
   'ai:benchmarkList',
   'ai:benchmarkDelete',
+  'code:openFolder',
+  'code:save',
+  'code:export',
+  'code:close',
   'ai:chat',
   'ai:cancel',
   'ai:pageContent',
@@ -672,8 +683,12 @@ export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'd
  * are shared by every internal page.
  */
 export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]>> = {
-  'ai:chat': ['ai', 'math'],
-  'ai:cancel': ['ai', 'math'],
+  'ai:chat': ['ai', 'math', 'code'],
+  'ai:cancel': ['ai', 'math', 'code'],
+  'code:openFolder': ['code'],
+  'code:save': ['code'],
+  'code:export': ['code'],
+  'code:close': ['code'],
   'ai:pageContent': ['ai'],
   'chats:list': ['ai'],
   'chats:get': ['ai'],

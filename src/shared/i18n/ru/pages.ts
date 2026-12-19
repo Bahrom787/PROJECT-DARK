@@ -506,4 +506,68 @@ export const pages: Dictionary = {
     'равенство не выполняется',
   'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
     'У уравнения очень много корней (похоже, оно периодическое), поэтому движок проверяет только данные ответы, а не то, все ли корни найдены.',
+  'AI Studio':
+    'AI Studio',
+  'AI code assistant':
+    'AI-помощник по коду',
+  'Applied to the editor. Ctrl+Z (⌘Z) undoes it.':
+    'Изменение внесено в редактор. Ctrl+Z (⌘Z) отменит его.',
+  'Ask about this file, or describe a component to generate…':
+    'Спросите об этом файле или опишите компонент, который нужно создать…',
+  'Changes to save in {file} (left: on disk, right: new)':
+    'Изменения для сохранения в {file} (слева — на диске, справа — новое)',
+  'Close the comparison':
+    'Закрыть сравнение',
+  'Coding mode · {name} at {host}':
+    'Режим «Код» · {name} на {host}',
+  'Compare changes':
+    'Сравнение изменений',
+  'Explain':
+    'Объяснить',
+  'Export file…':
+    'Экспортировать файл…',
+  'File name, for example component.tsx':
+    'Имя файла, например component.tsx',
+  'Find bugs':
+    'Найти ошибки',
+  'Folder: {name}':
+    'Папка: {name}',
+  'Generate':
+    'Создать',
+  'Loading the editor…':
+    'Загрузка редактора…',
+  'New file':
+    'Новый файл',
+  'New file name':
+    'Имя нового файла',
+  'No file open.':
+    'Файл не открыт.',
+  'Open folder…':
+    'Открыть папку…',
+  'Preview':
+    'Просмотр',
+  'Proposed change for {file} (left: now, right: proposed)':
+    'Предложенное изменение для {file} (слева — сейчас, справа — предложение)',
+  'Request to the assistant':
+    'Запрос помощнику',
+  'Review change {n} for {file}':
+    'Посмотреть изменение {n} для {file}',
+  'Save to disk…':
+    'Сохранить на диск…',
+  'Saved {file}.':
+    'Файл {file} сохранён.',
+  'Scratch workspace on this computer. Open a folder to work on a project.':
+    'Черновое пространство на этом компьютере. Откройте папку, чтобы работать с проектом.',
+  'Suggest a refactoring':
+    'Предложить рефакторинг',
+  'The save of {file} was undone.':
+    'Сохранение {file} отменено.',
+  'This sends {file} to {name} at {host}, which is not this computer. Send it?':
+    'Файл {file} будет отправлен в {name} на {host}, а это не ваш компьютер. Отправить?',
+  'Undo the save':
+    'Отменить сохранение',
+  'Write what you want first.':
+    'Сначала напишите, что нужно сделать.',
+  '{n} files were left out (not text, too large or too many).':
+    'Пропущено файлов: {n} (не текст, слишком большие или их слишком много).',
 };

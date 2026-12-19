@@ -222,4 +222,10 @@ export const main: Dictionary = {
   "Open the backup file again.": "Zaxira nusxa faylini qaytadan oching.",
   "Choose at least one part to restore.": "Tiklash uchun kamida bitta qismni tanlang.",
   "Restored {date}": "Tiklangan {date}",
+  'AI Studio (code)':
+    'AI Studio (kod)',
+  'Export file':
+    'Faylni eksport qilish',
+  'Open a project folder':
+    'Loyiha jildini ochish',
 };

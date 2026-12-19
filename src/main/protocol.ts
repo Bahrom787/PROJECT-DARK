@@ -50,10 +50,37 @@ const INTERNAL_CSP = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
+  // Only AI Studio's sandboxed preview may be framed (see PREVIEW_CSP).
+  'frame-src aether://preview',
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
+
+/**
+ * aether://preview: the frame where AI Studio shows HTML, CSS and JavaScript the user writes.
+ * Its CSP makes it a sandboxed, opaque origin with no network access and no Aether bridge (the
+ * preload runs only in top frames), and only aether://code may embed it. The code arrives by
+ * postMessage from the parent page and replaces this document.
+ */
+export const PREVIEW_HOST = 'preview';
+const PREVIEW_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data: blob:',
+  'font-src data:',
+  "frame-ancestors aether://code",
+  'sandbox allow-scripts allow-modals',
+].join('; ');
+const PREVIEW_HTML = `<!doctype html><meta charset="utf-8"><script>addEventListener('message',function(e){if(e.source!==parent||!e.data||typeof e.data.html!=='string')return;document.open();document.write(e.data.html);document.close();});parent.postMessage({ready:true},'*');</script>`;
+
+function previewResponse(): Response {
+  return new Response(PREVIEW_HTML, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': PREVIEW_CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+  });
+}
 
 /** Resolves a path inside a root directory, refusing anything that escapes it. */
 export function safeJoin(root: string, requestPath: string): string | null {
@@ -94,6 +121,8 @@ async function handle(request: Request): Promise<Response> {
     const file = safeJoin(wallpaperDir(), url.pathname);
     return file ? serveFile(file) : new Response('Forbidden', { status: 403 });
   }
+
+  if (host === PREVIEW_HOST) return previewResponse();
 
   if (!SERVED_PAGES.includes(host)) {
     return new Response('Not found', { status: 404 });

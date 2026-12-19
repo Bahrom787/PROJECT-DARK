@@ -569,4 +569,16 @@ export const ai: Dictionary = {
   'A benchmark is already running.':
     'Бенчмарк уже запущен.',
   'Show {n} answers': { one: 'Показать {n} ответ', few: 'Показать {n} ответа', many: 'Показать {n} ответов', other: 'Показать {n} ответа' },
+  'Explain the difficult terms':
+    'Объяснить сложные термины',
+  'Make flashcards':
+    'Сделать учебные карточки',
+  'Ask about this page':
+    'Спросить об этой странице',
+  'Make flashcards from this page':
+    'Сделать карточки по этой странице',
+  'Analyze the tables on this page':
+    'Проанализировать таблицы на странице',
+  'Compare with other open pages':
+    'Сравнить с другими открытыми страницами',
 };

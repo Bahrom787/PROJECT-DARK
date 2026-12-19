@@ -498,4 +498,68 @@ export const pages: Dictionary = {
     'tenglik bajarilmaydi',
   'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
     'Tenglamaning ildizlari juda ko‘p (davriy ko‘rinadi), shuning uchun dvigatel faqat berilgan javoblarni tekshiradi, barcha ildizlar topilganini emas.',
+  'AI Studio':
+    'AI Studio',
+  'AI code assistant':
+    'Kod bo‘yicha AI yordamchi',
+  'Applied to the editor. Ctrl+Z (⌘Z) undoes it.':
+    'O‘zgarish muharrirga kiritildi. Ctrl+Z (⌘Z) uni bekor qiladi.',
+  'Ask about this file, or describe a component to generate…':
+    'Bu fayl haqida so‘rang yoki yaratiladigan komponentni tasvirlang…',
+  'Changes to save in {file} (left: on disk, right: new)':
+    '{file} faylida saqlanadigan o‘zgarishlar (chapda — diskda, o‘ngda — yangi)',
+  'Close the comparison':
+    'Taqqoslashni yopish',
+  'Coding mode · {name} at {host}':
+    '«Kod» rejimi · {name}, {host}',
+  'Compare changes':
+    'O‘zgarishlarni taqqoslash',
+  'Explain':
+    'Tushuntirish',
+  'Export file…':
+    'Faylni eksport qilish…',
+  'File name, for example component.tsx':
+    'Fayl nomi, masalan component.tsx',
+  'Find bugs':
+    'Xatolarni topish',
+  'Folder: {name}':
+    'Jild: {name}',
+  'Generate':
+    'Yaratish',
+  'Loading the editor…':
+    'Muharrir yuklanmoqda…',
+  'New file':
+    'Yangi fayl',
+  'New file name':
+    'Yangi fayl nomi',
+  'No file open.':
+    'Fayl ochilmagan.',
+  'Open folder…':
+    'Jildni ochish…',
+  'Preview':
+    'Ko‘rib chiqish',
+  'Proposed change for {file} (left: now, right: proposed)':
+    '{file} uchun taklif qilingan o‘zgarish (chapda — hozir, o‘ngda — taklif)',
+  'Request to the assistant':
+    'Yordamchiga so‘rov',
+  'Review change {n} for {file}':
+    '{file} uchun {n}-o‘zgarishni ko‘rish',
+  'Save to disk…':
+    'Diskka saqlash…',
+  'Saved {file}.':
+    '{file} saqlandi.',
+  'Scratch workspace on this computer. Open a folder to work on a project.':
+    'Bu kompyuterdagi qoralama maydon. Loyiha bilan ishlash uchun jildni oching.',
+  'Suggest a refactoring':
+    'Refaktoring taklif qilish',
+  'The save of {file} was undone.':
+    '{file} saqlanishi bekor qilindi.',
+  'This sends {file} to {name} at {host}, which is not this computer. Send it?':
+    '{file} fayli {name} ({host}) ga yuboriladi, bu sizning kompyuteringiz emas. Yuborilsinmi?',
+  'Undo the save':
+    'Saqlashni bekor qilish',
+  'Write what you want first.':
+    'Avval nima qilish kerakligini yozing.',
+  '{n} files were left out (not text, too large or too many).':
+    '{n} ta fayl o‘tkazib yuborildi (matn emas, juda katta yoki juda ko‘p).',
 };

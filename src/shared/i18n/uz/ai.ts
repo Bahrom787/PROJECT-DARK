@@ -549,4 +549,16 @@ export const ai: Dictionary = {
   'A benchmark is already running.':
     'Benchmark allaqachon ishlamoqda.',
   'Show {n} answers': '{n} ta javobni ko‘rsatish',
+  'Explain the difficult terms':
+    'Murakkab atamalarni tushuntirish',
+  'Make flashcards':
+    'O‘quv kartochkalari tuzish',
+  'Ask about this page':
+    'Bu sahifa haqida so‘rash',
+  'Make flashcards from this page':
+    'Bu sahifadan kartochkalar tuzish',
+  'Analyze the tables on this page':
+    'Sahifadagi jadvallarni tahlil qilish',
+  'Compare with other open pages':
+    'Boshqa ochiq sahifalar bilan solishtirish',
 };

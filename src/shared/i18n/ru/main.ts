@@ -231,4 +231,10 @@ export const main: Dictionary = {
   "Open the backup file again.": "Откройте файл резервной копии ещё раз.",
   "Choose at least one part to restore.": "Выберите хотя бы одну часть для восстановления.",
   "Restored {date}": "Восстановлено {date}",
+  'AI Studio (code)':
+    'AI Studio (код)',
+  'Export file':
+    'Экспорт файла',
+  'Open a project folder':
+    'Открыть папку проекта',
 };

@@ -14,7 +14,7 @@ const alias = {
  * builds because the Vite dev server needs an inline React Refresh preamble and a websocket.
  */
 function contentSecurityPolicy(): Plugin {
-  const csp = [
+  const policy = (frameSrc: string) => [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
@@ -23,7 +23,7 @@ function contentSecurityPolicy(): Plugin {
     "font-src 'self' data:",
     "connect-src 'self' aether:",
     "worker-src 'self' blob:",
-    "frame-src 'none'",
+    `frame-src ${frameSrc}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -31,7 +31,9 @@ function contentSecurityPolicy(): Plugin {
   return {
     name: 'aether-csp',
     apply: 'build',
-    transformIndexHtml(html) {
+    transformIndexHtml(html, ctx) {
+      // Internal pages may frame only AI Studio's sandboxed preview; the UI frames nothing.
+      const csp = policy(/internal\.html$/.test(ctx.filename) ? 'aether://preview' : "'none'");
       return html.replace(
         '<head>',
         `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`,
@@ -46,7 +48,8 @@ export default defineConfig({
     build: {
       // Readability's source is bundled as text (it runs inside pages, not in Node), so it
       // must not be left as a runtime import like other dependencies.
-      externalizeDeps: { exclude: ['@mozilla/readability'] },
+      // PDF.js is bundled too: it is a build-time package, and its worker runs on the main thread.
+      externalizeDeps: { exclude: ['@mozilla/readability', 'pdfjs-dist'] },
       rolldownOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
       },

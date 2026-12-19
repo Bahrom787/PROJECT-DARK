@@ -2,6 +2,7 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
+import { CodeProjects } from './code-projects';
 import { BENCHMARK_CATEGORIES } from '@shared/ai-benchmark';
 import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
@@ -120,6 +121,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'studio.open',
   'ai.open',
   'math.open',
+  'code.open',
   'reader.toggle',
   'workspace.next',
   'workspace.previous',
@@ -172,6 +174,7 @@ export class AetherController {
   private readonly previews = new Map<string, { data: string; at: number }>();
   /** Counts views:overlay calls, so an open that finishes after a close is dropped. */
   private overlayRequest = 0;
+  private readonly codeProjects = new CodeProjects();
   readonly tools: PageTools;
   window: BrowserWindow | null = null;
   private stateTimer: NodeJS.Timeout | null = null;
@@ -615,6 +618,9 @@ export class AetherController {
         break;
       case 'math.open':
         open('aether://math/');
+        break;
+      case 'code.open':
+        open('aether://code/');
         break;
       case 'reader.toggle': {
         const active = this.model.activeTab();
@@ -1449,6 +1455,24 @@ export class AetherController {
       });
     });
     router.handle('ai:benchmarkCancel', () => this.ai.cancelBenchmark());
+    router.handle('code:openFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Open a project folder'), properties: ['openDirectory'] });
+      const folder = result.filePaths[0];
+      if (result.canceled || !folder) return null;
+      return this.codeProjects.read(folder);
+    });
+    router.handle('code:save', (_s, projectId, path, content) => {
+      const clean = str(path, 1024);
+      if (clean.split('/').some((part) => part === '..' || part === '')) throw new TypeError('Bad path');
+      return this.codeProjects.save(str(projectId, 64), clean, str(content, 2_000_000));
+    });
+    router.handle('code:export', async (_s, name, content) => {
+      const result = await dialog.showSaveDialog(this.window ?? undefined!, { title: t('Export file'), defaultPath: str(name, 200).replace(/[\\/:*?"<>|]/g, '_') });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(result.filePath, str(content, 2_000_000), 'utf8');
+      return true;
+    });
+    router.handle('code:close', (_s, projectId) => this.codeProjects.forget(str(projectId, 64)));
     router.handle('ai:benchmarkList', () => this.ai.benchmarks());
     router.handle('ai:benchmarkDelete', (_s, id) => this.ai.deleteBenchmark(str(id, 64)));
     const chatsChanged = () => this.broadcaster.toAll('chats:changed', true);
