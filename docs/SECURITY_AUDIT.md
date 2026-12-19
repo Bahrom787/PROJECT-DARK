@@ -175,6 +175,12 @@ Re-checked on `feature/aether-2` against the 2.0 requirements:
 | Insecure connections | address bar security state, `privacy.httpsWarning` | Shown, unchanged |
 | OS restrictions and parental controls | Chromium network stack | Aether uses the system proxy and certificate store and adds no way around them |
 
-Build tooling advisories (`npm audit`: 12 moderate, 1 high, all in the electron-builder chain,
-none shipped) are unchanged; `npm audit fix` without `--force` would update the lock file for
-`tar` and the Squirrel packages and needs the maintainer's go-ahead.
+Build tooling advisories, 2026-12-19, after the maintainer's go-ahead: `npm audit fix` (without
+`--force`) changed nothing, because the fixed `tar` is a new major version outside
+app-builder-lib's range. Two `overrides` in package.json do it instead: `tar` ^8.1.10 (fixes the
+one high advisory and its 21 entries) and `semver` ^7.8.6 everywhere (same major). An unpacked
+Linux build (`electron-builder --dir`) and the fuse check ran with them, and all tests passed.
+`npm audit` now reports 11 moderate, 0 high: `glob` 7 and `minimatch` 9 under `@electron/asar`,
+`rimraf`, `temp` and the Squirrel packages. Their fixes are new major versions with a different
+API, so they wait for an electron-builder release; npm offers only `--force`, which would
+downgrade electron-builder to 26.0.20. None of them is shipped in the app.
