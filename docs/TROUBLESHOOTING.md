@@ -31,6 +31,8 @@
 | "The model did not start answering within 300 s" | A large model may still be loading. Wait, or raise the first-token limit in Settings → AI assistant. |
 | "The model ran out of memory" | Load the model with a shorter context, fewer GPU layers or a smaller quantization. |
 | "The conversation is longer than the context…" | Start a new chat or send less page text. |
+| "… has no chat API at …" or "… has no model API at …" | The address points somewhere other than the server's API. For LM Studio use `http://127.0.0.1:1234/v1`. An address with no path at all (`http://127.0.0.1:1234`) is fine: Aether adds `/v1` itself. |
+| "… sent back an empty answer" | The server answered, but the model wrote nothing. Try again, then check the model in LM Studio. |
 | "The system keychain is not available, so the key cannot be stored securely" | Linux without a keyring: install and unlock GNOME Keyring or KWallet. Aether will not store keys in plain text. |
 | The key stopped working after changing the server address | Keys are bound to their server. Enter the key again for the new address. |
 | The home computer's model is not reachable from the laptop | See [REMOTE_AI_SETUP.md](REMOTE_AI_SETUP.md#troubleshooting). Check your organization's rules first. |

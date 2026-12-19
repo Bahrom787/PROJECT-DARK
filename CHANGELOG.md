@@ -193,6 +193,7 @@ All notable changes to Aether Browser are listed here. The format follows
   found, out of memory, context too long, token needed, time limit reached.
 
 ### Fixed
+- AI with LM Studio: an address typed without `/v1` (as LM Studio shows it, `http://127.0.0.1:1234`) made every answer come back blank while the panel said "Connected". Aether now adds `/v1` once to an OpenAI-style address that has no path, counts a server as connected only when it returns a real model list, and shows a clear error instead of a blank answer when a server answers without a reply.
 - A profile database from a newer version of Aether is now left byte for byte as it was and released at once; before, it was switched to WAL mode and kept open, which on Windows left the file locked.
 - Unit tests that compared file paths with forward slashes now pass on Windows (found by the first Windows build).
 - The options button on the Extensions page did nothing: its request was refused. It now opens
