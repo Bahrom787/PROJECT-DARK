@@ -78,7 +78,9 @@ export class DownloadManager {
       item.setSaveDialogOptions({ defaultPath: join(this.directory(), item.getFilename()) });
       void win; // the dialog is parented automatically by Chromium
     } else {
-      item.setSavePath(uniquePath(this.directory(), item.getFilename()));
+      // Running downloads have not written their file yet, so their paths count as taken too.
+      const reserved = new Set([...this.downloads.values()].filter((d) => d.info.status === 'progressing' || d.info.status === 'paused').map((d) => d.info.savePath));
+      item.setSavePath(uniquePath(this.directory(), item.getFilename(), (p) => reserved.has(p) || existsSync(p)));
     }
     const info: DownloadInfo = {
       id,
@@ -240,14 +242,14 @@ export class DownloadManager {
         break;
       case 'retry':
         if (tracked.session) tracked.session.downloadURL(info.url);
-        else this.retrySession?.downloadURL(info.url);
+        else (this.retrySession?.() ?? null)?.downloadURL(info.url);
         break;
     }
     this.scheduleEmit(true);
   }
 
-  /** Session used for retries of downloads restored from a previous run. */
-  retrySession: Session | null = null;
+  /** Session used for retries of downloads restored from a previous run (the active profile's). */
+  retrySession: (() => Session | null) | null = null;
 
   clearFinished(): void {
     for (const [id, d] of this.downloads) {

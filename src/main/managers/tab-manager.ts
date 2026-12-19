@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { type BrowserWindow, dialog, WebContentsView, type Input, type WebContents } from 'electron';
 import type { CreateTabOptions } from '@shared/ipc';
 import type { ConsoleEntry, Rect, TabState, ViewPlacement } from '@shared/types';
-import { NEW_TAB_URL, isAllowedTabUrl, normalizeInput } from '@shared/url';
+import { NEW_TAB_URL, isAllowedTabUrl, isExternalAppUrl, normalizeInput } from '@shared/url';
 import { type BrowserModel, newTabState } from '../model';
 import { PRELOAD_INTERNAL, debugLog } from '../paths';
 import { mainTranslator } from '../i18n';
@@ -19,6 +19,7 @@ export interface TabManagerEvents {
   input: [tabId: string, input: Input, event: Electron.Event];
   'context-menu': [tabId: string, params: Electron.ContextMenuParams];
   'html-fullscreen': [tabId: string, value: boolean];
+  'external-link': [tabId: string, url: string, pageUrl: string];
   navigated: [tabId: string, url: string];
   closed: [tabId: string];
   /** The tab is about to stop being the visible one (used to keep its preview fresh). */
@@ -277,7 +278,11 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     });
 
     wc.on('will-navigate', (event, url) => {
-      if (!isAllowedTabUrl(url)) event.preventDefault();
+      if (!isAllowedTabUrl(url)) {
+        event.preventDefault();
+        // A link to another application: ask before opening it there (see PermissionManager).
+        if (isExternalAppUrl(url)) this.emit('external-link', tabId, url, wc.getURL());
+      }
       // Web pages may never navigate themselves into privileged internal pages.
       const current = wc.getURL();
       if (url.startsWith('aether://') && current && !current.startsWith('aether://')) event.preventDefault();
@@ -463,6 +468,12 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     if (!tab) return;
     const view = this.views.get(tabId);
     if (!view || view.webContents.isDestroyed() || tab.crashed) {
+      // A crashed page's WebContents still exists: drop the view so it does not stay behind.
+      if (view) {
+        this.views.delete(tabId);
+        if (this.window && !this.window.isDestroyed()) this.window.contentView.removeChildView(view);
+        if (!view.webContents.isDestroyed()) view.webContents.close();
+      }
       this.finalizeClose(tabId);
       return;
     }
@@ -481,15 +492,17 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   /** Closes a tab without waiting for its page (used for pages that stopped responding). */
   forceClose(tabId: string): void {
     const view = this.views.get(tabId);
-    this.closing.add(tabId);
-    if (view && !view.webContents.isDestroyed()) view.webContents.close();
-    else this.finalizeClose(tabId);
+    if (view && !view.webContents.isDestroyed()) {
+      this.closing.add(tabId);
+      view.webContents.close();
+    } else this.finalizeClose(tabId);
   }
 
   private finalizeClose(tabId: string): void {
     const tab = this.model.getTab(tabId);
     if (!tab) return;
     const history = this.snapshotHistory(tabId) ?? undefined;
+    this.closing.delete(tabId);
     this.pendingHistory.delete(tabId);
     this.lastHistory.delete(tabId);
     this.unresponsive.delete(tabId);
@@ -546,10 +559,44 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
    * profile changed.
    */
   move(tabId: string, toIndex: number, workspaceId?: string): boolean {
+    const source = this.model.getTab(tabId)?.workspaceId;
     this.model.moveTab(tabId, toIndex, workspaceId);
     const changed = this.rebindProfile(tabId);
+    // The tab left the workspace on screen: show the tab that took its place (waking it if it
+    // was asleep), or a new tab when none is left.
+    if (source && source !== this.model.getTab(tabId)?.workspaceId && source === this.model.activeWorkspaceId) {
+      const next = this.model.activeTabs[source];
+      if (next) this.activate(next);
+      else this.create({ workspaceId: source });
+    }
     this.changed();
     return changed;
+  }
+
+  /**
+   * Cleans up tabs that the model already removed with their workspace: closes live pages and
+   * forgets the per-tab state of sleeping ones, which have no page to report its end.
+   */
+  disposeRemoved(tabIds: string[]): void {
+    for (const tabId of tabIds) {
+      const view = this.views.get(tabId);
+      if (view && !view.webContents.isDestroyed()) view.webContents.close();
+      else this.views.delete(tabId);
+      this.pendingHistory.delete(tabId);
+      this.lastHistory.delete(tabId);
+      this.placements.delete(tabId);
+      this.consoleLogs.delete(tabId);
+      this.unresponsive.delete(tabId);
+      this.closing.delete(tabId);
+      this.emit('closed', tabId);
+    }
+  }
+
+  /** Moves every tab of a workspace to the workspace's current profile (after the profile changed). */
+  rebindWorkspace(workspaceId: string): void {
+    let changed = false;
+    for (const tab of this.model.tabsOf(workspaceId)) changed = this.rebindProfile(tab.id) || changed;
+    if (changed) this.changed();
   }
 
   private rebindProfile(tabId: string): boolean {
@@ -765,6 +812,25 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   focusActive(): void {
     const active = this.model.activeTab();
     if (active) this.webContentsOf(active.id)?.focus();
+  }
+
+  /**
+   * Leaves a page's own fullscreen (requestFullscreen) in every tab that is in it. Runs in an
+   * isolated world so the page cannot replace document.exitFullscreen.
+   */
+  exitPageFullscreen(): void {
+    let changed = false;
+    for (const tab of this.model.tabs) {
+      if (!tab.htmlFullscreen) continue;
+      const wc = this.views.get(tab.id)?.webContents;
+      if (wc && !wc.isDestroyed()) {
+        void wc.executeJavaScriptInIsolatedWorld(1999, [{ code: 'document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null' }]).catch(() => undefined);
+      }
+      tab.htmlFullscreen = false;
+      this.emit('html-fullscreen', tab.id, false);
+      changed = true;
+    }
+    if (changed) this.changed();
   }
 
   destroyAll(): void {

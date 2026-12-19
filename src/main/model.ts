@@ -4,6 +4,7 @@
  * mirrors this state onto real WebContentsViews.
  */
 import { randomUUID } from 'node:crypto';
+import { failedUrlOf } from '@shared/url';
 import type { Profile, SplitLayout, SplitMode, TabGroup, TabState, Workspace } from '@shared/types';
 
 export interface ClosedTab {
@@ -244,7 +245,10 @@ export class BrowserModel {
     if (targetWs !== tab.workspaceId) {
       this.removeFromSplits(tab.id);
       if (this.activeTabs[tab.workspaceId] === tab.id) {
-        const others = this.tabsOf(tab.workspaceId).filter((t) => t.id !== tab.id);
+        // The most recently used tab takes over, as when a tab closes.
+        const others = this.tabsOf(tab.workspaceId)
+          .filter((t) => t.id !== tab.id)
+          .sort((a, b) => b.lastActiveAt - a.lastActiveAt);
         this.activeTabs[tab.workspaceId] = others[0]?.id ?? null;
       }
       tab.groupId = null;
@@ -285,13 +289,14 @@ export class BrowserModel {
     if (!first) return null;
     const group: TabGroup = { id: randomUUID(), workspaceId: first.workspaceId, name: name.slice(0, 40), color, collapsed: false };
     this.groups.push(group);
-    // Gather group members next to the first one.
-    let anchorIndex = this.tabsOf(first.workspaceId).indexOf(first);
-    for (const tab of tabs) {
-      if (tab.workspaceId !== first.workspaceId) continue;
-      tab.groupId = group.id;
-      if (tab !== first) this.moveTabRaw(tab, ++anchorIndex);
-    }
+    // Gather group members right after the first one, in the order given. Members are taken out
+    // first, so positions do not shift while they are put back.
+    const members = tabs.filter((t) => t.workspaceId === first.workspaceId);
+    for (const tab of members) tab.groupId = group.id;
+    const rest = members.filter((t) => t !== first);
+    this.tabs = this.tabs.filter((t) => !rest.includes(t));
+    this.tabs.splice(this.tabs.indexOf(first) + 1, 0, ...rest);
+    this.cleanupGroups();
     return group;
   }
 
@@ -410,7 +415,7 @@ export class BrowserModel {
     const tabHistory: PersistedState['tabHistory'] = {};
     for (const tab of this.tabs) {
       const h = historyOf(tab.id);
-      if (h && h.entries.length) tabHistory[tab.id] = h;
+      if (h && h.entries.length) tabHistory[tab.id] = { ...h, entries: h.entries.map((e) => ({ ...e, url: failedUrlOf(e.url) })) };
     }
     return {
       version: 1,
@@ -420,7 +425,7 @@ export class BrowserModel {
       tabs: this.tabs.map((t) => ({
         id: t.id,
         workspaceId: t.workspaceId,
-        url: t.url,
+        url: failedUrlOf(t.url),
         title: t.title,
         favicon: t.favicon,
         pinned: t.pinned,

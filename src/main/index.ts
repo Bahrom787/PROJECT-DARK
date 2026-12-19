@@ -12,19 +12,21 @@ registerPrivilegedSchemes();
 app.setName('Aether Browser');
 if (process.platform === 'win32') app.setAppUserModelId('app.aether.browser');
 
-// Hardware acceleration is a start-up switch in Chromium, so the setting applies after a restart.
-try {
-  const db = new AppDatabase(join(app.getPath('userData'), 'aether.db'));
-  const settings = db.getJson<{ performance?: { hardwareAcceleration?: boolean } }>('settings');
-  db.close();
-  if (settings?.performance?.hardwareAcceleration === false) app.disableHardwareAcceleration();
-} catch {
-  /* first run or unreadable settings: keep the default */
-}
-
+// The lock comes first: a second instance must exit before it opens (and migrates) the database
+// that the running instance is using.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // Hardware acceleration is a start-up switch in Chromium, so the setting applies after a restart.
+  try {
+    const db = new AppDatabase(join(app.getPath('userData'), 'aether.db'));
+    const settings = db.getJson<{ performance?: { hardwareAcceleration?: boolean } }>('settings');
+    db.close();
+    if (settings?.performance?.hardwareAcceleration === false) app.disableHardwareAcceleration();
+  } catch {
+    /* first run or unreadable settings: keep the default */
+  }
+
   let controller: AetherController | null = null;
 
   app.on('second-instance', (_event, argv) => {
@@ -54,12 +56,16 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler(() => false);
     controller = new AetherController();
     controller.start();
+    // A web address given on the command line ("Open with", a shortcut) opens in a new tab.
+    const url = process.argv.slice(1).find((a) => /^https?:\/\//.test(a));
+    if (url) controller.tabs.create({ url });
   });
 
   let cleaned = false;
   app.on('before-quit', (event) => {
     if (!controller || cleaned) return;
     event.preventDefault();
+    if (!controller.confirmQuitWithDownloads()) return;
     void controller.beforeQuit().finally(() => {
       cleaned = true;
       app.quit();

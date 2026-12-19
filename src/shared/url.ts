@@ -23,6 +23,22 @@ export const SEARCH_ENGINES: SearchEngine[] = [
 /** Schemes a tab is allowed to navigate to. Anything else is refused. */
 export const ALLOWED_TAB_SCHEMES = new Set(['http:', 'https:', 'file:', 'aether:', 'about:', 'view-source:', 'chrome:', 'devtools:']);
 
+/** Schemes the browser handles itself, never handed to another application. */
+const BROWSER_SCHEMES = new Set([...ALLOWED_TAB_SCHEMES, 'javascript:', 'blob:', 'data:', 'filesystem:', 'ws:', 'wss:', 'chrome-extension:', 'chrome-untrusted:', 'devtools:']);
+
+/**
+ * Whether a link points to another application (mailto:, tel:, zoommtg:...), so a click should
+ * ask before opening it outside the browser instead of being cancelled.
+ */
+export function isExternalAppUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return /^[a-z][a-z0-9+.-]*:$/.test(protocol) && !BROWSER_SCHEMES.has(protocol);
+  } catch {
+    return false;
+  }
+}
+
 /** Internal pages served by the aether:// protocol. */
 export const INTERNAL_PAGES = [
   'newtab',
@@ -215,5 +231,19 @@ export function isLocalDevUrl(url: string): boolean {
     return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
   } catch {
     return false;
+  }
+}
+
+/**
+ * The address behind Aether's error page ("aether://error/?url=..."), so a restored session
+ * reloads the page that failed instead of the error page. Other addresses are returned as given.
+ */
+export function failedUrlOf(url: string): string {
+  if (!url.startsWith('aether://error')) return url;
+  try {
+    const original = new URL(url).searchParams.get('url');
+    return original && /^https?:\/\//.test(original) ? original : url;
+  } catch {
+    return url;
   }
 }

@@ -2,7 +2,7 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
-import { app, type BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
@@ -166,11 +166,15 @@ export class AetherController {
   readonly tabSets: TabSetStore;
   /** Hover previews of tabs, in memory only; dropped when the tab closes. */
   private readonly previews = new Map<string, { data: string; at: number }>();
+  /** Counts views:overlay calls, so an open that finishes after a close is dropped. */
+  private overlayRequest = 0;
   readonly tools: PageTools;
   window: BrowserWindow | null = null;
   private stateTimer: NodeJS.Timeout | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
   private quitting = false;
+  /** The user already agreed to quit while downloads were running. */
+  private quitWithDownloadsConfirmed = false;
   /** The backup file the user opened for restoring, kept here so the page never sends it back. */
   private pendingBackup: { id: string; fileName: string; parsed: ParsedBackup } | null = null;
 
@@ -182,10 +186,16 @@ export class AetherController {
     this.permissionStore = new PermissionStore(this.db);
     this.permissions = new PermissionManager(this.permissionStore, this.broadcaster, (contents) => this.tabIdOf(contents));
     this.downloads = new DownloadManager(this.db, this.settings, this.broadcaster, () => this.window);
+    this.downloads.retrySession = () => this.sessions.get(this.model.activeTab()?.profileId ?? 'default');
     this.updates = new UpdateManager((status) => this.broadcaster.toAll('update', status), () => this.tr());
     this.sessions = new SessionManager(this.settings, this.permissions, this.downloads);
     this.tabs = new TabManager(this.model, this.sessions, this.history, this.settings);
-    this.fullscreen = new FullscreenManager(this.settings, this.broadcaster, () => this.model.activeTab()?.url ?? null);
+    this.fullscreen = new FullscreenManager(
+      this.settings,
+      this.broadcaster,
+      () => this.model.activeTab()?.url ?? null,
+      () => this.tabs.exitPageFullscreen(),
+    );
     this.performance = new PerformanceManager(this.tabs, this.downloads, this.settings);
     this.extensions = new ExtensionManager(this.sessions, this.settings);
     this.extensionPanel = new ExtensionPanel({
@@ -267,9 +277,20 @@ export class AetherController {
     win.on('leave-full-screen', refresh);
     win.on('focus', refresh);
     win.on('blur', refresh);
-    win.on('close', () => this.saveSession());
+    win.on('close', (event) => {
+      if (!this.confirmQuitWithDownloads()) {
+        event.preventDefault();
+        return;
+      }
+      this.saveSession();
+    });
     win.on('closed', () => {
       this.window = null;
+      // Aether has one main window. Without it, site popups would keep a windowless app running
+      // with tab pages (and their audio) alive, so close everything and quit.
+      this.tabs.destroyAll();
+      for (const other of BrowserWindow.getAllWindows()) if (!other.isDestroyed()) other.close();
+      app.quit();
     });
     win.webContents.once('did-finish-load', () => {
       this.performance.markStartup();
@@ -297,6 +318,14 @@ export class AetherController {
     this.tabs.on('navigated', (tabId, url) => {
       if (this.model.activeTab()?.id === tabId) this.fullscreen.applySiteMode(url);
     });
+    this.tabs.on('external-link', (tabId, url, pageUrl) => {
+      const tab = this.model.getTab(tabId);
+      const wc = this.tabs.webContentsOf(tabId);
+      if (!tab || !wc) return;
+      void this.permissions.requestExternal(tab.profileId, wc, pageUrl, url).then((granted) => {
+        if (granted) void shell.openExternal(url).catch(() => undefined);
+      });
+    });
     this.tabs.on('closed', (tabId) => {
       this.permissions.cancelForTab(tabId);
       this.previews.delete(tabId);
@@ -308,7 +337,10 @@ export class AetherController {
       if (!capturesTabPreviews(this.settings.get().performance)) return;
       void this.tools
         .thumbnail(tabId)
-        .then((data) => data && this.previews.set(tabId, { data, at: Date.now() }))
+        .then((data) => {
+          // The tab may have closed while the picture was taken.
+          if (data && this.model.getTab(tabId)) this.previews.set(tabId, { data, at: Date.now() });
+        })
         .catch(() => undefined);
     });
     this.settings.on('change', (next, prev) => {
@@ -981,12 +1013,13 @@ export class AetherController {
 
     router.handle('tab:create', (sender, options) => {
       const url = options?.url === undefined ? undefined : str(options.url, 32_768);
-      // Internal pages cannot open other internal pages except through normal links.
+      // TabManager.create only opens addresses allowed in tabs (isAllowedTabUrl). Internal pages
+      // open next to themselves; the browser UI may say where.
       const created = this.tabs.create({
         url,
         workspaceId: options?.workspaceId === undefined ? undefined : str(options.workspaceId, 64),
         activate: options?.activate === undefined ? true : bool(options.activate),
-        afterTabId: sender.kind === 'internal' ? (this.tabIdOf(sender.contents) ?? undefined) : options?.afterTabId,
+        afterTabId: sender.kind === 'internal' ? (this.tabIdOf(sender.contents) ?? undefined) : options?.afterTabId === undefined ? undefined : str(options.afterTabId, 64),
         pinned: options?.pinned === undefined ? false : bool(options.pinned),
       });
       return created.id;
@@ -1082,13 +1115,16 @@ export class AetherController {
       if (patch.themeId !== undefined) clean.themeId = patch.themeId === null ? null : str(patch.themeId, 64);
       // The profile select in Settings sent this before, but it was dropped here, so the choice never stuck.
       if (patch.profileId !== undefined) clean.profileId = str(patch.profileId, 64);
-      this.model.updateWorkspace(str(id, 64), clean);
+      const wsId = str(id, 64);
+      this.model.updateWorkspace(wsId, clean);
+      // Open tabs follow the new profile, so one workspace never mixes two profiles' cookies.
+      if (clean.profileId !== undefined) this.tabs.rebindWorkspace(wsId);
       this.scheduleState();
     });
     router.handle('workspace:remove', (_s, id) => {
       if (this.model.workspaces.length <= 1) throw new Error(t('At least one workspace is required.'));
       const closed = this.model.removeWorkspace(str(id, 64));
-      for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
+      this.tabs.disposeRemoved(closed);
       this.activateWorkspace(this.model.activeWorkspaceId);
     });
     router.handle('spaces:list', (_s, query) => this.tabSets.list(str(query ?? '', 200)));
@@ -1098,7 +1134,7 @@ export class AetherController {
       if (this.model.workspaces.length <= 1) throw new Error(t('Add another workspace before archiving this one.'));
       const setId = this.saveTabSet(wsId, true);
       const closed = this.model.removeWorkspace(wsId);
-      for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
+      this.tabs.disposeRemoved(closed);
       this.activateWorkspace(this.model.activeWorkspaceId);
       return setId;
     });
@@ -1186,6 +1222,8 @@ export class AetherController {
       this.extensionPanel.raise();
     });
     router.handle('views:overlay', async (_s, open) => {
+      // Opening awaits a screenshot; a close that arrives meanwhile must win, or the page stays hidden.
+      const request = ++this.overlayRequest;
       let image: string | null = null;
       if (bool(open)) {
         const id = this.targetTab();
@@ -1194,6 +1232,7 @@ export class AetherController {
           const shot = await wc.capturePage().catch(() => null);
           if (shot && !shot.isEmpty()) image = shot.toDataURL();
         }
+        if (request !== this.overlayRequest) return null;
       }
       this.tabs.setOverlay(open);
       this.extensionPanel.setCovered(open);
@@ -1660,6 +1699,26 @@ export class AetherController {
   // ---------------- shutdown ----------------
 
   /** Saves the session and, if the user asked for it, clears browsing data before quitting. */
+  /**
+   * Asks before quitting while files are still downloading, because they cannot continue after a
+   * restart. Returns false when the user chose to stay.
+   */
+  confirmQuitWithDownloads(): boolean {
+    if (this.quitWithDownloadsConfirmed || !this.downloads.hasActiveDownloads()) return true;
+    const { t } = this.tr();
+    const options: Electron.MessageBoxSyncOptions = {
+      type: 'question',
+      buttons: [t('Quit and cancel downloads'), t('Keep downloading')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('Downloads are still running'),
+      detail: t('They will stop and cannot continue after Aether starts again.'),
+    };
+    const choice = this.window ? dialog.showMessageBoxSync(this.window, options) : dialog.showMessageBoxSync(options);
+    if (choice === 0) this.quitWithDownloadsConfirmed = true;
+    return choice === 0;
+  }
+
   async beforeQuit(): Promise<void> {
     if (this.quitting) return;
     this.quitting = true;

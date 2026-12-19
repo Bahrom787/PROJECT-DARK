@@ -216,7 +216,10 @@ export class ExtensionPanel {
     this.closePage();
     const view = this.panel;
     this.panel = null;
-    if (view && !view.webContents.isDestroyed()) view.webContents.close();
+    if (!view) return;
+    const win = this.deps.window();
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
   }
 
   private ensurePanel(): void {

@@ -76,12 +76,15 @@ export class PermissionManager {
       void this.decide(profileId, contents, permission, requestingUrl, mediaTypes, (details as { externalURL?: string }).externalURL).then(callback);
     });
 
-    session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
+    session.setPermissionCheckHandler((_contents, permission, requestingOrigin, _details) => {
       if (AUTO_ALLOW.has(permission)) return true;
       const origin = originOf(requestingOrigin);
       if (!origin) return false;
       if (permission === 'media') {
-        return this.store.get(origin, 'media:audio+video', profileId) === 'allow';
+        // Prompts store camera and microphone separately (media:audio, media:video) or together.
+        const type = (_details as { mediaType?: string } | undefined)?.mediaType;
+        const keys = type === 'audio' || type === 'video' ? [`media:${type}`, 'media:audio+video'] : ['media:audio+video'];
+        return keys.some((k) => this.store.get(origin, k, profileId) === 'allow');
       }
       return this.store.get(origin, permission, profileId) === 'allow';
     });
@@ -101,6 +104,14 @@ export class PermissionManager {
       },
       { useSystemPicker: true },
     );
+  }
+
+  /**
+   * A page link to another application (mailto:, zoommtg:...). Asked about, and remembered, per
+   * scheme; dangerous schemes are never opened.
+   */
+  requestExternal(profileId: string, contents: WebContents, pageUrl: string, externalUrl: string): Promise<boolean> {
+    return this.decide(profileId, contents, 'openExternal', pageUrl, [], externalUrl);
   }
 
   private async decide(
