@@ -282,4 +282,6 @@ export const settings: Dictionary = {
   "Import appearance from a file": "Koʻrinishni fayldan import qilish",
   "Replaces the current appearance with the one in an Aether Studio file.": "Joriy koʻrinishni Aether Studio faylidagi koʻrinish bilan almashtiradi.",
   "Appearance imported.": "Koʻrinish import qilindi.",
+  'No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
+    'Bu kompyuterning odatiy portlarida Magnitude, LM Studio, Ollama yoki llama.cpp serveri javob bermadi.',
 };

@@ -93,7 +93,43 @@ export function classifyMessage(text: string, ctx: ErrorContext): AiError | null
   return null;
 }
 
+/** The "code" of an OpenAI-style error body ({ error: { code } }), if there is one. */
+export function errorBodyCode(body: string): string | undefined {
+  try {
+    const code = (JSON.parse(body.trim()) as { error?: { code?: unknown } }).error?.code;
+    return typeof code === 'string' ? code.slice(0, 60) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Error codes that Magnitude (and llama.cpp-style servers) send for causes the user can fix. */
+export function classifyCode(code: string | undefined, ctx: ErrorContext): AiError | null {
+  if (!code) return null;
+  const t = ctx.t ?? english;
+  if (code === 'memory_shortage' || code === 'insufficient_memory') {
+    return new AiError(
+      'out-of-memory',
+      ctx.kind === 'magnitude'
+        ? t('Magnitude could not get enough memory to load this model. Close other programs that use the GPU (for example LM Studio with a model loaded), stop other models in Magnitude, or pick a smaller quant, then try again.')
+        : t('The server ran out of memory for this model. Use a smaller model or a shorter context, then try again.'),
+    );
+  }
+  if (code === 'device_lost') {
+    return new AiError('server', t('The graphics card stopped responding while {name} ran the model. Try again; if it keeps happening, update the GPU driver or use a smaller model.', { name: ctx.name }));
+  }
+  if (code === 'model_not_installed' || code === 'model_not_found') {
+    return new AiError('model-not-found', t('The model "{model}" is not available on {name}. Pick another model from the list.', { model: ctx.model ?? '', name: ctx.name }));
+  }
+  if (code === 'context_length_exceeded') {
+    return new AiError('context-overflow', t("The conversation is longer than the model's context window. Start a new chat or send less page text."));
+  }
+  return null;
+}
+
 export function classifyHttpError(status: number, body: string, ctx: ErrorContext): AiError {
+  const fromCode = classifyCode(errorBodyCode(body), ctx);
+  if (fromCode) return fromCode;
   const text = errorBodyText(body);
   const fromText = classifyMessage(text, ctx);
   if (fromText) return fromText;
@@ -146,7 +182,9 @@ export function classifyNetworkError(error: unknown, ctx: ErrorContext): AiError
       'unreachable',
       ctx.kind === 'lmstudio'
         ? t('LM Studio is not answering at {host}. Open LM Studio, start the server in the Developer tab (or run "lms server start"), then check again.', { host })
-        : t('Nothing is answering at {host}. Make sure {name} is running and the address is right.', { host, name: ctx.name }),
+        : ctx.kind === 'magnitude'
+          ? t('Magnitude is not answering at {host}. Open the Magnitude app (or run "magnitude serve"), then check again. From another computer, turn on Network access in Magnitude first.', { host })
+          : t('Nothing is answering at {host}. Make sure {name} is running and the address is right.', { host, name: ctx.name }),
     );
   }
   if (/ERR_NAME_NOT_RESOLVED|ENOTFOUND|EAI_AGAIN/.test(message)) {

@@ -377,4 +377,26 @@ export const ai: Dictionary = {
   '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
     'У {name} нет API чата по адресу {baseUrl}: сервер ответил, но без ответа модели. Проверьте адрес (для LM Studio это обычно http://127.0.0.1:1234/v1).',
   '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} вернул пустой ответ. Попробуйте ещё раз или проверьте модель в {name}.',
+  'Magnitude could not get enough memory to load this model. Close other programs that use the GPU (for example LM Studio with a model loaded), stop other models in Magnitude, or pick a smaller quant, then try again.':
+    'Magnitude не хватило памяти, чтобы загрузить эту модель. Закройте другие программы, которые используют видеокарту (например, LM Studio с загруженной моделью), остановите другие модели в Magnitude или выберите квант поменьше, затем попробуйте снова.',
+  'The graphics card stopped responding while {name} ran the model. Try again; if it keeps happening, update the GPU driver or use a smaller model.':
+    'Видеокарта перестала отвечать, пока {name} запускал модель. Попробуйте снова; если это повторяется, обновите драйвер видеокарты или выберите модель поменьше.',
+  'Magnitude is not answering at {host}. Open the Magnitude app (or run "magnitude serve"), then check again. From another computer, turn on Network access in Magnitude first.':
+    'Magnitude не отвечает по адресу {host}. Откройте приложение Magnitude (или выполните «magnitude serve»), затем проверьте снова. С другого компьютера сначала включите в Magnitude доступ по сети (Network access).',
+  'Requires a DeepSeek API key.':
+    'Нужен API-ключ DeepSeek.',
+  'Local engine from magnitude.dev. Nothing leaves your computer.':
+    'Локальный движок от magnitude.dev. Ничего не покидает ваш компьютер.',
+  'Magnitude on this computer (the app or "magnitude serve").':
+    'Magnitude на этом компьютере (приложение или «magnitude serve»).',
+  'Hosted, paid by your DeepSeek key.':
+    'Облачный сервис, оплата по вашему ключу DeepSeek.',
+  'prompt {speed} tok/s':
+    'запрос {speed} ток/с',
+  'generation {speed} tok/s':
+    'генерация {speed} ток/с',
+  'images':
+    'изображения',
+  'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
+    'Никогда не открывайте порт Magnitude (10100) в интернет. Для другого компьютера включите в Magnitude доступ по сети (Network access) и используйте частную сеть, например Tailscale, с API-ключом Magnitude.',
 };

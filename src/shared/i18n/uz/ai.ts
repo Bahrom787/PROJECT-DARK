@@ -357,4 +357,26 @@ export const ai: Dictionary = {
   '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
     '{name} da {baseUrl} manzilida chat API yoʻq: server javob berdi, lekin model javobisiz. Manzilni tekshiring (LM Studio uchun odatda http://127.0.0.1:1234/v1).',
   '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} boʻsh javob qaytardi. Yana urinib koʻring yoki {name} dagi modelni tekshiring.',
+  'Magnitude could not get enough memory to load this model. Close other programs that use the GPU (for example LM Studio with a model loaded), stop other models in Magnitude, or pick a smaller quant, then try again.':
+    'Magnitude bu modelni yuklash uchun yetarli xotira ololmadi. Videokartadan foydalanadigan boshqa dasturlarni yoping (masalan, model yuklangan LM Studio), Magnitude’dagi boshqa modellarni to‘xtating yoki kichikroq kvantni tanlang, so‘ng qayta urinib ko‘ring.',
+  'The graphics card stopped responding while {name} ran the model. Try again; if it keeps happening, update the GPU driver or use a smaller model.':
+    '{name} modelni ishga tushirayotganda videokarta javob bermay qoldi. Qayta urinib ko‘ring; takrorlansa, videokarta drayverini yangilang yoki kichikroq modelni tanlang.',
+  'Magnitude is not answering at {host}. Open the Magnitude app (or run "magnitude serve"), then check again. From another computer, turn on Network access in Magnitude first.':
+    'Magnitude {host} manzilida javob bermayapti. Magnitude ilovasini oching (yoki «magnitude serve» buyrug‘ini bajaring), so‘ng qayta tekshiring. Boshqa kompyuterdan ulanish uchun avval Magnitude’da tarmoq orqali kirishni (Network access) yoqing.',
+  'Requires a DeepSeek API key.':
+    'DeepSeek API kaliti kerak.',
+  'Local engine from magnitude.dev. Nothing leaves your computer.':
+    'magnitude.dev’dan mahalliy dvigatel. Hech narsa kompyuteringizdan chiqmaydi.',
+  'Magnitude on this computer (the app or "magnitude serve").':
+    'Shu kompyuterdagi Magnitude (ilova yoki «magnitude serve»).',
+  'Hosted, paid by your DeepSeek key.':
+    'Bulutli xizmat, DeepSeek kalitingiz orqali to‘lanadi.',
+  'prompt {speed} tok/s':
+    'so‘rov {speed} token/s',
+  'generation {speed} tok/s':
+    'generatsiya {speed} token/s',
+  'images':
+    'rasmlar',
+  'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
+    'Magnitude portini (10100) hech qachon internetga ochmang. Boshqa kompyuter uchun Magnitude’da tarmoq orqali kirishni (Network access) yoqing va Tailscale kabi xususiy tarmoqdan Magnitude API kaliti bilan foydalaning.',
 };

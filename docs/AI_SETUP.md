@@ -11,15 +11,18 @@ Open it with the toolbar button or Ctrl+Shift+Space (⌘⇧Space on macOS). It a
 
 | Connection | Where the model runs | What you need |
 | --- | --- | --- |
+| Magnitude | On this computer | The Magnitude app or `magnitude serve` (`http://127.0.0.1:10100/inference/v1`). See [AI_PROVIDERS.md](AI_PROVIDERS.md#magnitude) |
 | LM Studio | On this computer | LM Studio with its server on. See [LM_STUDIO_SETUP.md](LM_STUDIO_SETUP.md) |
 | Ollama | On this computer | Ollama running (`http://127.0.0.1:11434/v1`) |
 | OpenAI-compatible | Wherever the server is | Its address, ending in `/v1`, and a key if it needs one |
 | Home PC (remote) | On your home computer | A private network such as Tailscale. See [REMOTE_AI_SETUP.md](REMOTE_AI_SETUP.md) |
-| OpenRouter, OpenAI, Anthropic, Gemini | The provider's servers on the internet | Your own API key, which may cost money |
+| OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek | The provider's servers on the internet | Your own API key, which may cost money |
+
+What each type supports is in [AI_PROVIDERS.md](AI_PROVIDERS.md).
 
 Add a connection in **Settings → AI assistant → Connections**, or choose **Find LM Studio or
 Ollama on this computer** in the assistant. That search checks only the usual ports on this
-computer (`127.0.0.1:1234`, `:11434`, `:8080`); it does not scan your network.
+computer (`127.0.0.1:1234`, `:11434`, `:10100`, `:8080`); it does not scan your network.
 
 Aether never switches to a paid service by itself. If your local server is down, the assistant
 says so and offers your other saved connections; it sends nothing until you pick one.
@@ -74,3 +77,27 @@ for some, a temperature. Edit them in Settings → AI assistant. They are includ
 
 Chats are stored per profile in Aether's local database: search, rename, pin, folders, delete,
 and export to Markdown or plain text. They are not sent anywhere.
+
+## Checking with your own models
+
+The automated tests use local test servers (Mock API) because the build machine has no GPU and
+cannot reach your PC. These checks need your computer and take about ten minutes:
+
+1. **LM Studio.** Start the server (Developer tab), load your Qwen3 30B model. In Aether:
+   Settings → AI assistant → Find local servers → Add LM Studio. Expect "Connected" and the
+   model marked "loaded". Ask "2+2?" in the assistant: the answer streams, and the line under it
+   shows first token, total time and tok/s.
+2. **Cancel.** Ask for a long story and press Stop after a few lines. Writing stops at once and
+   LM Studio's log shows the request ended.
+3. **Magnitude.** Unload the model in LM Studio (to free VRAM), open Magnitude, load a model.
+   In Aether add Magnitude (Find local servers finds `127.0.0.1:10100`). Expect "Connected"; the
+   model list shows Magnitude's names. Ask the same question: the line under the answer shows
+   "prompt … tok/s · generation … tok/s", which are Magnitude's own measurements.
+4. **Switching.** In the chat's connection menu switch between LM Studio and Magnitude and send
+   again; no restart is needed.
+5. **Errors.** Quit Magnitude and press Check connection: the message says Magnitude is not
+   answering and how to start it. Pick a model too large for your GPU: the message explains
+   the memory shortage.
+
+Report what you see (screenshots of the stats line are enough). Speeds measured this way are
+the only ones Aether's documentation will quote.

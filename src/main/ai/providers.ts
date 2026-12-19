@@ -54,7 +54,8 @@ export function apiBaseUrl(kind: AiProviderKind, baseUrl: string): string {
   if (!isOpenAiStyle(kind) || kind === 'openrouter') return base;
   try {
     const url = new URL(base);
-    if (url.pathname === '/' || url.pathname === '') return `${base}/v1`;
+    // Magnitude serves its OpenAI-style API under /inference/v1 (port 10100).
+    if (url.pathname === '/' || url.pathname === '') return kind === 'magnitude' ? `${base}/inference/v1` : `${base}/v1`;
   } catch {
     // validateBaseUrl reports addresses that are not valid.
   }
@@ -83,6 +84,14 @@ function openAiParams(kind: AiProviderKind, p: Partial<AiParams>): Record<string
   if (p.seed != null) out['seed'] = p.seed;
   // repeat_penalty is a llama.cpp sampler that LM Studio and llama.cpp's server accept.
   if (p.repeatPenalty != null && (kind === 'lmstudio' || kind === 'openai-compatible')) out['repeat_penalty'] = p.repeatPenalty;
+  // top_k is a llama.cpp-style sampler: local servers accept it, hosted OpenAI-style APIs do not.
+  if (p.topK != null && (kind === 'lmstudio' || kind === 'magnitude' || kind === 'openai-compatible')) out['top_k'] = p.topK;
+  if (p.reasoningEffort != null) {
+    // OpenRouter takes a reasoning object; OpenAI, Magnitude, LM Studio (gpt-oss) and most
+    // compatible servers take reasoning_effort. DeepSeek picks reasoning by model instead.
+    if (kind === 'openrouter') out['reasoning'] = { effort: p.reasoningEffort };
+    else if (kind !== 'deepseek' && kind !== 'ollama') out['reasoning_effort'] = p.reasoningEffort;
+  }
   return out;
 }
 
@@ -226,6 +235,35 @@ export function parseLmStudioModels(json: unknown): AiModelInfo[] {
     });
 }
 
+/**
+ * Extra fields that some OpenAI-style model lists carry for each model: Magnitude and OpenRouter
+ * give a name, the context length, input kinds (images) and, Magnitude, reasoning efforts.
+ * Nothing is guessed: a field the server does not send stays unset.
+ */
+export function parseModelDetails(json: unknown): AiModelInfo[] {
+  const data = (json as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return [];
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 40) : undefined);
+  const out: AiModelInfo[] = [];
+  for (const m of data) {
+    if (!m || typeof m !== 'object' || typeof (m as { id?: unknown }).id !== 'string') continue;
+    const r = m as Record<string, unknown>;
+    const info: AiModelInfo = { id: String(r['id']).slice(0, 200) };
+    if (typeof r['name'] === 'string' && r['name'] && r['name'] !== r['id']) info.name = r['name'].slice(0, 200);
+    const context = num(r['context_length']) ?? num((r['top_provider'] as { context_length?: unknown } | undefined)?.context_length);
+    if (context) info.maxContext = context;
+    const inputs = strings((r['architecture'] as { input_modalities?: unknown } | undefined)?.input_modalities);
+    if (inputs) info.vision = inputs.includes('image');
+    const efforts = strings((r['reasoning'] as { supported_efforts?: unknown } | undefined)?.supported_efforts);
+    if (efforts?.length) info.reasoningEfforts = efforts;
+    const params = strings(r['supported_parameters']);
+    if (params?.length) info.supportedParameters = params;
+    if (Object.keys(info).length > 1) out.push(info);
+  }
+  return out;
+}
+
 /** Merges the OpenAI model list with LM Studio's details. Embedding models cannot chat. */
 export function mergeModelInfo(ids: string[], details: AiModelInfo[]): AiModelInfo[] {
   const byId = new Map(details.map((d) => [d.id, d]));
@@ -288,6 +326,40 @@ export interface StreamPart {
   error?: string;
   usage?: { promptTokens?: number; completionTokens?: number };
   finishReason?: string;
+  /** The server's error code, when it sent one (Magnitude: memory_shortage, device_lost...). */
+  errorCode?: string;
+  /** Speeds the server measured itself (llama.cpp-style "timings": Magnitude, llama.cpp server). */
+  timings?: ServerTimings;
+}
+
+export interface ServerTimings {
+  /** Prompt (input) processing speed, tokens per second. */
+  promptPerSecond?: number;
+  /** Generation speed, tokens per second. */
+  predictedPerSecond?: number;
+  promptTokens?: number;
+  predictedTokens?: number;
+  /** Input tokens served from the server's cache. */
+  cachedTokens?: number;
+  ttftMs?: number;
+}
+
+/** Reads a llama.cpp-style "timings" object; only finite, non-negative numbers are kept. */
+export function parseTimings(value: unknown): ServerTimings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const t = value as Record<string, unknown>;
+  const out: ServerTimings = {};
+  const set = (key: keyof ServerTimings, v: unknown) => {
+    const n = count(v);
+    if (n !== undefined) out[key] = Math.round(n * 10) / 10;
+  };
+  set('promptPerSecond', t['prompt_per_second']);
+  set('predictedPerSecond', t['predicted_per_second']);
+  set('promptTokens', t['prompt_n']);
+  set('predictedTokens', t['predicted_n']);
+  set('cachedTokens', t['cache_n']);
+  set('ttftMs', t['time_to_first_token_ms']);
+  return Object.keys(out).length ? out : undefined;
 }
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -302,8 +374,9 @@ export function parseStreamData(kind: AiProviderKind, data: string): StreamPart 
     return {};
   }
   if (json['error']) {
-    const err = json['error'] as { message?: string } | string;
-    return { error: typeof err === 'string' ? err : (err.message ?? msg('Provider error')) };
+    const err = json['error'] as { message?: string; code?: unknown } | string;
+    if (typeof err === 'string') return { error: err };
+    return { error: err.message ?? msg('Provider error'), ...(typeof err.code === 'string' ? { errorCode: err.code.slice(0, 60) } : {}) };
   }
   if (kind === 'anthropic') {
     const type = json['type'];
@@ -348,6 +421,8 @@ export function parseStreamData(kind: AiProviderKind, data: string): StreamPart 
   if (reasoning) part.reasoning = reasoning;
   if (choice?.finish_reason) part.finishReason = choice.finish_reason;
   if (usage) part.usage = { promptTokens: count(usage.prompt_tokens), completionTokens: count(usage.completion_tokens) };
+  const timings = parseTimings(json['timings']);
+  if (timings) part.timings = timings;
   return part;
 }
 

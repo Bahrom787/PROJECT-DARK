@@ -11,10 +11,11 @@ import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
-import { AiError, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
+import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
   buildChatRequest,
   buildLmStudioModelsRequest,
+  parseModelDetails,
   buildModelsRequest,
   fitToContext,
   isModelList,
@@ -27,6 +28,7 @@ import {
   validateBaseUrl,
   withSystemPrompt,
   type HttpRequest,
+  type ServerTimings,
 } from './providers';
 
 export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<Response>;
@@ -147,7 +149,9 @@ export class AiClient {
       if (!isModelList(provider.kind, json)) throw this.notAnApi(body, ctx, 'models');
       const ids = parseModels(provider.kind, json);
       const extra = await details;
-      const models = extra ? mergeModelInfo(ids, extra) : mergeModelInfo(ids, []);
+      // Magnitude and OpenRouter describe each model in the list itself (context, images, reasoning).
+      const listed = parseModelDetails(json);
+      const models = mergeModelInfo(ids, extra ?? listed);
       return this.setStatus({
         providerId,
         state: models.length ? 'online' : 'no-models',
@@ -302,6 +306,7 @@ export class AiClient {
     let promptTokens: number | undefined;
     let completionTokens: number | undefined;
     let finishReason: string | undefined;
+    let timings: ServerTimings | undefined;
     const stats = (outcome: AiRequestStats['outcome'], errorCode?: AiError['code']): AiRequestStats => {
       const totalMs = this.now() - startedAt;
       const generationMs = firstTokenAt !== undefined ? this.now() - firstTokenAt : 0;
@@ -318,6 +323,10 @@ export class AiClient {
         ...(completionTokens && generationMs > 0 ? { tokensPerSecond: Math.round((completionTokens / (generationMs / 1000)) * 10) / 10 } : {}),
         ...(finishReason ? { finishReason } : {}),
         ...(errorCode ? { errorCode } : {}),
+        // What the server measured itself, kept apart from Aether's own timing.
+        ...(timings?.promptPerSecond !== undefined ? { promptTokensPerSecond: timings.promptPerSecond } : {}),
+        ...(timings?.predictedPerSecond !== undefined ? { serverTokensPerSecond: timings.predictedPerSecond } : {}),
+        ...(timings?.cachedTokens !== undefined ? { cachedTokens: timings.cachedTokens } : {}),
       });
     };
 
@@ -390,7 +399,8 @@ export class AiClient {
         for (const data of parser.push(chunk)) {
           const part = parseStreamData(provider.kind, data);
           // A server's own words pass through unchanged; only Aether's "Provider error" is translated.
-          if (part.error) throw classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${t(part.error).slice(0, 300)}`);
+          if (part.error) throw classifyCode(part.errorCode, ctx) ?? classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${t(part.error).slice(0, 300)}`);
+          if (part.timings) timings = { ...timings, ...part.timings };
           if (part.text || part.reasoning) {
             if (firstTokenAt === undefined) firstTokenAt = this.now();
             arm('idle', provider.timeouts.idleSec);
@@ -398,6 +408,7 @@ export class AiClient {
             if (part.text) this.deps.emit({ requestId, type: 'delta', text: part.text });
           }
           if (part.usage?.promptTokens !== undefined) promptTokens = part.usage.promptTokens;
+          else if (part.timings?.promptTokens !== undefined && promptTokens === undefined) promptTokens = part.timings.promptTokens;
           if (part.usage?.completionTokens !== undefined) completionTokens = part.usage.completionTokens;
           if (part.finishReason) finishReason = part.finishReason;
           if (part.done) finished = true;

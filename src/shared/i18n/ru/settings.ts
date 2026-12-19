@@ -292,4 +292,6 @@ export const settings: Dictionary = {
   "Import appearance from a file": "Импортировать оформление из файла",
   "Replaces the current appearance with the one in an Aether Studio file.": "Заменяет текущее оформление оформлением из файла Aether Studio.",
   "Appearance imported.": "Оформление импортировано.",
+  'No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.':
+    'На обычных портах этого компьютера не ответил ни Magnitude, ни LM Studio, ни Ollama, ни сервер llama.cpp.',
 };

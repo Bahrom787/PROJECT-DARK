@@ -1,4 +1,5 @@
 /** Adding or editing an AI connection: templates, local server detection, address, model and key. */
+import { ProviderIcon } from './ProviderIcon';
 import { KeyRound, Radar } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AI_CONNECTION_TEMPLATES, AI_PROVIDER_KINDS, DEFAULT_BASE_URLS, KEY_OPTIONAL, KEY_REQUIRED, newProviderConfig, type AiDetectedServer } from '@shared/ai';
@@ -123,7 +124,10 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
         <input className="ae-input" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-muted text-xs">{t('Server type')}</span>
+        <span className="text-muted text-xs flex items-center gap-1.5">
+          <ProviderIcon kind={kind} size={16} />
+          {t('Server type')}
+        </span>
         <select
           className="ae-input"
           value={kind}
@@ -148,6 +152,7 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
         <span className="text-[11px] text-muted">
           {baseUrl.trim() ? <NetworkNote baseUrl={baseUrl} /> : t('Enter the address of the server.')}
           {kind === 'lmstudio' ? `. ${t('Never open LM Studio’s port to the internet; use a private network for remote access.')}` : ''}
+          {kind === 'magnitude' ? `. ${t('Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.')}` : ''}
         </span>
       </label>
       <label className="flex flex-col gap-1">

@@ -2,6 +2,7 @@
  * Settings page. Every control writes through the validated settings store in the main
  * process, so changes apply to all windows and pages at once.
  */
+import { ProviderIcon } from '@common/chat/ProviderIcon';
 import {
   Archive,
   Bot,
@@ -768,7 +769,7 @@ function AiSettings() {
         {error ? <div className="text-sm text-[var(--ae-danger)] mb-2">{error}</div> : null}
         {detected ? (
           <div className="text-sm py-2 flex flex-col gap-1.5">
-            {detected.length === 0 ? <span className="text-muted">{t('No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.')}</span> : null}
+            {detected.length === 0 ? <span className="text-muted">{t('No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.')}</span> : null}
             {detected.map((d) => {
               const known = ai.providers.some((p) => p.baseUrl.replace(/\/+$/, '') === d.baseUrl);
               return (
@@ -790,6 +791,7 @@ function AiSettings() {
             <div className="flex items-center gap-2">
               <input type="radio" name="active-provider" checked={ai.activeProviderId === p.id} onChange={() => void save(ai.providers, p.id)} aria-label={t('Use this provider')} />
               <input className="ae-input !w-48" defaultValue={p.name} onBlur={(e) => void save(ai.providers.map((x) => (x.id === p.id ? { ...x, name: e.target.value.trim() || x.name } : x)))} />
+              <ProviderIcon kind={p.kind} />
               <span className="text-xs text-muted">{t(AI_PROVIDER_KINDS.find((k) => k.kind === p.kind)?.name ?? p.kind)}</span>
               <button
                 className="ae-icon-btn ml-auto"

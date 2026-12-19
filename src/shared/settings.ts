@@ -197,6 +197,10 @@ export const aiParamsSchema = z.object({
   stop: z.array(z.string().min(1).max(100)).max(4).default([]),
   seed: z.number().int().min(0).max(2_147_483_647).nullable().default(null),
   repeatPenalty: z.number().min(0).max(3).nullable().default(null),
+  /** Sampling from the K most likely tokens. Sent only to local servers that accept it. */
+  topK: z.number().int().min(1).max(1000).nullable().default(null),
+  /** How long a reasoning model thinks. Sent only where the server or model supports it. */
+  reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().default(null),
 });
 
 /** Large local models can take minutes to load, so the first-token limit is generous. */
@@ -292,7 +296,7 @@ export const settingsSchema = z.object({
         .array(
           z.object({
             id: z.string().min(1).max(64),
-            kind: z.enum(['openai', 'openrouter', 'anthropic', 'gemini', 'ollama', 'lmstudio', 'openai-compatible']),
+            kind: z.enum(['openai', 'openrouter', 'anthropic', 'gemini', 'deepseek', 'ollama', 'lmstudio', 'magnitude', 'openai-compatible']),
             name: z.string().min(1).max(64),
             baseUrl: z.string().max(512),
             model: z.string().max(200).default(''),
