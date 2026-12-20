@@ -81,7 +81,7 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
     '--ae-icon': `${a.iconSize}px`,
     '--ae-font': FONTS[a.font],
     '--ae-scale': String(a.uiScale),
-    '--ae-speed': String(a.reduceMotion ? 0 : a.animationSpeed),
+    '--ae-speed': String(a.reduceMotion || settings.performance.lite ? 0 : a.animationSpeed),
     '--ae-toolbar-h': `${a.toolbarHeight}px`,
     '--ae-tab-h': `${a.tabHeight}px`,
     '--ae-sidebar-w': `${a.sidebarWidth}px`,
@@ -91,7 +91,8 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
   root.dataset['scheme'] = scheme;
   root.dataset['effects'] = quality;
   root.dataset['buttons'] = a.buttonStyle;
-  root.dataset['motion'] = a.reduceMotion || a.animationSpeed === 0 ? 'reduced' : 'full';
+  // Lite Mode stops the interface's animations too.
+  root.dataset['motion'] = a.reduceMotion || settings.performance.lite || a.animationSpeed === 0 ? 'reduced' : 'full';
   root.style.colorScheme = scheme;
   root.style.fontSize = `${14 * a.uiScale}px`;
   return resolved;

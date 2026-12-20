@@ -183,6 +183,8 @@ export interface InvokeMap {
   'window:close': () => void;
   'window:setFullScreen': (value: boolean | 'toggle') => void;
   'window:showAppMenu': (x: number, y: number) => void;
+  /** Shows the browser mode menu at a point of the UI window. */
+  'mode:menu': (x: number, y: number) => void;
   'window:tabMenu': (tabId: TabId) => void;
   /** Shows or hides the native window buttons and matches their colour to the theme. */
   'window:setChrome': (visible: boolean, dark: boolean) => void;
@@ -461,6 +463,7 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'window:close',
   'window:setFullScreen',
   'window:showAppMenu',
+  'mode:menu',
   'window:tabMenu',
   'window:setChrome',
   'command:run',
@@ -533,6 +536,7 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'media:control',
   'perf:metrics',
   'perf:system',
+  'perf:keepAwake',
   'mode:set',
   'ai:stopLocal',
   'ext:list',

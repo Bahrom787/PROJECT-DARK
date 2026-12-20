@@ -40,6 +40,7 @@ const TOOLBAR_LABELS: Record<ToolbarItem, string> = {
   devmode: 'Dev Studio',
   extensions: msg('Extensions'),
   mode: msg('Interface mode'),
+  browsermode: msg('Browser mode (Gaming, Study…)'),
   palette: msg('Command palette'),
   menu: msg('Menu'),
 };

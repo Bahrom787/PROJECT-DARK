@@ -1344,6 +1344,22 @@ export class AetherController {
     });
     router.handle('window:close', () => this.window?.close());
     router.handle('window:setFullScreen', (_s, value) => this.fullscreen.setWindowFullScreen(value === 'toggle' ? 'toggle' : bool(value)));
+    router.handle('mode:menu', (_s, x, y) => {
+      if (!this.window) return;
+      const { t } = this.tr();
+      const current = this.settings.get().browserModes.active;
+      Menu.buildFromTemplate([
+        ...BROWSER_MODES.map((mode) => ({
+          label: t(BROWSER_MODE_INFO[mode].title),
+          type: 'radio' as const,
+          checked: mode === current,
+          ...(mode === 'gaming' ? { accelerator: 'Ctrl+Shift+G', registerAccelerator: false } : {}),
+          click: () => this.setBrowserMode(mode),
+        })),
+        { type: 'separator' as const },
+        { label: t('Modes and Memory Manager…'), click: () => this.tabs.create({ url: 'aether://performance/' }) },
+      ]).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });
+    });
     router.handle('window:showAppMenu', (_s, x, y) => {
       if (!this.window) return;
       buildAppMenu((id) => this.runCommand(id), this.tr()).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });

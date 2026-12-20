@@ -498,16 +498,29 @@ function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
+/**
+ * How often a widget with live figures refreshes: as asked ("live"), five times slower ("slow",
+ * also under Lite Mode), or not at all after the first reading ("paused", used by Gaming).
+ */
+export function useWidgetInterval(liveMs: number): number | null {
+  const updates = useCore((s) => s.settings?.performance.widgetUpdates ?? 'live');
+  const lite = useCore((s) => s.settings?.performance.lite ?? false);
+  if (updates === 'paused') return null;
+  return updates === 'slow' || lite ? liveMs * 5 : liveMs;
+}
+
 function SystemWidget() {
   const { t } = useT();
   const [metrics, setMetrics] = useState<ProcessMetric[]>([]);
   const tabs = useCore((s) => s.snapshot?.tabs ?? []);
+  const interval = useWidgetInterval(3000);
   useEffect(() => {
     const load = () => void call('perf:metrics').then(setMetrics);
     load();
-    const timer = setInterval(load, 3000);
+    if (interval === null) return;
+    const timer = setInterval(load, interval);
     return () => clearInterval(timer);
-  }, []);
+  }, [interval]);
   const mem = metrics.reduce((s, m) => s + m.memoryKb, 0) / 1024;
   const cpu = metrics.reduce((s, m) => s + m.cpu, 0);
   return (

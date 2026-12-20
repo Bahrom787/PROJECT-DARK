@@ -55,6 +55,7 @@ export const TOOLBAR_ITEMS = [
   'devmode',
   'extensions',
   'mode',
+  'browsermode',
   'palette',
   'menu',
 ] as const;
@@ -143,7 +144,7 @@ export const appearanceSchema = z.object({
   tabLayout: z.enum(TAB_LAYOUTS).default('left'),
   windowControls: z.enum(['native', 'left', 'right']).default('native'),
   nativeMaterial: z.enum(['auto', 'mica', 'acrylic', 'vibrancy', 'none']).default('auto'),
-  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'mode', 'menu']),
+  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'browsermode', 'mode', 'menu']),
   pageCornerRadius: z.number().int().min(0).max(24).default(10),
   customThemes: z.array(themeSchema).max(50).default([]),
   /** Aether Contour Engine: outlines, glow and shadows of the interface (src/shared/contours.ts). */
