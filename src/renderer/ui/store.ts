@@ -8,7 +8,7 @@ import { resolveLocale, translator, type Translator } from '@shared/i18n';
 import { call, on } from '@common/api';
 import { useCore } from '@common/store';
 
-export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | null;
+export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | 'widgets' | null;
 
 interface UiState {
   paletteOpen: boolean;

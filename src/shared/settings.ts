@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { COMMAND_IDS, defaultKeybindings, type CommandId } from './commands';
 import { DEFAULT_PRESETS } from './fullscreen';
 import { contoursSchema } from './contours';
+import { clockSchema } from './clock';
+import { widgetPanelSchema } from './widget-panel';
+import { quickAccessSchema } from './quick-access';
 
 const hexOrRgba = z.string().min(3).max(64).regex(/^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/);
 
@@ -56,6 +59,7 @@ export const TOOLBAR_ITEMS = [
   'extensions',
   'mode',
   'browsermode',
+  'widgets',
   'palette',
   'menu',
 ] as const;
@@ -144,7 +148,7 @@ export const appearanceSchema = z.object({
   tabLayout: z.enum(TAB_LAYOUTS).default('left'),
   windowControls: z.enum(['native', 'left', 'right']).default('native'),
   nativeMaterial: z.enum(['auto', 'mica', 'acrylic', 'vibrancy', 'none']).default('auto'),
-  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'browsermode', 'mode', 'menu']),
+  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'widgets', 'browsermode', 'mode', 'menu']),
   pageCornerRadius: z.number().int().min(0).max(24).default(10),
   customThemes: z.array(themeSchema).max(50).default([]),
   /** Aether Contour Engine: outlines, glow and shadows of the interface (src/shared/contours.ts). */
@@ -199,6 +203,8 @@ const dashboardSchema = z
         units: z.enum(['celsius', 'fahrenheit']).default('celsius'),
       })
       .default({ place: null, units: 'celsius' }),
+    /** The new tab page's clock face and its settings (src/shared/clock.ts). */
+    clock: clockSchema,
   });
 
 /**
@@ -431,6 +437,10 @@ export const settingsSchema = z.object({
     })
     .default({ enabled: false, projects: [] }),
   dashboard: dashboardSchema.default(() => dashboardSchema.parse({})),
+  /** The widget panel opened from the toolbar (src/shared/widget-panel.ts). */
+  widgetPanel: widgetPanelSchema,
+  /** Sites pinned in the sidebar (src/shared/quick-access.ts). */
+  quickAccess: quickAccessSchema,
   reader: z
     .object({
       theme: z.enum(['auto', 'light', 'dark', 'sepia']).default('auto'),

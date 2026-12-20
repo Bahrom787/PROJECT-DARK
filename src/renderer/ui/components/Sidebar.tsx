@@ -8,6 +8,7 @@ import { useT } from '@common/i18n';
 import { NamedIcon } from '@common/Icon';
 import { useSnapshot } from '../hooks';
 import { TabList, draggedTabId } from './Tabs';
+import { QuickAccess } from './QuickAccess';
 
 export function WorkspaceSwitcher({ vertical }: { vertical: boolean }) {
   const snapshot = useSnapshot();
@@ -75,6 +76,7 @@ export function Sidebar({ iconsOnly }: { iconsOnly: boolean }) {
           </button>
         </div>
       ) : null}
+      {!iconsOnly ? <QuickAccess /> : null}
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1">
         <TabList shape={iconsOnly ? 'icon' : 'vertical'} />
       </div>

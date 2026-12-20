@@ -109,6 +109,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
   return (
     <div className="relative flex-1 min-w-0 no-drag">
       <div
+        data-contour="address"
         className={`flex items-center gap-2 px-3 transition-colors ${editing ? 'bg-[var(--ae-raised)]' : 'hover:bg-[var(--ae-raised)]'}`}
         style={{ height: compact ? 28 : 32, borderRadius: 'var(--ae-radius-sm)', boxShadow: editing ? '0 0 0 2px var(--ae-accent-soft), inset 0 0 0 1px var(--ae-accent)' : 'inset 0 0 0 1px var(--ae-border)' }}
       >
@@ -155,7 +156,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
         ) : null}
       </div>
       {open ? (
-        <div role="listbox" className="absolute left-0 right-0 top-full mt-1.5 glass-solid rounded-[var(--ae-radius)] p-1.5 z-50 max-h-[420px] overflow-y-auto">
+        <div role="listbox" data-contour="menu" className="absolute left-0 right-0 top-full mt-1.5 glass-solid rounded-[var(--ae-radius)] p-1.5 z-50 max-h-[420px] overflow-y-auto">
           {items.map((item, i) => {
             const Icon = KIND_ICON[item.kind];
             return (

@@ -25,6 +25,7 @@ import {
   GraduationCap,
   Code2,
   BatteryLow,
+  LayoutGrid,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ToolbarItem } from '@shared/settings';
@@ -209,6 +210,8 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
         return button('extensions', t('Extensions'), <Puzzle />, () => ui.set({ extensionsOpen: !ui.extensionsOpen, paletteOpen: false }), { active: ui.extensionsOpen });
       case 'mode':
         return button('mode', t('Interface mode'), <Maximize2 />, () => ui.set({ paletteOpen: true, paletteQuery: 'mode ' }));
+      case 'widgets':
+        return button('widgets', t('Widgets'), <LayoutGrid />, () => ui.togglePanel('widgets'), { active: ui.sidePanel === 'widgets' });
       case 'browsermode': {
         const mode = settings.browserModes.active;
         return (

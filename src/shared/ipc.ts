@@ -183,6 +183,8 @@ export interface InvokeMap {
   'window:close': () => void;
   'window:setFullScreen': (value: boolean | 'toggle') => void;
   'window:showAppMenu': (x: number, y: number) => void;
+  /** Opens a site pinned in Quick Access (how: its own choice when left out). */
+  'quick:open': (id: string, how?: 'tab' | 'newTab' | 'split' | 'workspace' | null) => void;
   /** Shows the browser mode menu at a point of the UI window. */
   'mode:menu': (x: number, y: number) => void;
   'window:tabMenu': (tabId: TabId) => void;
@@ -464,6 +466,7 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'window:setFullScreen',
   'window:showAppMenu',
   'mode:menu',
+  'quick:open',
   'window:tabMenu',
   'window:setChrome',
   'command:run',
@@ -536,6 +539,7 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'media:control',
   'perf:metrics',
   'perf:system',
+  'weather:get',
   'perf:keepAwake',
   'mode:set',
   'ai:stopLocal',

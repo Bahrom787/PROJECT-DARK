@@ -2,6 +2,9 @@
  * New tab dashboard: a Bento grid of widgets the user can move, resize, add and remove,
  * over the wallpaper chosen in Aether Studio or here.
  */
+import { ClockFace, useClockNow } from '@common/Clock';
+import { useWidgetInterval } from '@common/widget-interval';
+import { ClockSettingsEditor } from '@common/ClockSettings';
 import {
   Bookmark,
   Bot,
@@ -43,7 +46,7 @@ import { useCore } from '@common/store';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { Favicon } from '@common/ui';
-import { formatDate, formatTime } from '@shared/i18n/format';
+import { formatDate } from '@shared/i18n/format';
 import { weatherText, type WeatherPlace, type WeatherReport } from '@shared/weather';
 
 const ROW_HEIGHT = 78;
@@ -116,15 +119,11 @@ function GreetingWidget({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-function ClockWidget() {
-  const { t, locale } = useT();
-  const now = useNow(1000);
-  return (
-    <div className="h-full flex flex-col items-center justify-center">
-      <div className="text-5xl font-semibold tabular-nums tracking-tight">{formatTime(now, locale)}</div>
-      <div className="text-muted text-sm mt-1 tabular-nums">{t('{seconds}s', { seconds: formatTime(now, locale, { second: '2-digit' }).padStart(2, '0') })}</div>
-    </div>
-  );
+function ClockWidget({ dashboard }: { dashboard: Dashboard }) {
+  const clock = dashboard.clock;
+  // Without seconds on screen, once a second is still needed to turn the minute on time.
+  const now = useClockNow(1000);
+  return <ClockFace settings={clock} now={now} testId="newtab-clock" />;
 }
 
 function SearchWidget() {
@@ -498,17 +497,6 @@ function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-/**
- * How often a widget with live figures refreshes: as asked ("live"), five times slower ("slow",
- * also under Lite Mode), or not at all after the first reading ("paused", used by Gaming).
- */
-export function useWidgetInterval(liveMs: number): number | null {
-  const updates = useCore((s) => s.settings?.performance.widgetUpdates ?? 'live');
-  const lite = useCore((s) => s.settings?.performance.lite ?? false);
-  if (updates === 'paused') return null;
-  return updates === 'slow' || lite ? liveMs * 5 : liveMs;
-}
-
 function SystemWidget() {
   const { t } = useT();
   const [metrics, setMetrics] = useState<ProcessMetric[]>([]);
@@ -685,7 +673,7 @@ function WidgetBody({ type, dashboard, save, editing }: { type: WidgetType; dash
     case 'greeting':
       return <GreetingWidget dashboard={dashboard} />;
     case 'clock':
-      return <ClockWidget />;
+      return <ClockWidget dashboard={dashboard} />;
     case 'search':
       return <SearchWidget />;
     case 'quicklinks':
@@ -772,6 +760,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
         return (
           <section
             key={w.id}
+            data-contour={w.type === 'search' ? 'newTab' : 'widget'}
             className={`glass liquid rim rounded-[calc(var(--ae-radius)+6px)] relative min-w-0 overflow-hidden ${drag?.id === w.id ? 'ring-2 ring-[var(--ae-accent)]' : ''}`}
             style={{ gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}`, transition: drag ? 'none' : 'all 180ms ease' }}
             aria-label={title}
@@ -851,6 +840,14 @@ function CustomizePanel({ dashboard, save, onClose }: { dashboard: Dashboard; sa
           })}
         </div>
       </div>
+      {present.has('clock') ? (
+        <details>
+          <summary className="text-xs text-muted cursor-default">{t('Clock')}</summary>
+          <div className="mt-2">
+            <ClockSettingsEditor value={dashboard.clock} onChange={(clock) => save({ ...dashboard, clock })} />
+          </div>
+        </details>
+      ) : null}
       <div>
         <div className="text-xs text-muted mb-1.5">{t('Wallpaper')}</div>
         <div className="flex flex-wrap gap-1.5">
@@ -899,7 +896,7 @@ export default function NewTab() {
       <div className="max-w-[1280px] mx-auto">
         {dashboard.minimal && !editing ? (
           <div className="max-w-[720px] mx-auto pt-[22vh]" data-testid="newtab-minimal">
-            <section className="glass liquid rim rounded-[calc(var(--ae-radius)+6px)] p-2" aria-label={t('Search')}>
+            <section data-contour="newTab" className="glass liquid rim rounded-[calc(var(--ae-radius)+6px)] p-2" aria-label={t('Search')}>
               <SearchWidget />
             </section>
           </div>

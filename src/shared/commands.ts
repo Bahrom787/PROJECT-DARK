@@ -71,6 +71,7 @@ export type CommandId =
   | 'mode.pure'
   | 'mode.custom'
   | 'mode.gaming'
+  | 'widgets.panel'
   | 'ui.reveal';
 
 /** Command groups, in English; translate where shown with t(category). */
@@ -153,6 +154,7 @@ export const COMMANDS: CommandDefinition[] = [
   { id: 'ui.reveal', title: msg('Reveal hidden interface'), category: 'Fullscreen', defaultKey: 'Alt+Space' },
   // Ctrl (not Cmd) on macOS too: Cmd+Shift+G is "Find previous" there.
   { id: 'mode.gaming', title: msg('Gaming mode on or off'), category: 'View', defaultKey: 'Ctrl+Shift+G' },
+  { id: 'widgets.panel', title: msg('Widget panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+W' },
 ];
 
 export const COMMAND_IDS = COMMANDS.map((c) => c.id);

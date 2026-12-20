@@ -669,3 +669,25 @@ input[type='range'].ae-range::-webkit-slider-thumb {
   background-color: #ff9632;
   color: #111;
 }
+
+/* ---------- clock faces ---------- */
+
+@keyframes ae-flip {
+  0% { transform: perspective(300px) rotateX(-70deg); opacity: 0.4; }
+  100% { transform: perspective(300px) rotateX(0); opacity: 1; }
+}
+.ae-flip {
+  animation: ae-flip calc(0.32s / max(var(--ae-speed), 0.01)) ease-out;
+  transform-origin: 50% 50%;
+}
+@keyframes ae-neon {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.86; }
+}
+.ae-neon {
+  animation: ae-neon 4s ease-in-out infinite;
+}
+[data-motion='reduced'] .ae-flip,
+[data-motion='reduced'] .ae-neon {
+  animation: none;
+}

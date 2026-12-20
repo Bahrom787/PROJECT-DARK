@@ -186,3 +186,55 @@ export function contourVars(el: ContourElement, style: ContourStyle, colours: Co
 export function allContourVarNames(): string[] {
   return CONTOUR_ELEMENTS.flatMap((el) => ['shadow', 'ring-w', 'ring', 'radius', 'pad', 'margin'].map((k) => `--ae-c-${el}-${k}`));
 }
+
+/** Where each element is in Aether's markup. Buttons are found by their classes. */
+const SELECTORS: Record<ContourElement, string> = {
+  window: '[data-contour="window"]',
+  sidebar: '[data-contour="sidebar"]',
+  // While typing, the address bar keeps its focus ring.
+  address: '[data-contour="address"]:not(:focus-within)',
+  tab: '[data-contour="tab"]',
+  activeTab: '[data-contour="activeTab"]',
+  button: '.ae-btn, .ae-icon-btn',
+  aiPanel: '[data-contour="aiPanel"]',
+  newTab: '[data-contour="newTab"]',
+  widget: '[data-contour="widget"]',
+  menu: '[data-contour="menu"]',
+};
+
+/** Root attribute that switches one element's rules on (set by the renderer). */
+export function contourFlag(el: ContourElement, part: '' | 'r' | 'p' | 'm' | 'g'): string {
+  return `data-c-${el.toLowerCase()}${part ? `-${part}` : ''}`;
+}
+
+/**
+ * The style sheet of the Contour Engine. Each rule waits for its flag on the root element, so an
+ * element left at the theme's look keeps its own borders and shadows. Inactive tabs come before
+ * the active tab, so the active tab's rules win.
+ */
+export function contourCss(): string {
+  const order: ContourElement[] = ['window', 'sidebar', 'address', 'tab', 'activeTab', 'button', 'aiPanel', 'newTab', 'widget', 'menu'];
+  return order
+    .map((el) => {
+      const sel = SELECTORS[el]
+        .split(',')
+        .map((s) => s.trim());
+      const under = (flag: string, extra = '') => sel.map((s) => `html[${flag}] ${s}${extra}`).join(', ');
+      return [
+        `${under(contourFlag(el, ''))} { box-shadow: var(--ae-c-${el}-shadow) !important; border-color: transparent !important; }`,
+        `${under(contourFlag(el, 'r'))} { border-radius: var(--ae-c-${el}-radius) !important; }`,
+        `${under(contourFlag(el, 'p'))} { padding: var(--ae-c-${el}-pad) !important; }`,
+        `${under(contourFlag(el, 'm'))} { margin: var(--ae-c-${el}-margin) !important; }`,
+        `${under(contourFlag(el, 'g'))} { position: relative; }`,
+        `${under(contourFlag(el, 'g'), '::before')} { content: ''; pointer-events: none; position: absolute; inset: 0; border-radius: inherit; padding: var(--ae-c-${el}-ring-w); background: var(--ae-c-${el}-ring); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 1; }`,
+      ].join('\n');
+    })
+    .join('\n');
+}
+
+/** The style a preset gives every element before per-element changes (the starting point of "Custom"). */
+export function presetBaseStyle(preset: ContourPreset, custom: ContourStyle): ContourStyle {
+  if (preset === 'custom') return custom;
+  if (preset === 'default') return BASE_STYLE;
+  return merge(BASE_STYLE, PRESETS[preset].all);
+}

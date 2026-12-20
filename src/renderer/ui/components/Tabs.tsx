@@ -76,6 +76,7 @@ function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps
         e.preventDefault();
         void call('window:tabMenu', tab.id);
       }}
+      data-contour={active ? 'activeTab' : 'tab'}
       className={[
         'group relative flex items-center gap-2 no-drag cursor-default transition-colors',
         shape === 'horizontal' ? (compact ? 'px-2.5 justify-center' : 'px-3 min-w-[56px] max-w-[220px] flex-1') : 'px-2.5 w-full',

@@ -39,6 +39,7 @@ import {
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
 import { BROWSER_MODE_INFO, BROWSER_MODES, resetBrowserMode, switchBrowserMode, toggleGaming, type BrowserMode } from '@shared/browser-modes';
 import { NEW_TAB_URL, buildSearchUrl, hostOf, isAllowedTabUrl, normalizeInput } from '@shared/url';
+import { pinnableUrl, sameSite } from '@shared/quick-access';
 import { fuzzyMatch } from '@shared/fuzzy';
 import { AppDatabase } from './db/database';
 import { Broadcaster } from './broadcaster';
@@ -747,6 +748,52 @@ export class AetherController {
     setTimeout(() => void this.performance.tick(), 500);
   }
 
+  /**
+   * Opens a site pinned in Quick Access. "tab" switches to a tab that already shows it, else
+   * opens one; "newTab" always opens one; "split" opens it beside the current tab; "workspace"
+   * opens it in the workspace chosen for it (made the first time, named after the site).
+   */
+  private openQuick(id: string, how: 'tab' | 'newTab' | 'split' | 'workspace' | null): void {
+    const settings = this.settings.get();
+    const item = settings.quickAccess.items.find((i) => i.id === id);
+    if (!item || pinnableUrl(item.url) === null) throw new Error('Unknown pinned site');
+    const mode = how ?? item.open;
+    if (mode === 'workspace') {
+      let ws = this.model.workspaces.find((w) => w.id === item.workspaceId);
+      if (!ws) {
+        ws = this.model.createWorkspace({ name: item.title.slice(0, 60), icon: 'globe', color: item.color ?? '#7c9cff', profileId: 'default' });
+        this.settings.replaceSection('quickAccess', {
+          ...settings.quickAccess,
+          items: settings.quickAccess.items.map((i) => (i.id === item.id ? { ...i, workspaceId: ws!.id } : i)),
+        });
+      }
+      this.activateWorkspace(ws.id);
+      const existing = this.model.tabsOf(ws.id).find((t) => sameSite(t.url, item.url));
+      if (existing) this.tabs.activate(existing.id);
+      else this.tabs.create({ url: item.url, workspaceId: ws.id });
+      this.scheduleState();
+      return;
+    }
+    const tabsHere = this.model.tabsOf(this.model.activeWorkspaceId);
+    if (mode === 'tab') {
+      const existing = tabsHere.find((t) => sameSite(t.url, item.url));
+      if (existing) {
+        this.tabs.activate(existing.id);
+        return;
+      }
+    }
+    const current = this.model.activeTab();
+    const created = this.tabs.create({ url: item.url, ...(mode === 'split' && current ? { afterTabId: current.id } : {}) });
+    if (mode === 'split' && current && current.id !== created.id && !this.model.splitOf(current.id)) {
+      const split = this.model.createSplit([current.id, created.id], 'horizontal');
+      if (split) for (const tabId of split.tabIds) {
+        const t = this.model.getTab(tabId);
+        if (t) this.tabs.ensureView(t);
+      }
+      this.scheduleState();
+    }
+  }
+
   private setMode(mode: UiMode, presetId?: string): void {
     this.fullscreen.setMode(mode, presetId);
     const active = this.model.activeTab();
@@ -1251,6 +1298,7 @@ export class AetherController {
     });
     router.handle('spaces:import', (_s, json) => this.importSpaces(str(json, 5_000_000)));
     router.handle('workspace:activate', (_s, id) => this.activateWorkspace(str(id, 64)));
+    router.handle('quick:open', (_s, id, how) => this.openQuick(str(id, 64), how === undefined || how === null ? null : oneOf(how, ['tab', 'newTab', 'split', 'workspace'] as const)));
     router.handle('workspace:reorder', (_s, ids) => {
       this.model.reorderWorkspaces(strArray(ids));
       this.scheduleState();
