@@ -2,6 +2,8 @@
  * Settings page. Every control writes through the validated settings store in the main
  * process, so changes apply to all windows and pages at once.
  */
+import { systemShortcutConflict } from '@shared/system-shortcuts';
+import { ShieldSettings } from './ShieldSettings';
 import { ProviderIcon } from '@common/chat/ProviderIcon';
 import {
   Archive,
@@ -19,6 +21,7 @@ import {
   Search,
   Settings as SettingsIcon,
   Shield,
+  ShieldCheck,
   Trash2,
   Upload,
   Wrench,
@@ -51,9 +54,10 @@ const SECTIONS = [
   { id: 'modes', title: msg('Interface modes'), icon: Monitor },
   { id: 'workspaces', title: msg('Workspaces & profiles'), icon: Layers },
   { id: 'privacy', title: msg('Privacy & security'), icon: Shield },
+  { id: 'shield', title: msg('Aether Shield'), icon: ShieldCheck },
   { id: 'downloads', title: msg('Downloads'), icon: Download },
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
-  { id: 'shortcuts', title: msg('Keyboard shortcuts'), icon: Keyboard },
+  { id: 'shortcuts', title: msg('Mouse & keyboard'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
   { id: 'sync', title: msg('Sync'), icon: RefreshCw },
   { id: 'backup', title: msg('Backup, import & reset'), icon: Upload },
@@ -686,11 +690,17 @@ function Downloads() {
         <Toggle checked={settings.downloads.askWhereToSave} onChange={(v) => void update({ downloads: { askWhereToSave: v } })} />
       </Field>
       <Field label={t('Download folder')} hint={settings.downloads.directory ?? t('Your system Downloads folder')}>
+        <button className="ae-btn subtle" onClick={() => void call('downloads:chooseFolder')}>
+          {t('Choose…')}
+        </button>
         {settings.downloads.directory ? (
           <button className="ae-btn subtle" onClick={() => void update({ downloads: { directory: null } })}>
             {t('Use default')}
           </button>
         ) : null}
+      </Field>
+      <Field label={t('Notify me when a download finishes')} hint={t('A system notification while Aether is in the background. Downloaded files are never opened by themselves.')}>
+        <Toggle checked={settings.downloads.notify} onChange={(v) => void update({ downloads: { notify: v } })} />
       </Field>
     </Section>
   );
@@ -954,6 +964,55 @@ function ShortcutRecorder({ value, onChange }: { value: string | null; onChange:
   );
 }
 
+const TAB_ACTION_LABELS = {
+  none: msg('Nothing'),
+  close: msg('Close the tab'),
+  duplicate: msg('Duplicate the tab'),
+  pin: msg('Pin or unpin the tab'),
+  mute: msg('Mute or unmute the tab'),
+  sleep: msg('Put the tab to sleep'),
+} as const;
+
+function MouseActions() {
+  const settings = useCore((s) => s.settings);
+  const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
+  if (!settings) return null;
+  const a = settings.tabActions;
+  return (
+    <Section title={t('Mouse actions')} description={t('Dragging a tab still moves it; Ctrl+Shift+T brings back a closed tab and Ctrl+Tab goes to the next one (both can be changed below).')}>
+      <Field label={t('Double click on a tab')}>
+        <Select
+          value={a.doubleClick}
+          label={t('Double click on a tab')}
+          options={(['none', 'close', 'duplicate', 'pin', 'mute', 'sleep'] as const).map((value) => ({ value, label: t(TAB_ACTION_LABELS[value]) }))}
+          onChange={(doubleClick) => void update({ tabActions: { doubleClick } })}
+        />
+      </Field>
+      <Field label={t('Middle click on a tab')}>
+        <Select
+          value={a.middleClick}
+          label={t('Middle click on a tab')}
+          options={(['close', 'none', 'duplicate', 'sleep'] as const).map((value) => ({ value, label: t(TAB_ACTION_LABELS[value]) }))}
+          onChange={(middleClick) => void update({ tabActions: { middleClick } })}
+        />
+      </Field>
+      <Field label={t('Double click on empty space in the tab bar')} hint={t('With an action here, that space no longer moves the window; the toolbar still does.')}>
+        <Select
+          value={a.emptyDoubleClick}
+          label={t('Double click on empty space in the tab bar')}
+          options={[
+            { value: 'newTab', label: t('Open a new tab') },
+            { value: 'reopen', label: t('Reopen the last closed tab') },
+            { value: 'none', label: t('Nothing') },
+          ]}
+          onChange={(emptyDoubleClick) => void update({ tabActions: { emptyDoubleClick } })}
+        />
+      </Field>
+    </Section>
+  );
+}
+
 function Shortcuts() {
   const settings = useCore((s) => s.settings);
   const replace = useCore((s) => s.replaceSection);
@@ -965,9 +1024,11 @@ function Shortcuts() {
   const set = (id: CommandId, accel: string | null) => void replace('keybindings', { ...settings.keybindings, [id]: accel });
   const categories = [...new Set(COMMANDS.map((c) => c.category))];
   return (
+    <>
+    <MouseActions />
     <Section
       title={t('Keyboard shortcuts')}
-      description={t('Click a shortcut and press the new keys. Esc cancels.')}
+      description={t('Click a shortcut and press the new keys. Esc cancels. Aether warns when keys are also used by another command or usually by the system.')}
       actions={
         <div className="flex gap-2">
           <input className="ae-input !w-52" placeholder={t('Filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -985,8 +1046,13 @@ function Shortcuts() {
             <div className="text-xs uppercase tracking-wide text-muted pt-3 pb-1">{t(cat)}</div>
             {list.map((c) => {
               const clash = conflicts(c.id, effective[c.id]);
+              const system = systemShortcutConflict(effective[c.id] ?? null, platform);
+              const hints = [
+                ...(clash.length ? [t('Also used by: {commands}', { commands: clash.join(', ') })] : []),
+                ...(system ? [t('The system may keep these keys: it {action}.', { action: t(system) })] : []),
+              ];
               return (
-                <Field key={c.id} label={t(c.title)} hint={clash.length ? t('Also used by: {commands}', { commands: clash.join(', ') }) : undefined}>
+                <Field key={c.id} label={t(c.title)} hint={hints.length ? hints.join(' ') : undefined}>
                   <ShortcutRecorder value={effective[c.id]} onChange={(v) => set(c.id, v)} />
                   {settings.keybindings[c.id] !== undefined ? (
                     <button
@@ -1009,6 +1075,7 @@ function Shortcuts() {
         );
       })}
     </Section>
+    </>
   );
 }
 
@@ -1314,6 +1381,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   modes: Modes,
   workspaces: Workspaces,
   privacy: Privacy,
+  shield: ShieldSettings,
   downloads: Downloads,
   ai: AiSettings,
   shortcuts: Shortcuts,

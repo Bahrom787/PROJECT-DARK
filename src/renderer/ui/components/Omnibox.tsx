@@ -1,6 +1,7 @@
 /**
  * Address bar with search suggestions from open tabs, bookmarks and history.
  */
+import { ShieldButton } from './ShieldButton';
 import { Bookmark, Clock, Globe, Lock, LockOpen, Search, AppWindow, ShieldAlert, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { SuggestionItem, TabState } from '@shared/types';
@@ -149,6 +150,7 @@ export function Omnibox({ tab, compact }: { tab: TabState | null; compact: boole
             }
           }}
         />
+        {tab && !editing && /^https?:/.test(tab.url) ? <ShieldButton tab={tab} /> : null}
         {tab && tab.zoom !== 1 && !editing ? (
           <button className="text-[11px] text-muted px-1.5 rounded hover:bg-[var(--ae-raised)]" title={t('Reset zoom')} onClick={() => void call('tab:zoom', tab.id, 'reset')}>
             {Math.round(tab.zoom * 100)}%

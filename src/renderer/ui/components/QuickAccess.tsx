@@ -242,6 +242,7 @@ export function QuickAccess({ horizontal = false }: { horizontal?: boolean }) {
           </div>
         );
       })}
+      {quick.items.length ? (
       <div className="flex">
         <button
           className="text-[10px] text-muted flex items-center gap-1 px-1 hover:text-[var(--ae-text)] no-drag"
@@ -253,6 +254,7 @@ export function QuickAccess({ horizontal = false }: { horizontal?: boolean }) {
           <FolderPlus size={11} /> {t('New group')}
         </button>
       </div>
+      ) : null}
       {editing ? <Editor item={editing === 'new' ? null : editing} quick={quick} onClose={() => setEditing(null)} /> : null}
     </div>
   );

@@ -94,3 +94,32 @@ export function downloadStatusText(d: { status: string; receivedBytes: number; t
       return t('Failed');
   }
 }
+
+export const DOWNLOAD_CATEGORIES = ['documents', 'images', 'video', 'audio', 'archives', 'programs', 'other'] as const;
+export type DownloadCategory = (typeof DOWNLOAD_CATEGORIES)[number];
+
+export const DOWNLOAD_CATEGORY_LABELS: Record<DownloadCategory, string> = {
+  documents: msg('Documents'),
+  images: msg('Images'),
+  video: msg('Video'),
+  audio: msg('Audio'),
+  archives: msg('Archives'),
+  programs: msg('Programs'),
+  other: msg('Other'),
+};
+
+const CATEGORY_EXTENSIONS: Record<Exclude<DownloadCategory, 'programs' | 'other'>, string[]> = {
+  documents: ['pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp', 'epub', 'djvu', 'tex', 'json', 'xml', 'html', 'htm'],
+  images: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg', 'tif', 'tiff', 'heic', 'ico', 'psd', 'raw'],
+  video: ['mp4', 'mkv', 'webm', 'mov', 'avi', 'wmv', 'flv', 'm4v', 'mpg', 'mpeg', '3gp'],
+  audio: ['mp3', 'wav', 'flac', 'ogg', 'opus', 'm4a', 'aac', 'wma', 'aiff', 'mid', 'midi'],
+  archives: ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'cab'],
+};
+
+/** The group a file belongs to on the downloads page, from its name (programs first, for safety). */
+export function downloadCategory(name: string): DownloadCategory {
+  if (isExecutableFile(name)) return 'programs';
+  const ext = fileExtension(name);
+  for (const [category, list] of Object.entries(CATEGORY_EXTENSIONS)) if (list.includes(ext)) return category as DownloadCategory;
+  return 'other';
+}

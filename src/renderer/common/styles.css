@@ -143,7 +143,9 @@ button {
 }
 
 /* Glossy rim that catches light, part of the liquid glass look. */
-.rim {
+/* Positioned only when nothing else positions it: as an unlayered rule it would otherwise beat
+   Tailwind's .fixed/.absolute and pull floating panels (Customize, menus) into the page flow. */
+.rim:not(.fixed):not(.absolute):not(.sticky) {
   position: relative;
 }
 .rim::after {

@@ -29,6 +29,8 @@ interface UiState {
   prompts: PermissionPrompt[];
   downloads: DownloadInfo[];
   notices: AppNotice[];
+  /** Requests Aether Shield blocked on each tab's page. */
+  shieldCounts: Record<string, number>;
   pendingAiText: ContextAction | null;
   set: (patch: Partial<Omit<UiState, 'set'>>) => void;
   togglePanel: (panel: Exclude<SidePanel, null>) => void;
@@ -51,6 +53,7 @@ export const useUi = create<UiState>((set, get) => ({
   prompts: [],
   downloads: [],
   notices: [],
+  shieldCounts: {},
   pendingAiText: null,
   set: (patch) => set(patch),
   togglePanel: (panel) => set({ sidePanel: get().sidePanel === panel ? null : panel }),
@@ -104,6 +107,7 @@ export function startUiSync(): void {
   on('ext:panelClosed', () => useUi.getState().set({ extensionsOpen: false }));
   on('ext:showPanel', () => useUi.getState().set({ extensionsOpen: true, paletteOpen: false }));
   on('notice', (notice) => useUi.getState().notify(notice.kind, notice.message, notice.action));
+  on('shield:counts', (shieldCounts) => useUi.getState().set({ shieldCounts }));
   on('download:started', (d) => {
     const { t } = uiTranslator();
     useUi.getState().notify('info', t('Downloading {filename}', { filename: d.filename }));

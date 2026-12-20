@@ -39,6 +39,8 @@ import type {
   ProcessMetric,
   Rect,
   SystemLoad,
+  ShieldStatus,
+  ShieldTabInfo,
   SplitMode,
   SplitLayout,
   SuggestionItem,
@@ -183,6 +185,17 @@ export interface InvokeMap {
   'window:close': () => void;
   'window:setFullScreen': (value: boolean | 'toggle') => void;
   'window:showAppMenu': (x: number, y: number) => void;
+  /** Aether Shield's lists, rules and totals. */
+  'shield:status': () => ShieldStatus;
+  /** What Shield blocked on a tab (the sender's own tab for internal pages). */
+  'shield:tab': (tabId: TabId | null) => ShieldTabInfo;
+  /** Shield on a site: 'off' allows everything, 'trackers' blocks only trackers, 'default' as everywhere. */
+  'shield:setSite': (host: string, mode: 'default' | 'off' | 'trackers') => void;
+  /** Downloads the current EasyList and EasyPrivacy. */
+  'shield:update': () => ShieldStatus;
+  /** Goes back to the lists that came with Aether. */
+  'shield:useBundled': () => ShieldStatus;
+  'shield:resetTotals': () => void;
   /** Opens a site pinned in Quick Access (how: its own choice when left out). */
   'quick:open': (id: string, how?: 'tab' | 'newTab' | 'split' | 'workspace' | null) => void;
   /** Shows the browser mode menu at a point of the UI window. */
@@ -244,6 +257,8 @@ export interface InvokeMap {
   'sync:status': () => SyncStatus;
   /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
   'sync:chooseFolder': () => string | null;
+  /** Lets the user pick the download folder in the system dialog; returns it, or null. */
+  'downloads:chooseFolder': () => string | null;
   'sync:setup': (passphrase: string, deviceName: string) => SyncResult;
   'sync:now': () => SyncResult;
   'sync:setIncludeChats': (include: boolean) => void;
@@ -400,6 +415,8 @@ export interface EventMap {
   'ext:open': { id: string; page: ExtensionPage };
   /** Sent to the browser UI: show the extensions panel (an extension's options page was asked for). */
   'ext:showPanel': true;
+  /** Requests Shield blocked on each tab's current page. */
+  'shield:counts': Record<TabId, number>;
 }
 
 export type EventChannel = keyof EventMap;
@@ -467,6 +484,9 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'window:showAppMenu',
   'mode:menu',
   'quick:open',
+  'shield:status',
+  'shield:tab',
+  'shield:setSite',
   'window:tabMenu',
   'window:setChrome',
   'command:run',
@@ -574,6 +594,7 @@ export const PANEL_CHANNELS: readonly InvokeChannel[] = [
 export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'sync:status',
   'sync:chooseFolder',
+  'downloads:chooseFolder',
   'sync:setup',
   'sync:now',
   'sync:setIncludeChats',
@@ -693,6 +714,11 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'perf:keepAwake',
   'mode:set',
   'mode:reset',
+  'shield:status',
+  'shield:setSite',
+  'shield:update',
+  'shield:useBundled',
+  'shield:resetTotals',
   'perf:overview',
   'perf:sleepInactive',
   'perf:sleepTab',
@@ -730,6 +756,7 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'devmode:color',
   'ext:panelClosed',
   'ext:showPanel',
+  'shield:counts',
 ];
 
 export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'chats:changed'];
@@ -814,6 +841,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'weather:search': ['newtab'],
   'sync:status': ['settings'],
   'sync:chooseFolder': ['settings'],
+  'downloads:chooseFolder': ['settings'],
   'sync:setup': ['settings'],
   'sync:now': ['settings'],
   'sync:setIncludeChats': ['settings'],
@@ -869,6 +897,11 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'perf:keepAwake': ['performance'],
   'mode:set': ['settings', 'performance', 'studio'],
   'mode:reset': ['settings', 'studio'],
+  'shield:status': ['settings'],
+  'shield:setSite': ['settings'],
+  'shield:update': ['settings'],
+  'shield:useBundled': ['settings'],
+  'shield:resetTotals': ['settings'],
   'ext:list': ['extensions'],
   'media:pickWallpaper': ['newtab', 'studio'],
   'app:info': ['about'],

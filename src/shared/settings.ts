@@ -374,8 +374,10 @@ export const settingsSchema = z.object({
     .object({
       askWhereToSave: z.boolean().default(false),
       directory: z.string().max(4096).nullable().default(null),
+      /** A system notification when a download finishes while Aether is not in front. */
+      notify: z.boolean().default(true),
     })
-    .default({ askWhereToSave: false, directory: null }),
+    .default({ askWhereToSave: false, directory: null, notify: true }),
   ai: z
     .object({
       providers: z
@@ -439,6 +441,27 @@ export const settingsSchema = z.object({
   dashboard: dashboardSchema.default(() => dashboardSchema.parse({})),
   /** The widget panel opened from the toolbar (src/shared/widget-panel.ts). */
   widgetPanel: widgetPanelSchema,
+  /** Mouse actions on tabs (Settings → Mouse & keyboard). */
+  tabActions: z
+    .object({
+      doubleClick: z.enum(['none', 'close', 'duplicate', 'pin', 'mute', 'sleep']).default('none'),
+      middleClick: z.enum(['close', 'none', 'duplicate', 'sleep']).default('close'),
+      /** A double click on the empty part of the tab bar. */
+      emptyDoubleClick: z.enum(['newTab', 'reopen', 'none']).default('newTab'),
+    })
+    .default({ doubleClick: 'none', middleClick: 'close', emptyDoubleClick: 'newTab' }),
+  /** Aether Shield: blocking of advertising and tracking requests (src/main/shield). */
+  shield: z
+    .object({
+      enabled: z.boolean().default(true),
+      ads: z.boolean().default(true),
+      trackers: z.boolean().default(true),
+      /** Per site (host name): 'off' allows everything there, 'trackers' blocks only trackers. */
+      sites: z.record(z.string().min(1).max(253), z.enum(['off', 'trackers'])).default({}),
+      /** The user's own rules (src/shared/shield-rules.ts parseCustomRules). */
+      customRules: z.string().max(20_000).default(''),
+    })
+    .default({ enabled: true, ads: true, trackers: true, sites: {}, customRules: '' }),
   /** Sites pinned in the sidebar (src/shared/quick-access.ts). */
   quickAccess: quickAccessSchema,
   reader: z

@@ -59,6 +59,7 @@ import { UpdateManager } from './managers/update-manager';
 import { ExtensionPanel } from './managers/extension-panel';
 import { applyNativeMaterial, applyTitleBarOverlay, createMainWindow } from './managers/window-manager';
 import { AiManager } from './ai/ai-manager';
+import { ShieldManager } from './shield/shield-manager';
 import { ChatStore } from './ai/chat-store';
 import { chatToMarkdown, chatToText, exportFileName, type ChatMessage } from '@shared/ai-chat';
 import { PageTools } from './page-tools';
@@ -173,6 +174,7 @@ export class AetherController {
   readonly extensions: ExtensionManager;
   readonly extensionPanel: ExtensionPanel;
   readonly ai: AiManager;
+  readonly shield: ShieldManager;
   readonly chats: ChatStore;
   readonly reader: ReaderManager;
   readonly tabSets: TabSetStore;
@@ -234,6 +236,14 @@ export class AetherController {
       translator: () => this.tr(),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
+    this.shield = new ShieldManager(this.db, this.settings, (counts) => {
+      const byTab: Record<string, number> = {};
+      for (const tab of this.model.tabs) {
+        const id = this.tabs.webContentsOf(tab.id)?.id;
+        if (id !== undefined && counts[id] !== undefined) byTab[tab.id] = counts[id];
+      }
+      this.broadcaster.toUi('shield:counts', byTab);
+    });
     // Tabs writing an AI answer stay awake.
     this.performance.aiBusy = () => this.ai.busyWebContentsIds();
     this.chats = new ChatStore(this.db);
@@ -253,6 +263,7 @@ export class AetherController {
     // The UI (default session) needs aether://media for custom wallpapers.
     installProtocol(session.defaultSession);
     this.sessions.whenCreated((ses) => void this.extensions.loadInto(ses));
+    this.sessions.whenCreated((ses) => this.shield.attach(ses));
     this.restoreSession();
     this.registerIpc();
     this.wireEvents();
@@ -1688,6 +1699,13 @@ export class AetherController {
       if (this.chats.removeFolder(this.profileFor(sender), str(id, 64))) chatsChanged();
     });
     router.handle('sync:status', () => this.sync.status());
+    // The download folder is chosen in the system's own dialog, never typed by a page.
+    router.handle('downloads:chooseFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Download folder'), properties: ['openDirectory', 'createDirectory'] });
+      const folder = result.canceled ? null : (result.filePaths[0] ?? null);
+      if (folder) this.settings.update({ downloads: { directory: folder } });
+      return folder;
+    });
     router.handle('sync:chooseFolder', async () => {
       const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Choose the sync folder'), properties: ['openDirectory', 'createDirectory'] });
       this.pickedSyncFolder = result.canceled ? null : (result.filePaths[0] ?? null);
@@ -1858,6 +1876,36 @@ export class AetherController {
       this.settings.replaceAll(resetBrowserMode(this.settings.get(), oneOf(mode, BROWSER_MODES)));
     });
     router.handle('ai:stopLocal', () => this.ai.cancelLocal());
+
+    router.handle('shield:status', async () => {
+      await this.shield.load();
+      return this.shield.status();
+    });
+    router.handle('shield:tab', (sender, id) => {
+      const tabId = sender.kind === 'internal' ? this.tabIdOf(sender.contents) : id === null ? this.targetTab() : tab(id);
+      const t2 = tabId ? this.model.getTab(tabId) : undefined;
+      return this.shield.tabInfo(tabId ? (this.tabs.webContentsOf(tabId)?.id ?? null) : null, t2?.url ?? '');
+    });
+    router.handle('shield:setSite', (_s, host, mode) => {
+      const h = str(host, 253).toLowerCase();
+      if (!/^[a-z0-9.-]+$/.test(h)) throw new Error('Not a host name');
+      const value = oneOf(mode, ['default', 'off', 'trackers'] as const);
+      const shield = this.settings.get().shield;
+      const sites = { ...shield.sites };
+      // A site setting replaces any for the same site or its subdomains.
+      for (const key of Object.keys(sites)) if (key === h || key.endsWith(`.${h}`)) delete sites[key];
+      if (value !== 'default') sites[h] = value;
+      this.settings.replaceSection('shield', { ...shield, sites });
+    });
+    router.handle('shield:update', async () => {
+      try {
+        return await this.shield.updateLists();
+      } catch (error) {
+        throw new Error(t('The filter lists could not be updated: {error}', { error: error instanceof Error ? error.message : String(error) }), { cause: error });
+      }
+    });
+    router.handle('shield:useBundled', () => this.shield.useBundled());
+    router.handle('shield:resetTotals', () => this.shield.resetTotals());
     router.handle('perf:overview', () => this.performance.overview());
     router.handle('perf:sleepInactive', () => this.performance.sleepInactive());
     router.handle('perf:sleepTab', (_s, id) => this.tabs.sleep(tab(id)));
@@ -2107,6 +2155,7 @@ export class AetherController {
   }
 
   async beforeQuit(): Promise<void> {
+    this.shield.flush();
     if (this.quitting) return;
     this.quitting = true;
     this.saveSession();

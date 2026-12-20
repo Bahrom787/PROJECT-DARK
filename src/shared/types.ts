@@ -296,6 +296,41 @@ export interface SystemLoad {
   cpuPercent: number | null;
 }
 
+/** One request Aether Shield cancelled. */
+export interface ShieldBlocked {
+  host: string;
+  /** The list domain that matched (the request went to it or one of its subdomains). */
+  domain: string;
+  category: 'ads' | 'trackers';
+  /** Chromium's resource type: script, image, xhr, subFrame... */
+  type: string;
+  at: number;
+}
+
+export interface ShieldTabInfo {
+  /** The page's host, empty for pages Shield never acts on (Aether's own, files). */
+  host: string;
+  siteMode: 'off' | 'trackers' | 'default';
+  ads: number;
+  trackers: number;
+  recent: ShieldBlocked[];
+}
+
+export interface ShieldStatus {
+  enabled: boolean;
+  /** The rules are loaded (they load in the background at start). */
+  ready: boolean;
+  rules: number;
+  source: 'bundled' | 'downloaded';
+  updatedAt: number | null;
+  versions: { ads: string | null; trackers: string | null };
+  /** Rules in the lists that Aether does not apply (not whole domains). */
+  skipped: number;
+  totals: { ads: number; trackers: number; since: number };
+  /** Line numbers of the user's own rules that were not understood. */
+  customInvalidLines: number[];
+}
+
 export interface CertificateSummary {
   subject: string;
   issuer: string;

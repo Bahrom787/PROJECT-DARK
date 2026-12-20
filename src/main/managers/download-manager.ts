@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { app, dialog, shell, type BrowserWindow, type DownloadItem, type Session, type WebContents } from 'electron';
+import { app, dialog, Notification, shell, type BrowserWindow, type DownloadItem, type Session, type WebContents } from 'electron';
 import type { DownloadInfo } from '@shared/types';
 import { isExecutableFile, isInsecureDownload } from '@shared/downloads';
 import type { AppDatabase } from '../db/database';
@@ -140,10 +140,28 @@ export class DownloadManager {
       this.scheduleEmit(true);
       const win = this.getWindow();
       if (state === 'completed' && process.platform === 'darwin') app.dock?.downloadFinished(info.savePath);
+      if (state === 'completed') this.notifyDone(info);
       if (win && !win.isDestroyed()) win.setProgressBar(this.overallProgress());
     });
     this.persist(info);
     this.scheduleEmit();
+  }
+
+  /**
+   * Tells the user a download finished: a notice in the window, and a system notification when
+   * Aether is not in front. Clicking the notification shows the file in its folder; the file is
+   * never opened by itself.
+   */
+  private notifyDone(info: DownloadInfo): void {
+    const { t } = mainTranslator(this.settings.get());
+    this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'success', message: t('Downloaded {filename}', { filename: info.filename }) });
+    const win = this.getWindow();
+    if (!this.settings.get().downloads.notify || !Notification.isSupported() || (win && !win.isDestroyed() && win.isFocused())) return;
+    const note = new Notification({ title: t('Download finished'), body: info.filename, silent: true });
+    note.on('click', () => {
+      if (existsSync(info.savePath)) shell.showItemInFolder(info.savePath);
+    });
+    note.show();
   }
 
   private overallProgress(): number {

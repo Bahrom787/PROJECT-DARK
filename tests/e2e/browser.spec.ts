@@ -75,7 +75,7 @@ test('the address bar navigates to internal pages', async () => {
   await address.press('Enter');
   const settings = await tabPage(ctx.app, 'aether://settings');
   await expect(settings.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await settings.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await settings.getByRole('button', { name: 'Mouse & keyboard' }).click();
   await expect(settings.getByText('Command palette', { exact: false }).first()).toBeVisible();
 });
 
