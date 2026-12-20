@@ -74,7 +74,7 @@ test('the AI Benchmark checks answers against a Magnitude connection and keeps p
   });
   await call('tab:create', { url: 'aether://performance/', activate: true });
   const page = await tabPage(ctx.app, 'aether://performance');
-  await expect(page.getByText('AI Benchmark')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI Benchmark' })).toBeVisible();
   const categories = page.getByRole('group', { name: 'Task categories' });
   for (const name of ['Logic', 'Programming', 'Reading comprehension']) await categories.getByLabel(name).uncheck();
   await expect(page.getByRole('group', { name: 'Connections to test' }).getByRole('checkbox')).toBeChecked();

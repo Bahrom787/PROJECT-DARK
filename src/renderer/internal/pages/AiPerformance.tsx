@@ -169,7 +169,7 @@ export function AiPerformanceCenter() {
 
       <Section
         title={t('AI Benchmark')}
-        description={t('The same short tasks with the same settings (temperature 0, up to 1,024 tokens) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.')}
+        description={t('The same short tasks with the same settings (temperature 0, up to 1,024 tokens, no system prompt or sampling settings of the connection) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.')}
       >
         {providers.length === 0 ? <div className="text-sm text-muted">{t('Add a connection in Settings → AI assistant first.')}</div> : null}
         <div className="flex flex-col gap-3 text-sm">

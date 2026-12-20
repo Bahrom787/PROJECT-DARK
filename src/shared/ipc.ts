@@ -5,6 +5,7 @@
 import type { AiActionId } from './ai-actions';
 import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
 import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
+import type { BenchOptions, BenchProgress, BrowserBenchRun } from './browser-benchmark';
 import type { CodeProject } from './code';
 import type { WeatherPlace, WeatherReport } from './weather';
 import type { SyncResult, SyncStatus } from './sync';
@@ -286,6 +287,11 @@ export interface InvokeMap {
   'ai:benchmarkCancel': () => void;
   'ai:benchmarkList': () => BenchmarkRun[];
   'ai:benchmarkDelete': (id: string) => void;
+  /** Starts the browser benchmark; progress arrives as 'bench:progress' events. */
+  'bench:run': (options: BenchOptions) => string;
+  'bench:cancel': () => void;
+  'bench:list': () => BrowserBenchRun[];
+  'bench:delete': (id: string) => void;
   /** AI Studio: reads a folder the user picks in the system dialog (text files only). */
   'code:openFolder': () => CodeProject | null;
   /** Writes one file back into a folder opened in this session; returns the old content. */
@@ -378,7 +384,7 @@ export interface InvokeMap {
   'ext:closePanel': () => void;
 
   'media:pickWallpaper': () => { id: string; type: 'image' | 'video' } | null;
-  'app:info': () => { name: string; version: string; electron: string; chrome: string; node: string; platform: string; arch: string; userData: string };
+  'app:info': () => { name: string; version: string; electron: string; chrome: string; node: string; platform: string; arch: string; userData: string; portable: boolean; portableProblem: 'not-writable' | null };
   'update:status': () => UpdateStatus;
   'update:check': () => UpdateStatus;
   'update:download': () => void;
@@ -400,6 +406,7 @@ export interface EventMap {
   'ai:stream': AiStreamEvent;
   'ai:status': AiConnectionStatus;
   'ai:benchmark': { run: BenchmarkRun; done: number; total: number };
+  'bench:progress': BenchProgress;
   /** Saved chats or folders changed (in any window or page). */
   'chats:changed': true;
   'context:action': ContextAction;
@@ -687,6 +694,10 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ai:benchmarkCancel',
   'ai:benchmarkList',
   'ai:benchmarkDelete',
+  'bench:run',
+  'bench:cancel',
+  'bench:list',
+  'bench:delete',
   'code:openFolder',
   'code:save',
   'code:export',
@@ -759,7 +770,7 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'shield:counts',
 ];
 
-export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'chats:changed'];
+export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'bench:progress', 'chats:changed'];
 
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
@@ -892,6 +903,10 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'ai:benchmarkCancel': ['performance'],
   'ai:benchmarkList': ['performance'],
   'ai:benchmarkDelete': ['performance'],
+  'bench:run': ['performance'],
+  'bench:cancel': ['performance'],
+  'bench:list': ['performance'],
+  'bench:delete': ['performance'],
   'perf:metrics': ['newtab'],
   'perf:system': ['newtab', 'performance'],
   'perf:keepAwake': ['performance'],
@@ -912,7 +927,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
 };
 
 /** Events the extensions panel listens to. */
-export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
+export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'bench:progress' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

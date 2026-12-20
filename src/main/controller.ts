@@ -74,6 +74,8 @@ import { TabSetStore } from './tab-set-store';
 import { parseSpacesExport, type ImportedSpace } from '@shared/spaces';
 import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
 import { ReaderManager } from './reader-manager';
+import { BrowserBenchmark } from './benchmark';
+import { portableState } from './portable';
 import { mainTranslator } from './i18n';
 import type { Translator } from '@shared/i18n';
 import type { Locale } from '@shared/i18n';
@@ -175,6 +177,7 @@ export class AetherController {
   readonly extensionPanel: ExtensionPanel;
   readonly ai: AiManager;
   readonly shield: ShieldManager;
+  readonly benchmark: BrowserBenchmark;
   readonly chats: ChatStore;
   readonly reader: ReaderManager;
   readonly tabSets: TabSetStore;
@@ -243,6 +246,22 @@ export class AetherController {
         if (id !== undefined && counts[id] !== undefined) byTab[tab.id] = counts[id];
       }
       this.broadcaster.toUi('shield:counts', byTab);
+    });
+    this.benchmark = new BrowserBenchmark({
+      db: this.db,
+      version: app.getVersion(),
+      settings: this.settings,
+      tabs: this.tabs,
+      activeTabId: () => this.model.activeTab()?.id ?? null,
+      workspacesWithTabs: () => {
+        const active = this.model.activeWorkspaceId;
+        return [active, ...this.model.workspaces.map((w) => w.id).filter((id) => id !== active)].filter((id) => this.model.tabsOf(id).length > 0);
+      },
+      activateWorkspace: (id) => this.activateWorkspace(id),
+      flushState: () => this.sendState(),
+      ui: () => (this.window && !this.window.isDestroyed() ? this.window.webContents : null),
+      memoryKb: () => this.performance.totalMemoryKb(),
+      startupMs: () => this.performance.startup(),
     });
     // Tabs writing an AI answer stay awake.
     this.performance.aiBusy = () => this.ai.busyWebContentsIds();
@@ -1036,7 +1055,9 @@ export class AetherController {
   private activateWorkspace(id: string): void {
     if (!this.model.workspaces.some((w) => w.id === id)) return;
     this.model.activeWorkspaceId = id;
-    const tabId = this.model.activeTabs[id];
+    // A workspace whose tabs were all opened in the background has no active tab yet: show its
+    // first tab rather than adding an empty one.
+    const tabId = this.model.activeTabs[id] ?? this.model.tabsOf(id)[0]?.id;
     if (tabId) this.tabs.activate(tabId);
     else this.tabs.create({ workspaceId: id });
     this.scheduleState();
@@ -1613,6 +1634,16 @@ export class AetherController {
       });
     });
     router.handle('ai:benchmarkCancel', () => this.ai.cancelBenchmark());
+    router.handle('bench:run', (sender, options) => {
+      const o = (options ?? {}) as unknown as Record<string, unknown>;
+      const contents = sender.contents;
+      return this.benchmark.start({ compareModes: bool(o['compareModes']), endurance: bool(o['endurance']) }, (run, step, done, total) => {
+        if (!contents.isDestroyed()) contents.send('aether-event:bench:progress', { run, step, done, total });
+      });
+    });
+    router.handle('bench:cancel', () => this.benchmark.cancel());
+    router.handle('bench:list', () => this.benchmark.list());
+    router.handle('bench:delete', (_s, id) => this.benchmark.delete(str(id, 64)));
     router.handle('code:openFolder', async () => {
       const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Open a project folder'), properties: ['openDirectory'] });
       const folder = result.filePaths[0];
@@ -1983,6 +2014,8 @@ export class AetherController {
       platform: process.platform,
       arch: process.arch,
       userData: app.getPath('userData'),
+      portable: portableState().portable,
+      portableProblem: portableState().problem,
     }));
   }
 

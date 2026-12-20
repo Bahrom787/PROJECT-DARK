@@ -12,10 +12,11 @@ vi.mock('electron', () => ({
   safeStorage: {
     isEncryptionAvailable: () => true,
     encryptString: (s: string) => Buffer.from(`enc:${[...s].reverse().join('')}`),
-    decryptString: (b: Buffer) => [...b.toString().replace(/^enc:/, '')].reverse().join(''),
+    decryptString: vi.fn((b: Buffer) => [...b.toString().replace(/^enc:/, '')].reverse().join('')),
   },
 }));
 
+const electronMock = (await import('electron')) as unknown as { safeStorage: { decryptString: (b: Buffer) => string } };
 const { AppDatabase } = await import('../../src/main/db/database');
 const { SettingsManager } = await import('../../src/main/managers/settings-manager');
 const { AiManager } = await import('../../src/main/ai/ai-manager');
@@ -41,6 +42,17 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe('API keys are bound to their server', () => {
+  it('treats a key this computer cannot decrypt as missing, so it is asked for again', () => {
+    setProviders(newProviderConfig('openai-1', 'openai', { baseUrl: 'https://api.openai.com/v1' }));
+    const ai = new AiManager(db, settings, broadcaster);
+    // A portable copy carried to another PC: the stored bytes were encrypted for another account.
+    ai.setKey('openai-1', 'sk-secret');
+    const real = vi.mocked(electronMock.safeStorage.decryptString);
+    real.mockImplementationOnce(() => {
+      throw new Error('Error while decrypting the ciphertext provided to safeStorage.decryptString.');
+    });
+    expect(ai.hasKey('openai-1')).toBe(false);
+  });
   it('sends the key only to the address it was saved for', () => {
     setProviders(newProviderConfig('openai-1', 'openai', { baseUrl: 'https://api.openai.com/v1' }));
     const ai = new AiManager(db, settings, broadcaster);

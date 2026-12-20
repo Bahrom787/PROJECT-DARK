@@ -11,6 +11,7 @@ import { Field, Section, Select, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { formatBytes } from './Downloads';
 import { AiPerformanceCenter } from './AiPerformance';
+import { BenchmarkCenter } from './BenchmarkCenter';
 import { BrowserModesSection, MemoryManagerSection } from './Modes';
 import { formatNumber } from '@shared/i18n/format';
 
@@ -210,6 +211,8 @@ export default function Performance() {
       </Section>
 
       <MemoryManagerSection metrics={metrics} onMessage={setMessage} />
+
+      <BenchmarkCenter />
 
       <AiPerformanceCenter />
 

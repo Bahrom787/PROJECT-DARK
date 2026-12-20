@@ -78,6 +78,16 @@ export class PerformanceManager {
     if (this.startupMs === null) this.startupMs = Math.round(process.uptime() * 1000);
   }
 
+  /** Launch until the window was ready, in milliseconds; null before it was. */
+  startup(): number | null {
+    return this.startupMs;
+  }
+
+  /** Working memory of all Aether processes, in kilobytes, as Electron reports it. */
+  totalMemoryKb(): number {
+    return app.getAppMetrics().reduce((sum, m) => sum + m.memory.workingSetSize, 0);
+  }
+
   /** Set by the controller: web contents ids of pages writing an AI answer now. */
   aiBusy: () => Set<number> = () => new Set();
 

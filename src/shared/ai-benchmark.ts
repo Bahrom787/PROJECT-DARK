@@ -75,7 +75,23 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
 
 /** Every benchmark request carries the same instructions and settings. */
 export const BENCHMARK_SYSTEM_PROMPT = 'Solve the task. Keep any working short. End with one line of the form "Answer: <final answer>".';
-export const BENCHMARK_PARAMS = { temperature: 0, maxTokens: 1024 } as const;
+/**
+ * Every value a connection may set for itself is fixed here, so two connections (for example
+ * Magnitude and LM Studio with the same model) answer under exactly the same settings: null means
+ * "not sent", which leaves the server's own default, and the connection's own system prompt,
+ * top P, top K, repeat penalty, stop words, seed and reasoning effort are left out.
+ */
+export const BENCHMARK_PARAMS = {
+  temperature: 0,
+  maxTokens: 1024,
+  topP: null,
+  topK: null,
+  repeatPenalty: null,
+  seed: null,
+  stop: [],
+  reasoningEffort: null,
+  systemPrompt: '',
+} as const;
 
 /** The part of an answer that is checked: the "Answer:" line, or else the last line. */
 export function finalAnswer(text: string): string {

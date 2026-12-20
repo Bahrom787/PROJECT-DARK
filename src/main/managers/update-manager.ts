@@ -9,6 +9,7 @@
  * code signing (macOS refuses unsigned updates).
  */
 import { existsSync } from 'node:fs';
+import { portableState } from '../portable';
 import { join } from 'node:path';
 import { app } from 'electron';
 import electronUpdater from 'electron-updater';
@@ -41,6 +42,8 @@ export class UpdateManager {
   private unavailableReason(): UpdateStatus | null {
     const { t } = this.tr();
     if (!app.isPackaged) return { state: 'unsupported', message: t('Updates work in installed builds, not in development.') };
+    // The portable .exe cannot replace itself: a new version is a new file to download.
+    if (portableState().portable) return { state: 'unsupported', message: t('The portable edition does not update itself. Download the new portable file and replace this one; your data in the "Aether Data" folder stays.') };
     if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) {
       return { state: 'unsupported', message: t('This build has no update feed configured.') };
     }

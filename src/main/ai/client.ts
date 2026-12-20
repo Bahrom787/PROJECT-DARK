@@ -400,7 +400,8 @@ export class AiClient {
       if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
       const messages = withSystemPrompt(
         request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000), ...(m.images?.length ? { images: m.images } : {}) })),
-        provider.params.systemPrompt,
+        // A request may replace the connection's system prompt ('' leaves it out, as the benchmark does).
+        request.params?.systemPrompt ?? provider.params.systemPrompt,
       );
       // Keep within the context the user set, or the one LM Studio says the model was loaded with.
       const loadedContext = this.statuses.get(providerId)?.models.find((m) => m.id === model)?.loadedContext;

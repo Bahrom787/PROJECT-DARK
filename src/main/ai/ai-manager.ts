@@ -102,7 +102,9 @@ export class AiManager {
 
   /** True when a key is saved for this connection's current server (one for another server does not count). */
   hasKey(providerId: string): boolean {
-    return keyMatches(this.stored(providerId), this.provider(providerId)?.baseUrl);
+    // A key this computer cannot decrypt (a portable copy moved to another PC or Windows account,
+    // whose encryption is tied to the user account) counts as missing, so it is asked for again.
+    return this.getKey(providerId) !== null;
   }
 
   removeKey(providerId: string): void {
@@ -287,7 +289,7 @@ export class AiManager {
               { role: 'system', content: BENCHMARK_SYSTEM_PROMPT },
               { role: 'user', content: task.prompt, ...(task.image ? { images: [task.image] } : {}) },
             ],
-            params: { ...BENCHMARK_PARAMS, stream: null },
+            params: { ...BENCHMARK_PARAMS, stop: [], stream: null },
           });
           state.requestId = null;
           if (result.cancelled) break;
