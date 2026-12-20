@@ -61,3 +61,29 @@ Third-party parts Klever lists, with their own licences:
 `Ctrl+Shift+G` is Aether's "Find previous" on Windows and Linux. The task asks for Ctrl+Shift+G for
 Game Mode, so "Find previous" moves to `Shift+F3`, the Windows convention (it keeps
 `Cmd+Shift+G` on macOS, where Game Mode is `Ctrl+Shift+G`, a different key).
+
+## Result (2026-12-20)
+
+Every section of the 2.1 specification was built on top of what 2.0 had, without a second copy
+of an existing system: browser modes extend the performance settings, the Memory Manager extends
+tab sleeping, the Benchmark Center sits beside the AI Performance Center on the same page, and
+the portable build uses the existing electron-builder target.
+
+Bugs found on the way and fixed:
+
+- `.rim { position: relative }` is unlayered CSS and beat Tailwind's `fixed` and `absolute`, so
+  floating glass panels (start page Customize, History menu) were laid out in the page flow.
+- The AI Benchmark sent each connection's own system prompt, top P, top K, repeat penalty, stop
+  words, seed and reasoning effort, so two connections were not compared on equal terms.
+- Opening a workspace whose tabs were all opened in the background added an empty tab.
+- A saved API key that this computer cannot decrypt was reported as saved.
+
+Checks at the end: TypeScript and ESLint clean, 385 unit tests in 40 files and 74 end-to-end
+tests in a real Electron window pass, all on Linux.
+
+Limits that stay: Shield blocks whole domains only and does not use the Public Suffix List;
+VRAM is shown only when the system reports it (it does not on this machine); shortcut conflict
+warnings know the systems' default shortcuts only; a sleeping page can lose its state; the
+portable build and every Windows and macOS path were not run on those systems; easylist.to
+could not be reached from the build machine, so the bundled lists were taken from the EasyList
+GitHub repository.

@@ -58,6 +58,15 @@ in its own chunk that loads only when its page opens.
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Text of PDF pages for the assistant. Bundled into the main process and run there with fonts, XFA and scripts off; only text comes out. |
 | dompurify | 3.5.1 | MPL-2.0 OR Apache-2.0 | Not used directly: monaco-editor depends on it. Forced to 3.5.x with an `overrides` entry because the version monaco pulls in has a known advisory. |
 
+## Aether 2.1: Shield filter data
+
+| Data | Decision | Licence |
+| --- | --- | --- |
+| EasyList, EasyPrivacy | Used. Only whole-domain rules are kept and bundled as `src/main/shield/filters.json` (about 1.2 MB, loaded as a separate chunk when Shield starts). Built by `scripts/build-shield-filters.mjs`; the user can update them from easylist.to in Settings. | GPL v3 or CC BY-SA 3.0, used under **CC BY-SA 3.0** with attribution in the app (Settings → Aether Shield) and in `src/main/shield/NOTICE.md` |
+| Klever Browser (github.com/dlsi13/klever-browser) | Studied for ideas only. Its own code has no licence, so no code, logo, graphics or layout was copied. | None chosen by its author |
+
+No new npm dependency was added in 2.1.
+
 ## Services
 
 | Service | Used for | Terms |

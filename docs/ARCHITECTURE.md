@@ -109,6 +109,30 @@ Saved chats live in the profile's database (`ai/chat-store.ts`); assistant modes
   `postMessage`. Folders are read only after the system dialog and written only inside them.
 - **PDF text** (`main/pdf-text.ts`): pdf.js in the main process, text only.
 
+### Aether 2.1 additions
+
+- **Browser modes** (`shared/browser-modes.ts`): `switchBrowserMode` saves the look and
+  performance settings of the mode being left in `browserModes.saved` and loads the next one;
+  `toggleGaming` goes back to the previous mode. The controller only shows a notice.
+- **Memory Manager** (`shared/memory.ts`): `memoryPolicy` and `planSleep` decide which tabs
+  sleep by time, by the live-tab limit and when the system is low on memory;
+  `PerformanceManager.tick` asks `TabManager.sleep`, which refuses tabs in a call
+  (`TabManager.inCall`), playing, downloading or holding typed text.
+- **Contours** (`shared/contours.ts`): presets resolve to CSS variables per element; elements
+  carry `data-contour` attributes.
+- **Clock and widgets** (`shared/clock.ts`, `shared/widget-panel.ts`, `common/Clock.tsx`,
+  `ui/components/WidgetPanel.tsx`); **Quick Access** (`shared/quick-access.ts`,
+  `ui/components/QuickAccess.tsx`, `quick:open`, http and https addresses only).
+- **Shield** (`main/shield/shield-manager.ts`, `shared/shield-rules.ts`): one
+  `webRequest.onBeforeRequest` per session; whole-domain rules only; main-frame requests and
+  non-internet hosts are never blocked. Counts reach the UI as `shield:counts`.
+- **Benchmark Center** (`main/benchmark.ts`, `shared/browser-benchmark.ts`): runs real steps
+  through `TabManager` and timing scripts of its own in the window (`executeJavaScript` with
+  fixed code, never page text); results in the database (`browser.benchmarks`).
+- **Portable** (`main/portable.ts`): reads `PORTABLE_EXECUTABLE_DIR` (set only by the packaged
+  Windows portable build) before the single-instance lock and moves `userData` to
+  `Aether Data` beside the `.exe`, or keeps AppData when that folder cannot be written.
+
 ## Tabs: typed text and sleeping
 
 `TabManager.unsavedInput` asks the page, in an isolated world, whether a text field or text area

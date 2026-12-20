@@ -160,6 +160,56 @@ and Energy Saver lower these numbers when tabs sleep; they were not on during th
   after 10 minutes at most, unless Memory Saver is set to Never. Battery Saver follows "on
   battery", not a battery percentage, which the main process cannot read.
 
+## Aether 2.1: Benchmark Center (2026-12-20)
+
+`aether://performance` now has a **Benchmark Center** that measures the browser in the app, on
+the user's own computer, and keeps the last 20 runs there. It opens tabs with Aether's start
+page (no network), so the numbers are about Aether and not about a website. Each figure is the
+median of several samples; a step that could not be measured is shown as a dash with the reason.
+
+| Step | How it is measured |
+| --- | --- |
+| Start-up | Process start until the window finished loading |
+| Opening a tab | New tab created until its page finished loading (median of 5) |
+| New tab first paint | The start page's own `first-contentful-paint` |
+| Memory with 5, 10, 20 tabs | All Aether processes (Electron's working set) with the tabs open, and the increase per tab |
+| Switching workspaces | Switch until the window drew two frames (needs a second workspace with a tab) |
+| Animation smoothness | `requestAnimationFrame` times in the window for 3 seconds: frames per second, 95th percentile, frames over 33 ms |
+| Applying a theme | Theme saved until the window changed its colours and drew two frames |
+| Long-run stability (optional) | 40 tabs opened and closed: memory before and after, tab open time at the start and at the end |
+| Mode comparison (optional) | The short set again in Standard, Gaming and Lite Mode; the settings are put back afterwards |
+
+One run on the Linux test machine (Xeon 2.3 GHz, 4 cores, 16 GB, Xvfb, software graphics, so
+effects are Low in every mode):
+
+| Step | Result |
+| --- | --- |
+| Start-up | 327 ms |
+| Opening a tab | 83 ms |
+| New tab first paint | 480 ms |
+| Memory with 5 / 10 / 20 tabs | 1,658 / 2,302 / 3,607 MB in all; 123–128 MB more per start-page tab |
+| Switching workspaces | 62 ms |
+| Animation smoothness | 59 fps, 95% of frames within 16.7 ms, 1 long frame |
+| Applying a theme | 31 ms |
+
+| Mode | Opening a tab | First paint | Frames per second | Long frames | Per tab |
+| --- | --- | --- | --- | --- | --- |
+| Standard | 91 ms | 512 ms | 59.5 | 0 | 124.9 MB |
+| Gaming | 71 ms | 488 ms | 59 | 1 | 126.2 MB |
+| Lite Mode | 84 ms | 488 ms | 59.5 | 0 | 126.7 MB |
+
+Reading: on this machine the three modes are within the noise of each other, because software
+graphics already forces Low effects everywhere. On a computer with a graphics card, Gaming and
+Lite Mode switch off the animated background and blur, which is where they save the most; that
+has not been measured here. Gaming also sleeps background tabs sooner and limits live tabs,
+which the per-tab memory above does not show (the test tabs are opened and closed within
+seconds). The start page paints about 0.4 s after it has loaded: it draws once its settings
+and widgets arrive. That is worth a closer look in a later version.
+
+The AI Benchmark below it sends every connection the same tasks with the same settings and
+leaves out the connection's own system prompt and sampling values, so Magnitude and LM Studio
+running the same model are compared on equal terms.
+
 ## Limits
 
 - No comparison with Chrome, Edge or other browsers has been run.

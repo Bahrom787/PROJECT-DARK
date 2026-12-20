@@ -3,6 +3,63 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [2.1.0] - not released yet
+
+Built in six stages from the Aether 2.1 specification, after studying Klever Browser. Klever's
+own code has no licence, so only ideas were taken; no code, logo, graphics or layout was copied
+(see [docs/AUDIT_2.1.md](docs/AUDIT_2.1.md)). Tested on Linux only.
+
+### Added
+- **Browser modes:** Standard, Gaming, Productivity, Study, Coding and Battery Saver, each with
+  its own look and performance settings that it keeps. `Ctrl+Shift+G` turns Gaming on and off.
+  Gaming lowers effects, puts background tabs to sleep sooner, limits live tabs, shows Aether's
+  own RAM and CPU in the toolbar and offers to stop a local AI answer. It never closes other
+  programs and changes nothing on the sites you open.
+- **Lite Mode:** one switch for no animations, low effects, fewer live tabs and widgets that
+  refresh five times less often.
+- **Memory Manager:** Disabled, Balanced, Aggressive or Custom; a limit on live tabs; site
+  exceptions; "keep awake" per tab; low-memory behaviour. Tabs in a call, playing media,
+  downloading, writing an AI answer or holding typed text are never put to sleep.
+- **Contour Engine** in Aether Studio: presets (None, Soft, Neon, Gradient, Glass, Minimal,
+  Floating, Custom) and settings per element (window, sidebar, address bar, active tab, other
+  tabs, buttons, AI panel, start page, widgets, menus).
+- **Clock & Widget Center:** eight clock faces (analogue, digital, flip, OLED, glass, neon,
+  world, focus) with time zones and 12/24 h; a widget panel (`Ctrl+Alt+W`) with clock,
+  calendar, pomodoro, stopwatch, note, to-do, weather, Aether's RAM and CPU, system memory, AI
+  status and speed. VRAM shows only when the system reports it.
+- **Quick Access:** sites pinned in the sidebar or above the tabs, with groups; open in a tab,
+  a new tab, split view or a workspace. Sites keep their own embedding rules.
+- **Aether Shield:** blocks ad and tracker domains from EasyList and EasyPrivacy (CC BY-SA 3.0,
+  bundled with attribution, updated on request), per-site modes, your own rules, a counter in
+  the address bar. Never blocks the page you open, never changes Chromium's security settings,
+  and does not catch every ad.
+- **Download Center:** categories, a folder picker, a notice when a download finishes that shows
+  the file in its folder and never opens it.
+- **Mouse actions for tabs:** double click, middle click and double click on empty space, with
+  warnings when a shortcut is one Windows, macOS or Linux already uses.
+- **Benchmark Center** (`aether://performance`): start-up, tab open, new tab first paint,
+  memory with 5/10/20 tabs, workspace switch, frame smoothness, theme apply, an optional long
+  run, and a comparison of Standard, Gaming and Lite Mode. Settings it changes are put back.
+- **Portable Edition for Windows:** the portable `.exe` keeps its profile in `Aether Data` next
+  to it. Nothing is built in: no API keys, no models.
+- New built-in theme "Arena (Gaming)".
+
+### Changed
+- "Find previous" is `Shift+F3` on Windows and Linux, because `Ctrl+Shift+G` is now Gaming.
+- The AI Benchmark leaves out each connection's own system prompt and sampling settings (top P,
+  top K, repeat penalty, stop words, seed, reasoning effort), so two connections such as
+  Magnitude and LM Studio get exactly the same requests.
+- "Keyboard shortcuts" in Settings is now "Mouse & keyboard".
+- Version 2.1.0.
+
+### Fixed
+- Floating panels styled with the glass rim (the start page's Customize panel, the History
+  menu, the Shield panel) were pulled into the page flow, because `.rim` set
+  `position: relative` after Tailwind's `fixed` and `absolute`.
+- Opening a workspace whose tabs were all opened in the background added an empty tab.
+- A saved API key that cannot be decrypted (for example in a portable copy on another PC) was
+  shown as saved; it now counts as missing and is asked for again.
+
 ## [2.0.0] - not released yet
 
 Built in nine stages from the Aether 2.0 specification. Problems found on the way are listed in
