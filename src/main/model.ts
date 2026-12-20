@@ -190,9 +190,13 @@ export class BrowserModel {
   activate(tabId: string): TabState | undefined {
     const tab = this.getTab(tabId);
     if (!tab) return undefined;
+    const now = Date.now();
+    // The tab being left was in use until now: its background time starts here.
+    const previous = this.getTab(this.activeTabs[this.activeWorkspaceId] ?? '');
+    if (previous && previous.id !== tab.id) previous.lastActiveAt = now;
     this.activeWorkspaceId = tab.workspaceId;
     this.activeTabs[tab.workspaceId] = tab.id;
-    tab.lastActiveAt = Date.now();
+    tab.lastActiveAt = now;
     const split = this.splitOf(tab.id);
     if (split) split.focusedTabId = tab.id;
     return tab;

@@ -9,7 +9,7 @@
 import { app, net, safeStorage, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { freemem, totalmem } from 'node:os';
-import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiRequestStats, AiSystemInfo } from '@shared/ai';
+import { isLocalBaseUrl, type AiConnectionStatus, type AiDetectedServer, type AiMetrics, type AiRequestStats, type AiSystemInfo } from '@shared/ai';
 import { BENCHMARK_PARAMS, BENCHMARK_SYSTEM_PROMPT, BENCHMARK_TASKS, checkAnswer, finalAnswer, type BenchmarkCategory, type BenchmarkRun } from '@shared/ai-benchmark';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AppDatabase } from '../db/database';
@@ -31,6 +31,8 @@ export class AiManager {
   private readonly client: AiClient;
   /** Who asked for each running request: its answer streams back to that page only. */
   private readonly requesters = new Map<string, WebContents>();
+  /** Connection of each running request. */
+  private readonly requestProviders = new Map<string, string>();
 
   constructor(
     private readonly db: AppDatabase,
@@ -148,6 +150,7 @@ export class AiManager {
   chat(request: AiChatRequest, requester: WebContents): void {
     if (this.requesters.has(request.requestId)) throw new Error('A request with this id is already running');
     this.requesters.set(request.requestId, requester);
+    this.requestProviders.set(request.requestId, request.providerId);
     // A page that closes or reloads mid-answer stops its request.
     const stop = () => this.client.cancel(request.requestId);
     const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
@@ -157,6 +160,7 @@ export class AiManager {
     requester.on('did-start-navigation', navigated);
     void this.client.chat(request).finally(() => {
       this.requesters.delete(request.requestId);
+      this.requestProviders.delete(request.requestId);
       if (!requester.isDestroyed()) {
         requester.off('destroyed', stop);
         requester.off('did-start-navigation', navigated);
@@ -174,6 +178,30 @@ export class AiManager {
     const owner = this.requesters.get(requestId);
     if (requester && owner && owner !== requester) return;
     this.client.cancel(requestId);
+  }
+
+  /** Web contents ids of pages whose AI answer is being written now. */
+  busyWebContentsIds(): Set<number> {
+    const ids = new Set<number>();
+    for (const wc of this.requesters.values()) if (!wc.isDestroyed()) ids.add(wc.id);
+    return ids;
+  }
+
+  /** Requests running now on a server on this computer (LM Studio, Ollama, Magnitude...). */
+  runningLocal(): string[] {
+    return [...this.requestProviders.entries()]
+      .filter(([, providerId]) => {
+        const provider = this.provider(providerId);
+        return provider ? isLocalBaseUrl(provider.baseUrl) : false;
+      })
+      .map(([requestId]) => requestId);
+  }
+
+  /** Stops every local answer being written (the user chose it, for example when Gaming starts). */
+  cancelLocal(): number {
+    const ids = this.runningLocal();
+    for (const id of ids) this.client.cancel(id);
+    return ids.length;
   }
 
   // ---------- measurement history ----------

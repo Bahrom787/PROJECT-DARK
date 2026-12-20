@@ -70,6 +70,7 @@ export type CommandId =
   | 'mode.immersive'
   | 'mode.pure'
   | 'mode.custom'
+  | 'mode.gaming'
   | 'ui.reveal';
 
 /** Command groups, in English; translate where shown with t(category). */
@@ -112,7 +113,7 @@ export const COMMANDS: CommandDefinition[] = [
   { id: 'address.focus', title: msg('Focus address bar'), category: 'Navigation', defaultKey: 'CmdOrCtrl+L' },
   { id: 'find.open', title: msg('Find in page'), category: 'Page', defaultKey: 'CmdOrCtrl+F' },
   { id: 'find.next', title: msg('Find next'), category: 'Page', defaultKey: 'CmdOrCtrl+G' },
-  { id: 'find.previous', title: msg('Find previous'), category: 'Page', defaultKey: 'CmdOrCtrl+Shift+G' },
+  { id: 'find.previous', title: msg('Find previous'), category: 'Page', defaultKey: 'Shift+F3', macKey: 'Cmd+Shift+G' },
   { id: 'zoom.in', title: msg('Zoom in'), category: 'Page', defaultKey: 'CmdOrCtrl+=' },
   { id: 'zoom.out', title: msg('Zoom out'), category: 'Page', defaultKey: 'CmdOrCtrl+-' },
   { id: 'zoom.reset', title: msg('Reset zoom'), category: 'Page', defaultKey: 'CmdOrCtrl+0' },
@@ -150,6 +151,8 @@ export const COMMANDS: CommandDefinition[] = [
   { id: 'mode.pure', title: msg('Pure fullscreen mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+4' },
   { id: 'mode.custom', title: msg('Custom fullscreen mode'), category: 'Fullscreen', defaultKey: 'CmdOrCtrl+Alt+5' },
   { id: 'ui.reveal', title: msg('Reveal hidden interface'), category: 'Fullscreen', defaultKey: 'Alt+Space' },
+  // Ctrl (not Cmd) on macOS too: Cmd+Shift+G is "Find previous" there.
+  { id: 'mode.gaming', title: msg('Gaming mode on or off'), category: 'View', defaultKey: 'Ctrl+Shift+G' },
 ];
 
 export const COMMAND_IDS = COMMANDS.map((c) => c.id);

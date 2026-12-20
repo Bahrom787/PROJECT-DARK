@@ -47,6 +47,8 @@ export interface TabState {
   htmlFullscreen: boolean;
   /** Device emulation for responsive design mode. */
   emulation: Emulation | null;
+  /** The user asked the Memory Manager to keep this tab awake (until it closes). */
+  keepAwake?: boolean;
 }
 
 export interface Emulation {
@@ -280,8 +282,18 @@ export interface PerfOverview {
   background: { playing: number; downloads: number };
   /** Minutes before an unused tab sleeps (0: never). */
   sleepAfterMinutes: number;
+  /** The most background tabs the Memory Manager keeps awake (0: no limit). */
+  maxLiveTabs?: number;
   /** Diagnostics: per-tab state kept for tabs that no longer exist (should stay 0). */
   leakedTabState: number;
+}
+
+/** The whole computer's memory (kilobytes) and processor use since the previous reading. */
+export interface SystemLoad {
+  totalKb: number;
+  freeKb: number;
+  /** null for the first reading, which has nothing to compare with. */
+  cpuPercent: number | null;
 }
 
 export interface CertificateSummary {
@@ -391,6 +403,8 @@ export interface AppNotice {
   id: string;
   kind: 'info' | 'success' | 'warning' | 'error';
   message: string;
+  /** A button on the notice; it runs only when the user presses it. */
+  action?: { id: 'stop-local-ai'; label: string };
 }
 
 /** Where a check for a new version of Aether stands. */

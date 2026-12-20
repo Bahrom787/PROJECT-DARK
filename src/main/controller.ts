@@ -37,6 +37,7 @@ import {
   type ParsedBackup,
 } from '@shared/backup';
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
+import { BROWSER_MODE_INFO, BROWSER_MODES, resetBrowserMode, switchBrowserMode, toggleGaming, type BrowserMode } from '@shared/browser-modes';
 import { NEW_TAB_URL, buildSearchUrl, hostOf, isAllowedTabUrl, normalizeInput } from '@shared/url';
 import { fuzzyMatch } from '@shared/fuzzy';
 import { AppDatabase } from './db/database';
@@ -136,6 +137,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'mode.immersive',
   'mode.pure',
   'mode.custom',
+  'mode.gaming',
   'ui.reveal',
 ]);
 
@@ -231,6 +233,8 @@ export class AetherController {
       translator: () => this.tr(),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
+    // Tabs writing an AI answer stay awake.
+    this.performance.aiBusy = () => this.ai.busyWebContentsIds();
     this.chats = new ChatStore(this.db);
     this.reader = new ReaderManager(this.db, () => this.tr());
     this.tabSets = new TabSetStore(this.db, () => this.tr());
@@ -702,6 +706,9 @@ export class AetherController {
       case 'ui.reveal':
         this.fullscreen.toggleReveal();
         break;
+      case 'mode.gaming':
+        this.setBrowserMode('toggle-gaming');
+        break;
       default: {
         const match = /^tab\.select(\d)$/.exec(id);
         if (match) {
@@ -710,6 +717,34 @@ export class AetherController {
         }
       }
     }
+  }
+
+  /**
+   * Switches the browser mode (Standard, Gaming...): the current look and performance settings
+   * are kept for the mode being left and the new mode's own are loaded. Entering Gaming offers
+   * to stop local AI answers being written; nothing is stopped without the user's click.
+   */
+  setBrowserMode(target: BrowserMode | 'toggle-gaming'): void {
+    const before = this.settings.get();
+    const next = target === 'toggle-gaming' ? toggleGaming(before) : switchBrowserMode(before, target);
+    if (next === before) return;
+    this.settings.replaceAll(next);
+    const { t } = this.tr();
+    const active = next.browserModes.active;
+    const running = active === 'gaming' && next.browserModes.offerStopAi ? this.ai.runningLocal().length : 0;
+    this.broadcaster.toUi(
+      'notice',
+      running > 0
+        ? {
+            id: randomUUID(),
+            kind: 'warning',
+            message: t('Gaming is on. A local AI model is still writing an answer and uses the processor and graphics memory.'),
+            action: { id: 'stop-local-ai', label: t('Stop the answer') },
+          }
+        : { id: randomUUID(), kind: 'info', message: t('{mode} mode is on', { mode: t(BROWSER_MODE_INFO[active].title) }) },
+    );
+    // Limits of the new mode apply now rather than at the next timer check.
+    setTimeout(() => void this.performance.tick(), 500);
   }
 
   private setMode(mode: UiMode, presetId?: string): void {
@@ -1752,6 +1787,13 @@ export class AetherController {
     });
 
     router.handle('perf:metrics', () => this.performance.metrics());
+    router.handle('perf:system', () => this.performance.systemLoad());
+    router.handle('perf:keepAwake', (_s, id, keep) => this.tabs.setKeepAwake(tab(id), bool(keep)));
+    router.handle('mode:set', (_s, mode) => this.setBrowserMode(oneOf(mode, BROWSER_MODES)));
+    router.handle('mode:reset', (_s, mode) => {
+      this.settings.replaceAll(resetBrowserMode(this.settings.get(), oneOf(mode, BROWSER_MODES)));
+    });
+    router.handle('ai:stopLocal', () => this.ai.cancelLocal());
     router.handle('perf:overview', () => this.performance.overview());
     router.handle('perf:sleepInactive', () => this.performance.sleepInactive());
     router.handle('perf:sleepTab', (_s, id) => this.tabs.sleep(tab(id)));

@@ -11,6 +11,7 @@ import type { SyncResult, SyncStatus } from './sync';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
+import type { BrowserMode } from './browser-modes';
 import type { ReaderArticle, ReaderArticleSummary } from './reader';
 import type { BackupPartId, BackupPreview, BackupRestoreResult } from './backup';
 import type { AiParams, Settings, SettingsPatch } from './settings';
@@ -37,6 +38,7 @@ import type {
   PerfOverview,
   ProcessMetric,
   Rect,
+  SystemLoad,
   SplitMode,
   SplitLayout,
   SuggestionItem,
@@ -316,6 +318,16 @@ export interface InvokeMap {
   'reader:ask': (id: string, action: AiActionId) => void;
 
   'perf:metrics': () => ProcessMetric[];
+  /** The whole computer's memory and processor use (not only Aether's). */
+  'perf:system': () => SystemLoad;
+  /** Keeps a tab awake until it closes, or lets the Memory Manager put it to sleep again. */
+  'perf:keepAwake': (tabId: TabId, keep: boolean) => void;
+  /** Switches the browser mode (src/shared/browser-modes.ts). */
+  'mode:set': (mode: BrowserMode) => void;
+  /** Forgets a mode's own settings; the active mode loads its starting values again. */
+  'mode:reset': (mode: BrowserMode) => void;
+  /** Stops every AI answer being written by a server on this computer; returns how many. */
+  'ai:stopLocal': () => number;
   'perf:overview': () => PerfOverview;
   /** Puts every tab that can sleep safely to sleep now; returns their ids. */
   'perf:sleepInactive': () => TabId[];
@@ -520,6 +532,9 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'tabs:searchText',
   'media:control',
   'perf:metrics',
+  'perf:system',
+  'mode:set',
+  'ai:stopLocal',
   'ext:list',
   'ext:load',
   'ext:remove',
@@ -666,6 +681,10 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'reader:delete',
   'reader:ask',
   'perf:metrics',
+  'perf:system',
+  'perf:keepAwake',
+  'mode:set',
+  'mode:reset',
   'perf:overview',
   'perf:sleepInactive',
   'perf:sleepTab',
@@ -838,6 +857,10 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'ai:benchmarkList': ['performance'],
   'ai:benchmarkDelete': ['performance'],
   'perf:metrics': ['newtab'],
+  'perf:system': ['newtab', 'performance'],
+  'perf:keepAwake': ['performance'],
+  'mode:set': ['settings', 'performance', 'studio'],
+  'mode:reset': ['settings', 'studio'],
   'ext:list': ['extensions'],
   'media:pickWallpaper': ['newtab', 'studio'],
   'app:info': ['about'],
