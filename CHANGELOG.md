@@ -7,7 +7,9 @@ All notable changes to Aether Browser are listed here. The format follows
 
 Built in six stages from the Aether 2.1 specification, after studying Klever Browser. Klever's
 own code has no licence, so only ideas were taken; no code, logo, graphics or layout was copied
-(see [docs/AUDIT_2.1.md](docs/AUDIT_2.1.md)). Tested on Linux only.
+(see [docs/AUDIT_2.1.md](docs/AUDIT_2.1.md)). The app was run and the end-to-end tests pass on
+Linux. On Windows and macOS the unit tests pass in CI and the installers build there with the
+Electron fuses checked, but the app has not been run on a Windows or Mac desktop yet.
 
 ### Added
 - **Browser modes:** Standard, Gaming, Productivity, Study, Coding and Battery Saver, each with
@@ -59,6 +61,15 @@ own code has no licence, so only ideas were taken; no code, logo, graphics or la
 - Opening a workspace whose tabs were all opened in the background added an empty tab.
 - A saved API key that cannot be decrypted (for example in a portable copy on another PC) was
   shown as saved; it now counts as missing and is asked for again.
+
+### Development
+- The portable data folder is joined with Windows path rules, so its unit test gives the same
+  result on Linux, macOS and Windows (it failed on the Windows CI runner).
+- The AI Studio end-to-end test clicks the preview's button only after the frame has finished
+  loading; before, a click could land before `app.js` had attached its listener.
+- CI keeps the built apps for 7 days instead of 14. Pull requests still build the apps and check
+  their fuses but no longer upload them, because the same code is built again on `main` after
+  the merge. Changes to Markdown and `docs/` only start no CI run.
 
 ## [2.0.0] - not released yet
 
