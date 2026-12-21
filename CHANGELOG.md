@@ -70,6 +70,11 @@ Electron fuses checked, but the app has not been run on a Windows or Mac desktop
 - CI keeps the built apps for 7 days instead of 14. Pull requests still build the apps and check
   their fuses but no longer upload them, because the same code is built again on `main` after
   the merge. Changes to Markdown and `docs/` only start no CI run.
+- The Release workflow attaches the installers straight to a draft pre-release instead of
+  passing them through Actions artifacts, writes their SHA-256, checks that the macOS disk
+  images open, then downloads every file again and checks it against `SHA256SUMS.txt`.
+- New guides in Russian: code signing for Windows and macOS (`docs/CODE_SIGNING.ru.md`) and a
+  manual test checklist (`docs/MANUAL_TEST_CHECKLIST.ru.md`).
 
 ## [2.0.0] - not released yet
 
