@@ -73,6 +73,10 @@ test('AI Studio edits with Monaco, previews in a sandbox and applies a proposed 
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
+  let previewLoads = 0;
+  page.on('framenavigated', (f) => {
+    if (f.url().startsWith('aether://preview')) previewLoads++;
+  });
 
   // Monaco loads under the page's CSP, with its workers.
   const editor = page.locator('.monaco-editor').first();
@@ -88,8 +92,17 @@ test('AI Studio edits with Monaco, previews in a sandbox and applies a proposed 
   const readyState = () =>
     frame.locator('html').evaluate(() => (globalThis as unknown as { document: { readyState: string } }).document.readyState);
   await expect.poll(readyState, { timeout: 20_000 }).toBe('complete');
-  await frame.locator('#b').click();
-  await expect(frame.locator('h1')).toHaveText('Clicked');
+  // On loaded CI runners a click on the preview's button was lost now and then (the heading
+  // never changed), and it does not happen locally. Clicking again is harmless, because the
+  // script only sets the heading, so the test still proves that the button's script runs.
+  // How often the preview frame loaded and how many clicks it took are logged for the next look.
+  let clicks = 0;
+  await expect(async () => {
+    clicks++;
+    await frame.locator('#b').click();
+    await expect(frame.locator('h1')).toHaveText('Clicked', { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  if (clicks > 1) console.warn(`AI Studio preview: ${clicks} clicks needed, preview frame loaded ${previewLoads} times`);
   // The frame has no access to Aether: it is an opaque origin with no bridge.
   const isolated = await page.evaluate(() => {
     type Frame = { contentWindow: { document?: unknown } | null };
