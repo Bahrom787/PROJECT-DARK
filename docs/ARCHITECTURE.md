@@ -90,6 +90,48 @@ text, images are not loaded, and only http(s) links open, after a click.
 Saved chats live in the profile's database (`ai/chat-store.ts`); assistant modes are in
 `shared/ai-modes.ts`.
 
+### Aether 2.0 additions
+
+- **Providers** (`ai/providers.ts`): Magnitude adds `/inference/v1` and reads model details
+  (context length, input modalities, reasoning efforts) and llama.cpp-style `timings` from
+  stream chunks; `ai/errors.ts` maps its error codes (`memory_shortage`, `device_lost`,
+  `model_not_installed`). `AiClient` reports prompt and generation speed separately.
+- **Modes** (`shared/ai-modes.ts`): `resolveModeRequest` picks a mode's own connection, model and
+  values; `ai.modeSettings` stores them.
+- **Benchmark** (`shared/ai-benchmark.ts`, `AiManager.runBenchmark`): 12 tasks with checked
+  answers; results and the answer history are kept in the database (`ai.benchmarks`, `ai.history`).
+- **Math Tutor** (`shared/math/engine.ts`, `shared/math/tutor.ts`, `pages/Math.tsx`): the model
+  explains; the engine (math.js with `import`, `evaluate`, `parse`, `compile` and similar
+  disabled inside expressions) checks. Nothing the model writes is run as code.
+- **AI Studio** (`pages/Code.tsx`, `pages/code/*`, `main/code-projects.ts`): Monaco with its
+  workers; the preview is `aether://preview`, a document with its own CSP (`sandbox
+  allow-scripts`, no network, `frame-ancestors aether://code`) that receives the HTML by
+  `postMessage`. Folders are read only after the system dialog and written only inside them.
+- **PDF text** (`main/pdf-text.ts`): pdf.js in the main process, text only.
+
+## Tabs: typed text and sleeping
+
+`TabManager.unsavedInput` asks the page, in an isolated world, whether a text field or text area
+holds text that differs from what the page put there (password fields are never read), or
+whether something editable was typed into. Only true or false leaves the page. `sleepBlocker`
+lists the reasons a tab stays awake (visible, playing, downloading, DevTools); `sleep` resolves
+only when the page really closed. Closing a tab, the window, quitting and removing a workspace
+ask first when such text is there (`confirmDiscard`, `AetherController.confirmCloseUnsaved`).
+
+## Workspaces
+
+A `Workspace` may carry its own `aiProviderId`, `aiMode`, `startPage` and `tabLayout`
+(`cleanWorkspace` checks them on restore). Internal pages learn their own tab with
+`page:ownTab`, so a background tab uses its own workspace's theme and AI choice.
+
+## Sync
+
+`shared/sync.ts` holds the rules (pure functions), `main/sync/crypto.ts` the encryption (scrypt,
+AES-256-GCM with the device id as authenticated data) and `main/sync/sync-manager.ts` the
+exchange through the folder, with everything outside the folder behind a `SyncHost` interface.
+Settings, themes, AI modes, shortcuts and bookmarks reuse the backup format and its checks
+(`createBackup`, `parseBackup`, `applySettingsParts`). See [SYNC.md](SYNC.md).
+
 ## Translations
 
 `shared/i18n` holds the dictionaries (`ru/`, `uz/`, split by area: common, settings, ui, ai,

@@ -2,6 +2,7 @@
  * Settings page. Every control writes through the validated settings store in the main
  * process, so changes apply to all windows and pages at once.
  */
+import { ProviderIcon } from '@common/chat/ProviderIcon';
 import {
   Archive,
   Bot,
@@ -12,6 +13,7 @@ import {
   Monitor,
   Palette,
   Puzzle,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -24,12 +26,13 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AI_PROVIDER_KINDS, KEY_OPTIONAL, KEY_REQUIRED, modelLabel, newProviderConfig, type AiConnectionStatus, type AiDetectedServer } from '@shared/ai';
 import { NetworkNote, StartServerSteps, StatusDot, statusText } from '@common/ai-status';
-import { COMMANDS, acceleratorFromInput, formatAccelerator, type CommandId } from '@shared/commands';
+import { COMMANDS, acceleratorFromInput, formatAccelerator, sameAccelerator, type CommandId } from '@shared/commands';
 import { UI_MODES, type FullscreenPreset } from '@shared/fullscreen';
 import { effectiveKeybindings, type AiProviderConfig, type AiProviderKind } from '@shared/settings';
 import { SPACE_TEMPLATES } from '@shared/spaces';
-import { BUILT_IN_THEMES, themeLabel } from '@shared/themes';
-import type { PermissionDecision, PermissionRecord, TabSet } from '@shared/types';
+import { BUILT_IN_THEMES, themeLabel, themeAppearance } from '@shared/themes';
+import type { PermissionDecision, PermissionRecord, TabSet, Workspace } from '@shared/types';
+import { allModes } from '@shared/ai-modes';
 import { SEARCH_ENGINES } from '@shared/url';
 import { call, on, platform } from '@common/api';
 import { WORKSPACE_ICONS, NamedIcon } from '@common/Icon';
@@ -38,7 +41,8 @@ import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
-import { AiModesSettings, ModelParameters } from './AiOptions';
+import { SyncSettings } from './SyncSettings';
+import { AiModesSettings, ModeConnectionsSettings, ModelParameters } from './AiOptions';
 import { formatDate, formatDateTime, formatNumber } from '@shared/i18n/format';
 import { BACKUP_PARTS, type BackupPartId, type BackupPreview, type BackupRestoreResult } from '@shared/backup';
 
@@ -51,6 +55,7 @@ const SECTIONS = [
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
   { id: 'shortcuts', title: msg('Keyboard shortcuts'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
+  { id: 'sync', title: msg('Sync'), icon: RefreshCw },
   { id: 'backup', title: msg('Backup, import & reset'), icon: Upload },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
@@ -112,7 +117,7 @@ function General() {
             <button
               key={theme.id}
               className={`ae-btn ${settings.appearance.themeId === theme.id ? 'primary' : 'subtle'}`}
-              onClick={() => void update({ appearance: { themeId: theme.id } })}
+              onClick={() => void update({ appearance: themeAppearance(theme) })}
             >
               <span className="w-3 h-3 rounded-full" style={{ background: theme.dark.accent }} /> {themeLabel(theme, t)}
             </button>
@@ -384,7 +389,7 @@ function Workspaces() {
               value=""
               onChange={(e) => {
                 const template = SPACE_TEMPLATES.find((x) => x.id === e.target.value);
-                if (template) void run(call('workspace:create', { name: t(template.name), icon: template.icon, color: template.color }));
+                if (template) void run(call('workspace:create', { name: t(template.name), icon: template.icon, color: template.color, aiMode: template.aiMode }));
               }}
             >
               <option value="">{t('Add from template…')}</option>
@@ -432,6 +437,7 @@ function Workspaces() {
                 ))}
               </select>
               <span className="text-xs text-muted">{tp(snapshot.tabs.filter((tab) => tab.workspaceId === w.id).length, '{n} tab', '{n} tabs')}</span>
+              <WorkspaceChoices workspace={w} run={run} />
               <button className="ae-icon-btn ml-auto" title={t('Save these tabs as a set')} aria-label={t('Save tabs of {name}', { name: w.name })} onClick={() => void run(call('spaces:saveTabs', w.id).then(() => setSetsVersion((v) => v + 1)))}>
                 <Save />
               </button>
@@ -768,7 +774,7 @@ function AiSettings() {
         {error ? <div className="text-sm text-[var(--ae-danger)] mb-2">{error}</div> : null}
         {detected ? (
           <div className="text-sm py-2 flex flex-col gap-1.5">
-            {detected.length === 0 ? <span className="text-muted">{t('No LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.')}</span> : null}
+            {detected.length === 0 ? <span className="text-muted">{t('No Magnitude, LM Studio, Ollama or llama.cpp server answered on this computer’s usual ports.')}</span> : null}
             {detected.map((d) => {
               const known = ai.providers.some((p) => p.baseUrl.replace(/\/+$/, '') === d.baseUrl);
               return (
@@ -790,6 +796,7 @@ function AiSettings() {
             <div className="flex items-center gap-2">
               <input type="radio" name="active-provider" checked={ai.activeProviderId === p.id} onChange={() => void save(ai.providers, p.id)} aria-label={t('Use this provider')} />
               <input className="ae-input !w-48" defaultValue={p.name} onBlur={(e) => void save(ai.providers.map((x) => (x.id === p.id ? { ...x, name: e.target.value.trim() || x.name } : x)))} />
+              <ProviderIcon kind={p.kind} />
               <span className="text-xs text-muted">{t(AI_PROVIDER_KINDS.find((k) => k.kind === p.kind)?.name ?? p.kind)}</span>
               <button
                 className="ae-icon-btn ml-auto"
@@ -903,6 +910,7 @@ function AiSettings() {
         ))}
       </Section>
       <AiModesSettings />
+      <ModeConnectionsSettings />
     </>
   );
 }
@@ -953,7 +961,7 @@ function Shortcuts() {
   const { t } = useT();
   const effective = useMemo(() => (settings ? effectiveKeybindings(settings, platform) : null), [settings]);
   if (!settings || !effective) return null;
-  const conflicts = (id: CommandId, accel: string | null) => (accel ? COMMANDS.filter((c) => c.id !== id && effective[c.id] === accel).map((c) => t(c.title)) : []);
+  const conflicts = (id: CommandId, accel: string | null) => (accel ? COMMANDS.filter((c) => c.id !== id && sameAccelerator(effective[c.id] ?? null, accel, platform)).map((c) => t(c.title)) : []);
   const set = (id: CommandId, accel: string | null) => void replace('keybindings', { ...settings.keybindings, [id]: accel });
   const categories = [...new Set(COMMANDS.map((c) => c.category))];
   return (
@@ -1310,6 +1318,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   ai: AiSettings,
   shortcuts: Shortcuts,
   developer: Developer,
+  sync: SyncSettings,
   backup: Backup,
 };
 
@@ -1355,6 +1364,56 @@ export default function Settings() {
       <div className="min-w-0">
         <View />
       </div>
+    </div>
+  );
+}
+
+/** A workspace's own AI connection and mode, new-tab page and tab layout (each optional). */
+function WorkspaceChoices({ workspace: w, run }: { workspace: Workspace; run: (p: Promise<unknown>) => Promise<unknown> }) {
+  const settings = useCore((s) => s.settings);
+  const { t } = useT();
+  if (!settings) return null;
+  const modes = allModes(settings.ai.customModes);
+  const update = (patch: Partial<Workspace>) => void run(call('workspace:update', w.id, patch));
+  return (
+    <div className="basis-full flex flex-wrap items-center gap-2 pl-8 text-sm">
+      <select className="ae-input !w-44" value={w.aiProviderId ?? ''} onChange={(e) => update({ aiProviderId: e.target.value || null })} aria-label={t('AI connection in this workspace')}>
+        <option value="">{t('AI: the connection from Settings')}</option>
+        {settings.ai.providers.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+      <select className="ae-input !w-40" value={w.aiMode ?? ''} onChange={(e) => update({ aiMode: e.target.value || null })} aria-label={t('AI mode in this workspace')}>
+        <option value="">{t('AI: the default mode')}</option>
+        {modes.map((m) => (
+          <option key={m.id} value={m.id}>
+            {t(m.name)}
+          </option>
+        ))}
+      </select>
+      <select className="ae-input !w-40" value={w.tabLayout ?? ''} onChange={(e) => update({ tabLayout: (e.target.value || null) as Workspace['tabLayout'] })} aria-label={t('Tab layout in this workspace')}>
+        <option value="">{t('Tabs: as in Aether Studio')}</option>
+        <option value="top">{t('Tabs on top')}</option>
+        <option value="bottom">{t('Tabs at the bottom')}</option>
+        <option value="left">{t('Tabs on the left')}</option>
+        <option value="right">{t('Tabs on the right')}</option>
+        <option value="icons">{t('Icons only')}</option>
+        <option value="floating">{t('Floating panels')}</option>
+      </select>
+      <input
+        key={w.startPage ?? ''}
+        className="ae-input !w-56"
+        defaultValue={w.startPage ?? ''}
+        placeholder={t('New tab opens: start page')}
+        aria-label={t('Page a new tab opens in this workspace')}
+        maxLength={2048}
+        onBlur={(e) => {
+          const value = e.target.value.trim();
+          if (value !== (w.startPage ?? '')) update({ startPage: value || null });
+        }}
+      />
     </div>
   );
 }

@@ -3,13 +3,17 @@
  * handlers and the renderer-side client. Preload scripts only forward channels listed here.
  */
 import type { AiActionId } from './ai-actions';
-import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats } from './ai';
+import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
+import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
+import type { CodeProject } from './code';
+import type { WeatherPlace, WeatherReport } from './weather';
+import type { SyncResult, SyncStatus } from './sync';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
 import type { ReaderArticle, ReaderArticleSummary } from './reader';
 import type { BackupPartId, BackupPreview, BackupRestoreResult } from './backup';
-import type { Settings, SettingsPatch } from './settings';
+import type { AiParams, Settings, SettingsPatch } from './settings';
 import type { TabTextMatch } from './tab-search';
 import type {
   A11yIssue,
@@ -56,6 +60,8 @@ export interface CreateTabOptions {
 export interface AiChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  /** Pictures for models that accept images, as data: URLs (see shared/ai-images.ts). */
+  images?: string[];
 }
 
 export interface AiChatRequest {
@@ -64,6 +70,10 @@ export interface AiChatRequest {
   messages: AiChatMessage[];
   /** The mode's temperature; overrides the connection's for this request. */
   temperature?: number | null;
+  /** The mode's model on this connection; empty or missing uses the connection's model. */
+  model?: string;
+  /** The mode's sampling values; they replace the connection's for this request. */
+  params?: Partial<AiParams>;
 }
 
 export type AiStreamEvent =
@@ -139,6 +149,8 @@ export interface InvokeMap {
 
   'workspace:create': (data: Partial<Omit<Workspace, 'id' | 'order'>>) => string;
   'workspace:update': (id: string, patch: Partial<Omit<Workspace, 'id'>>) => void;
+  /** Only the AI connection and mode of a workspace, for chats (the other fields need Settings). */
+  'workspace:setAi': (id: string, patch: { aiProviderId?: string | null; aiMode?: string | null }) => void;
   'spaces:list': (query: string) => TabSet[];
   'spaces:saveTabs': (workspaceId: string) => string;
   'spaces:archive': (workspaceId: string) => string;
@@ -222,6 +234,21 @@ export interface InvokeMap {
   'ai:listModels': (providerId: string) => string[];
   'ai:chat': (request: AiChatRequest) => void;
   'ai:cancel': (requestId: string) => void;
+  /** Sync through a shared folder (Settings → Sync). */
+  'sync:status': () => SyncStatus;
+  /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
+  'sync:chooseFolder': () => string | null;
+  'sync:setup': (passphrase: string, deviceName: string) => SyncResult;
+  'sync:now': () => SyncResult;
+  'sync:setIncludeChats': (include: boolean) => void;
+  'sync:disconnect': () => void;
+  'sync:remoteTabs': () => { device: string; tabs: { title: string; url: string; workspace: string }[] }[];
+  /** Places that match what the user typed, for the weather widget (Open-Meteo geocoding). */
+  'weather:search': (query: string) => WeatherPlace[];
+  /** Weather now at the widget's place, or null when no place is chosen. */
+  'weather:get': () => WeatherReport | null;
+  /** The tab that shows the asking internal page, or null outside a tab (for its workspace theme). */
+  'page:ownTab': () => TabId | null;
   'ai:pageContent': (tabId: TabId) => { title: string; url: string; text: string; truncated: boolean };
   'ai:encryptionAvailable': () => boolean;
   'ai:check': (providerId: string) => AiConnectionStatus;
@@ -229,6 +256,21 @@ export interface InvokeMap {
   'ai:watch': (providerId: string | null) => void;
   'ai:detectLocal': () => AiDetectedServer[];
   'ai:metrics': () => AiMetrics;
+  /** Figures of earlier requests on this computer (no message text). */
+  'ai:history': () => AiRequestStats[];
+  'ai:clearHistory': () => void;
+  'ai:system': () => AiSystemInfo;
+  /** Starts the AI benchmark on these connections; progress arrives as 'ai:benchmark' events. */
+  'ai:benchmarkRun': (providerIds: string[], categories: BenchmarkCategory[]) => string;
+  'ai:benchmarkCancel': () => void;
+  'ai:benchmarkList': () => BenchmarkRun[];
+  'ai:benchmarkDelete': (id: string) => void;
+  /** AI Studio: reads a folder the user picks in the system dialog (text files only). */
+  'code:openFolder': () => CodeProject | null;
+  /** Writes one file back into a folder opened in this session; returns the old content. */
+  'code:save': (projectId: string, path: string, content: string) => { previous: string | null };
+  'code:export': (name: string, content: string) => boolean;
+  'code:close': (projectId: string) => void;
 
   'chats:list': (query: string) => { chats: ChatSummary[]; folders: ChatFolder[] };
   'chats:get': (id: string) => Chat | null;
@@ -326,6 +368,7 @@ export interface EventMap {
   'download:started': DownloadInfo;
   'ai:stream': AiStreamEvent;
   'ai:status': AiConnectionStatus;
+  'ai:benchmark': { run: BenchmarkRun; done: number; total: number };
   /** Saved chats or folders changed (in any window or page). */
   'chats:changed': true;
   'context:action': ContextAction;
@@ -347,6 +390,8 @@ export type EventChannel = keyof EventMap;
 
 /** Channels the privileged browser UI may call. */
 export const UI_CHANNELS: readonly InvokeChannel[] = [
+  'workspace:setAi',
+  'page:ownTab',
   'state:get',
   'settings:get',
   'settings:update',
@@ -504,6 +549,17 @@ export const PANEL_CHANNELS: readonly InvokeChannel[] = [
  */
 
 export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
+  'sync:status',
+  'sync:chooseFolder',
+  'sync:setup',
+  'sync:now',
+  'sync:setIncludeChats',
+  'sync:disconnect',
+  'sync:remoteTabs',
+  'weather:search',
+  'weather:get',
+  'workspace:setAi',
+  'page:ownTab',
   'state:get',
   'settings:get',
   'settings:update',
@@ -580,6 +636,17 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ai:watch',
   'ai:detectLocal',
   'ai:metrics',
+  'ai:history',
+  'ai:clearHistory',
+  'ai:system',
+  'ai:benchmarkRun',
+  'ai:benchmarkCancel',
+  'ai:benchmarkList',
+  'ai:benchmarkDelete',
+  'code:openFolder',
+  'code:save',
+  'code:export',
+  'code:close',
   'ai:chat',
   'ai:cancel',
   'ai:pageContent',
@@ -638,7 +705,7 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'ext:showPanel',
 ];
 
-export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'chats:changed'];
+export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'chats:changed'];
 
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
@@ -648,8 +715,12 @@ export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'd
  * are shared by every internal page.
  */
 export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]>> = {
-  'ai:chat': ['ai'],
-  'ai:cancel': ['ai'],
+  'ai:chat': ['ai', 'math', 'code'],
+  'ai:cancel': ['ai', 'math', 'code'],
+  'code:openFolder': ['code'],
+  'code:save': ['code'],
+  'code:export': ['code'],
+  'code:close': ['code'],
   'ai:pageContent': ['ai'],
   'chats:list': ['ai'],
   'chats:get': ['ai'],
@@ -708,10 +779,21 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'settings:importAppearance': ['studio'],
   'settings:exportToFile': ['settings'],
   'settings:importFromFile': ['settings'],
-  'tab:create': ['ai', 'bookmarks', 'history', 'newtab', 'reader'],
+  'tab:create': ['ai', 'bookmarks', 'history', 'newtab', 'reader', 'settings'],
   'tab:navigate': ['bookmarks', 'history', 'newtab', 'reader'],
   'workspace:create': ['settings'],
   'workspace:update': ['settings'],
+  'workspace:setAi': ['ai', 'settings'],
+  'weather:search': ['newtab'],
+  'sync:status': ['settings'],
+  'sync:chooseFolder': ['settings'],
+  'sync:setup': ['settings'],
+  'sync:now': ['settings'],
+  'sync:setIncludeChats': ['settings'],
+  'sync:disconnect': ['settings'],
+  'sync:remoteTabs': ['settings'],
+
+  'weather:get': ['newtab'],
   'workspace:remove': ['settings'],
   'profile:create': ['settings'],
   'profile:rename': ['settings'],
@@ -743,11 +825,18 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'site:clearCache': ['settings'],
   'ai:listModels': ['ai', 'settings'],
   'ai:encryptionAvailable': ['ai', 'settings'],
-  'ai:check': ['ai', 'newtab', 'settings'],
-  'ai:status': ['ai', 'newtab'],
+  'ai:check': ['ai', 'newtab', 'settings', 'performance'],
+  'ai:status': ['ai', 'newtab', 'performance'],
   'ai:watch': ['ai'],
   'ai:detectLocal': ['ai', 'settings'],
-  'ai:metrics': ['ai'],
+  'ai:metrics': ['ai', 'performance'],
+  'ai:history': ['performance'],
+  'ai:clearHistory': ['performance'],
+  'ai:system': ['performance'],
+  'ai:benchmarkRun': ['performance'],
+  'ai:benchmarkCancel': ['performance'],
+  'ai:benchmarkList': ['performance'],
+  'ai:benchmarkDelete': ['performance'],
   'perf:metrics': ['newtab'],
   'ext:list': ['extensions'],
   'media:pickWallpaper': ['newtab', 'studio'],
@@ -759,7 +848,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
 };
 
 /** Events the extensions panel listens to. */
-export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
+export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

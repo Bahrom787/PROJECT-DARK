@@ -6,12 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { splitThinking } from '@shared/ai';
 import type { ChatMessage } from '@shared/ai-chat';
-import { findMode, systemPromptFor } from '@shared/ai-modes';
+import { findMode, resolveModeRequest, systemPromptFor } from '@shared/ai-modes';
 import { msg } from '@shared/i18n';
 import type { AiChatMessage } from '@shared/ipc';
 import { call, on } from '../api';
 import { useT } from '../i18n';
-import { useCore } from '../store';
+import { useCore, useOwnWorkspace } from '../store';
 import { cleanError, newId } from './useConnection';
 
 /** Text the user approved for sending: a page or a file, already redacted and wrapped. */
@@ -31,7 +31,7 @@ export interface ChatState {
   streaming: string | null;
   setMode: (mode: string) => void;
   open: (id: string | null) => Promise<void>;
-  send: (text: string, contexts: ContextItem[], providerId: string) => Promise<void>;
+  send: (text: string, contexts: ContextItem[], providerId: string, images?: string[]) => Promise<void>;
   regenerate: (providerId: string) => Promise<void>;
   editAndResend: (messageId: string, text: string, providerId: string) => Promise<void>;
   remove: (messageId: string) => void;
@@ -40,13 +40,16 @@ export interface ChatState {
 
 export function useChat(initialChatId: string | null = null, onSaved?: (id: string) => void): ChatState {
   const settings = useCore((s) => s.settings);
+  const workspaceMode = useOwnWorkspace()?.aiMode ?? null;
   const [chatId, setChatId] = useState<string | null>(initialChatId);
-  const [mode, setModeState] = useState<string>(settings?.ai.defaultMode ?? 'general');
+  const [mode, setModeState] = useState<string>(workspaceMode ?? settings?.ai.defaultMode ?? 'general');
   const [messages, setMessagesState] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const chatIdRef = useRef<string | null>(initialChatId);
   const modeRef = useRef(mode);
+  const workspaceModeRef = useRef(workspaceMode);
+  workspaceModeRef.current = workspaceMode;
   const streamTarget = useRef<string | null>(null);
   const savedRef = useRef(onSaved);
   savedRef.current = onSaved;
@@ -136,7 +139,7 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     setChatId(id);
     if (!id) {
       setMessages([]);
-      const def = useCore.getState().settings?.ai.defaultMode ?? 'general';
+      const def = workspaceModeRef.current ?? useCore.getState().settings?.ai.defaultMode ?? 'general';
       modeRef.current = def;
       setModeState(def);
       return;
@@ -167,10 +170,20 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     setStreaming(answer.id);
     const wire: AiChatMessage[] = [
       { role: 'system', content: systemPromptFor(m) },
-      ...history.filter((x) => !x.error && historyText(x)).map((x) => ({ role: x.role, content: historyText(x) })),
+      ...history
+        .filter((x) => !x.error && (historyText(x) || x.images?.length))
+        .map((x) => ({ role: x.role, content: historyText(x), ...(x.role === 'user' && x.images?.length ? { images: x.images } : {}) })),
     ];
+    // The mode may have its own connection, model and values (Settings → AI assistant → Modes).
+    const target = resolveModeRequest(m, providerId, s?.ai.providers ?? [], s?.ai.modeSettings[m.id]);
     try {
-      await call('ai:chat', { requestId: answer.id, providerId, messages: wire, ...(m.temperature !== null ? { temperature: m.temperature } : {}) });
+      await call('ai:chat', {
+        requestId: answer.id,
+        providerId: target.providerId,
+        messages: wire,
+        ...(target.model ? { model: target.model } : {}),
+        ...(Object.keys(target.params).length ? { params: target.params } : {}),
+      });
     } catch (e) {
       streamTarget.current = null;
       setStreaming(null);
@@ -189,11 +202,13 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
       if (chatIdRef.current) void persist();
     },
     open,
-    send: async (text, contexts, providerId) => {
-      if (streamTarget.current || (!text.trim() && !contexts.length)) return;
+    send: async (text, contexts, providerId, images = []) => {
+      if (streamTarget.current || (!text.trim() && !contexts.length && !images.length)) return;
       const now = Date.now();
       const added: ChatMessage[] = contexts.map((c) => ({ id: newId(), role: 'user', content: c.content, label: c.label, context: c.kind, createdAt: now }));
-      if (text.trim()) added.push({ id: newId(), role: 'user', content: text.trim(), createdAt: now });
+      const pictures = images.length ? { images } : {};
+      if (text.trim()) added.push({ id: newId(), role: 'user', content: text.trim(), createdAt: now, ...pictures });
+      else if (images.length) added.push({ id: newId(), role: 'user', content: 'Describe the attached image.', createdAt: now, ...pictures });
       else added.push({ id: newId(), role: 'user', content: 'Summarize the attached material in a few short bullet points.', createdAt: now });
       await run([...messagesRef.current, ...added], providerId);
     },

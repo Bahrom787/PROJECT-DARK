@@ -9,15 +9,22 @@ than expected.
   Mica/Acrylic and Snap Layouts on Windows 11, vibrancy and traffic lights on macOS, and the
   Pure interface mode with the Windows caption buttons.
 - **Signing and notarization**, once the maintainers have certificates.
-- **Stable end-to-end tests**: the extensions panel test is flaky and needs a fix.
+- **Check Aether 2.0 with real models** on the home PC (LM Studio with Qwen3 30B, Magnitude) as
+  docs/AI_SETUP.md describes, and quote only speeds measured that way.
+- **Check sync on real computers** (docs/SYNC.md), on Windows and macOS with their system keychains.
+- **Stable end-to-end tests**: some tests can time out on a loaded machine.
+- Move to `safeStorage`'s asynchronous API: Electron 45.8 warns that
+  `safeStorage.isEncryptionAvailable` is deprecated (it still works).
 
 ## Later
 
 - More than one window, so tabs can move between windows (today they move between workspaces).
 - An update feed (`publish` in `electron-builder.yml`) once releases are signed.
 - More interface languages. Translations live in `src/shared/i18n`.
-- Optional sync between computers. It would need an account or a server you run yourself, and
-  end-to-end encryption. Until then, backups are local files.
+- Sync: deleting a bookmark, workspace or chat on every computer at once (today deletions stay
+  local on purpose), and per-workspace bookmarks without a separate profile.
+- Detecting silent WebRTC calls and uploads, so such tabs never sleep.
+- Battery Saver by battery level, once the level is available to the main process.
 
 ## Not planned
 

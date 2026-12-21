@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { type BrowserWindow, dialog, WebContentsView, type Input, type WebContents } from 'electron';
 import type { CreateTabOptions } from '@shared/ipc';
 import type { ConsoleEntry, Rect, TabState, ViewPlacement } from '@shared/types';
-import { NEW_TAB_URL, isAllowedTabUrl, normalizeInput } from '@shared/url';
+import { NEW_TAB_URL, isAllowedTabUrl, isExternalAppUrl, normalizeInput } from '@shared/url';
 import { type BrowserModel, newTabState } from '../model';
 import { PRELOAD_INTERNAL, debugLog } from '../paths';
 import { mainTranslator } from '../i18n';
@@ -19,6 +19,7 @@ export interface TabManagerEvents {
   input: [tabId: string, input: Input, event: Electron.Event];
   'context-menu': [tabId: string, params: Electron.ContextMenuParams];
   'html-fullscreen': [tabId: string, value: boolean];
+  'external-link': [tabId: string, url: string, pageUrl: string];
   navigated: [tabId: string, url: string];
   closed: [tabId: string];
   /** The tab is about to stop being the visible one (used to keep its preview fresh). */
@@ -105,6 +106,10 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   private unresponsive = new Set<string>();
   /** Console errors and warnings of each page since its last navigation, for Dev Studio. */
   private consoleLogs = new Map<string, ConsoleEntry[]>();
+  /** Waits for the end of a sleep request: true once the page closed, false if it stayed. */
+  private sleepWaiters = new Map<string, (slept: boolean) => void>();
+  /** Set by the controller: whether a page has a download running or paused. */
+  downloadsFrom: (webContentsId: number) => boolean = () => false;
 
   constructor(
     readonly model: BrowserModel,
@@ -144,7 +149,8 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
         ? options.workspaceId
         : this.model.activeWorkspaceId;
     const ws = this.model.workspaces.find((w) => w.id === workspaceId);
-    let url = options.url ? this.resolveInput(options.url) : NEW_TAB_URL;
+    // A workspace can open its own page in new tabs instead of the start page.
+    let url = options.url ? this.resolveInput(options.url) : (ws?.startPage ?? NEW_TAB_URL);
     if (!isAllowedTabUrl(url)) url = NEW_TAB_URL;
     const { t } = mainTranslator(this.settings.get());
     const tab = newTabState({
@@ -277,7 +283,11 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     });
 
     wc.on('will-navigate', (event, url) => {
-      if (!isAllowedTabUrl(url)) event.preventDefault();
+      if (!isAllowedTabUrl(url)) {
+        event.preventDefault();
+        // A link to another application: ask before opening it there (see PermissionManager).
+        if (isExternalAppUrl(url)) this.emit('external-link', tabId, url, wc.getURL());
+      }
       // Web pages may never navigate themselves into privileged internal pages.
       const current = wc.getURL();
       if (url.startsWith('aether://') && current && !current.startsWith('aether://')) event.preventDefault();
@@ -333,7 +343,10 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     });
     wc.on('media-started-playing', () => update({ mediaPlaying: true, mediaAt: Date.now() }));
     wc.on('media-paused', () => update({ mediaPlaying: false }));
-    wc.on('did-finish-load', () => debugLog('loaded', tabId, wc.getURL()));
+    wc.on('did-finish-load', () => {
+      debugLog('loaded', tabId, wc.getURL());
+      this.watchTyping(wc);
+    });
     wc.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
       debugLog('fail', tabId, code, description, url, isMainFrame);
       if (!isMainFrame || code === NET_ABORTED) return;
@@ -391,7 +404,11 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     });
     wc.on('will-prevent-unload', (event) => {
       // Only reached when closing or sleeping a page that has a beforeunload handler.
-      if (!this.closing.has(tabId)) return; // sleeping: keep the page, it may hold unsaved data
+      if (!this.closing.has(tabId)) {
+        // Sleeping: keep the page, it may hold unsaved data.
+        this.sleepWaiters.get(tabId)?.(false);
+        return;
+      }
       const win = this.window;
       const { t } = mainTranslator(this.settings.get());
       const choice = win
@@ -411,6 +428,7 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   }
 
   private onDestroyed(tabId: string, view: WebContentsView): void {
+    this.sleepWaiters.get(tabId)?.(true);
     if (this.window && !this.window.isDestroyed()) this.window.contentView.removeChildView(view);
     // A view replaced by a newer one (crash recovery, reload of a sleeping tab) says nothing
     // about the tab any more: ignore it so the new page keeps running.
@@ -458,19 +476,59 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     return this.snapshotHistory(tabId);
   }
 
-  close(tabId: string): void {
+  /** Closes a tab. Resolves once the page was asked to close (or the user chose to keep it). */
+  close(tabId: string): Promise<void> {
     const tab = this.model.getTab(tabId);
-    if (!tab) return;
+    if (!tab) return Promise.resolve();
     const view = this.views.get(tabId);
     if (!view || view.webContents.isDestroyed() || tab.crashed) {
+      // A crashed page's WebContents still exists: drop the view so it does not stay behind.
+      if (view) {
+        this.views.delete(tabId);
+        if (this.window && !this.window.isDestroyed()) this.window.contentView.removeChildView(view);
+        if (!view.webContents.isDestroyed()) view.webContents.close();
+      }
       this.finalizeClose(tabId);
-      return;
+      return Promise.resolve();
     }
-    const history = this.snapshotHistory(tabId);
-    if (history) this.lastHistory.set(tabId, history);
+    if (this.closing.has(tabId)) return Promise.resolve();
     this.closing.add(tabId);
-    // Gives the page a chance to warn about unsaved changes (beforeunload).
-    view.webContents.close({ waitForBeforeUnload: true });
+    // Text typed into a form the page does not guard with beforeunload: ask before it is lost.
+    return this.unsavedInput(tabId).then((unsaved) => {
+      if (view.webContents.isDestroyed()) return;
+      if (unsaved && !this.confirmDiscard([tabId])) {
+        this.closing.delete(tabId);
+        return;
+      }
+      const history = this.snapshotHistory(tabId);
+      if (history) this.lastHistory.set(tabId, history);
+      // Gives the page a chance to warn about unsaved changes (beforeunload). After the user
+      // agreed above, the page is not asked again.
+      if (unsaved) view.webContents.close();
+      else view.webContents.close({ waitForBeforeUnload: true });
+    });
+  }
+
+  /** Asks whether to close tabs whose pages hold typed text. True to close them. */
+  confirmDiscard(tabIds: string[]): boolean {
+    const win = this.window;
+    if (!win || win.isDestroyed() || !tabIds.length) return true;
+    const { t, tp } = mainTranslator(this.settings.get());
+    const titles = tabIds
+      .map((id) => this.model.getTab(id)?.title || this.model.getTab(id)?.url || '')
+      .filter(Boolean)
+      .slice(0, 5)
+      .map((title) => `• ${title.slice(0, 80)}`)
+      .join('\n');
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      buttons: [t('Close anyway'), t('Keep open')],
+      defaultId: 1,
+      cancelId: 1,
+      message: tp(tabIds.length, '{n} tab has text you typed that has not been sent.', '{n} tabs have text you typed that has not been sent.'),
+      detail: `${titles}\n\n${t('If you close them, the text is lost.')}`,
+    });
+    return choice === 0;
   }
 
   /** Tabs whose page stopped responding and has not recovered. */
@@ -481,15 +539,17 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   /** Closes a tab without waiting for its page (used for pages that stopped responding). */
   forceClose(tabId: string): void {
     const view = this.views.get(tabId);
-    this.closing.add(tabId);
-    if (view && !view.webContents.isDestroyed()) view.webContents.close();
-    else this.finalizeClose(tabId);
+    if (view && !view.webContents.isDestroyed()) {
+      this.closing.add(tabId);
+      view.webContents.close();
+    } else this.finalizeClose(tabId);
   }
 
   private finalizeClose(tabId: string): void {
     const tab = this.model.getTab(tabId);
     if (!tab) return;
     const history = this.snapshotHistory(tabId) ?? undefined;
+    this.closing.delete(tabId);
     this.pendingHistory.delete(tabId);
     this.lastHistory.delete(tabId);
     this.unresponsive.delete(tabId);
@@ -525,18 +585,95 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     return tab.id;
   }
 
-  /** Puts a tab to sleep. Refuses when the page is playing audio or warns about unsaved data. */
-  sleep(tabId: string): boolean {
+  /**
+   * Whether a page holds text the user typed and has not sent: a text field or text area whose
+   * value differs from the one the page gave it, or text typed into an editable area. Read in an
+   * isolated world so the page cannot change the answer; only true or false leaves the page, and
+   * password fields are never read.
+   */
+  async unsavedInput(tabId: string): Promise<boolean> {
+    const wc = this.views.get(tabId)?.webContents;
+    if (!wc || wc.isDestroyed() || wc.isLoading() && !wc.getURL()) return false;
+    const code = `(() => {
+      const textTypes = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'number']);
+      for (const el of document.querySelectorAll('textarea, input')) {
+        if (el.disabled || el.readOnly) continue;
+        if (el.tagName === 'INPUT' && !textTypes.has((el.getAttribute('type') || '').toLowerCase())) continue;
+        if (el.value.trim() && el.value !== el.defaultValue) return true;
+      }
+      return Boolean(window.__aetherTyped);
+    })()`;
+    try {
+      const result: unknown = await Promise.race([
+        wc.executeJavaScriptInIsolatedWorld(1999, [{ code }]),
+        new Promise((resolve) => setTimeout(() => resolve(false), 800)),
+      ]);
+      return result === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Marks, in the isolated world, that the user typed into an editable area of the page. */
+  private watchTyping(wc: WebContents): void {
+    const code = `(() => {
+      if (window.__aetherTypingWatch) return;
+      window.__aetherTypingWatch = true;
+      document.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t && t.isContentEditable) window.__aetherTyped = true;
+      }, true);
+      document.addEventListener('submit', () => { window.__aetherTyped = false; }, true);
+    })()`;
+    void wc.executeJavaScriptInIsolatedWorld(1999, [{ code }]).catch(() => undefined);
+  }
+
+  /** Why a tab cannot sleep now, or null when it can. */
+  sleepBlocker(tabId: string): 'missing' | 'playing' | 'visible' | 'downloading' | 'devtools' | null {
     const tab = this.model.getTab(tabId);
     const view = this.views.get(tabId);
-    if (!tab || !view || view.webContents.isDestroyed()) return false;
-    if (tab.audible || tab.mediaPlaying || view.webContents.isCurrentlyAudible() || view.webContents.isDevToolsOpened()) return false;
-    if (this.model.visibleTabIds().includes(tabId)) return false;
+    if (!tab || !view || view.webContents.isDestroyed()) return 'missing';
+    const wc = view.webContents;
+    if (tab.audible || tab.mediaPlaying || wc.isCurrentlyAudible()) return 'playing';
+    if (wc.isDevToolsOpened()) return 'devtools';
+    if (this.downloadsFrom(wc.id)) return 'downloading';
+    if (this.model.visibleTabIds().includes(tabId)) return 'visible';
+    return null;
+  }
+
+  /**
+   * Puts a tab to sleep. Refuses when the page is playing audio or video, downloading, visible,
+   * holds text the user typed, or its own beforeunload handler asks to stay. Resolves to true
+   * only once the page has really closed.
+   */
+  async sleep(tabId: string): Promise<boolean> {
+    if (this.sleepBlocker(tabId)) return false;
+    if (await this.unsavedInput(tabId)) return false;
+    const view = this.views.get(tabId);
+    if (!view || view.webContents.isDestroyed() || this.sleepBlocker(tabId)) return false;
     const history = this.snapshotHistory(tabId);
     if (history) this.lastHistory.set(tabId, history);
+    const done = new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => finish(false), 5_000);
+      const finish = (slept: boolean) => {
+        clearTimeout(timer);
+        this.sleepWaiters.delete(tabId);
+        resolve(slept);
+      };
+      this.sleepWaiters.set(tabId, finish);
+    });
     // waitForBeforeUnload: pages with unsaved changes cancel the close and stay awake.
     view.webContents.close({ waitForBeforeUnload: true });
-    return true;
+    return done;
+  }
+
+  /**
+   * Awake tabs among the given ones that hold text the user typed, for one warning before
+   * closing them together (quitting, removing a workspace).
+   */
+  async tabsWithUnsavedInput(tabIds: string[]): Promise<string[]> {
+    const found = await Promise.all(tabIds.map(async (id) => ((await this.unsavedInput(id)) ? id : null)));
+    return found.filter((id): id is string => id !== null);
   }
 
   /**
@@ -546,10 +683,44 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
    * profile changed.
    */
   move(tabId: string, toIndex: number, workspaceId?: string): boolean {
+    const source = this.model.getTab(tabId)?.workspaceId;
     this.model.moveTab(tabId, toIndex, workspaceId);
     const changed = this.rebindProfile(tabId);
+    // The tab left the workspace on screen: show the tab that took its place (waking it if it
+    // was asleep), or a new tab when none is left.
+    if (source && source !== this.model.getTab(tabId)?.workspaceId && source === this.model.activeWorkspaceId) {
+      const next = this.model.activeTabs[source];
+      if (next) this.activate(next);
+      else this.create({ workspaceId: source });
+    }
     this.changed();
     return changed;
+  }
+
+  /**
+   * Cleans up tabs that the model already removed with their workspace: closes live pages and
+   * forgets the per-tab state of sleeping ones, which have no page to report its end.
+   */
+  disposeRemoved(tabIds: string[]): void {
+    for (const tabId of tabIds) {
+      const view = this.views.get(tabId);
+      if (view && !view.webContents.isDestroyed()) view.webContents.close();
+      else this.views.delete(tabId);
+      this.pendingHistory.delete(tabId);
+      this.lastHistory.delete(tabId);
+      this.placements.delete(tabId);
+      this.consoleLogs.delete(tabId);
+      this.unresponsive.delete(tabId);
+      this.closing.delete(tabId);
+      this.emit('closed', tabId);
+    }
+  }
+
+  /** Moves every tab of a workspace to the workspace's current profile (after the profile changed). */
+  rebindWorkspace(workspaceId: string): void {
+    let changed = false;
+    for (const tab of this.model.tabsOf(workspaceId)) changed = this.rebindProfile(tab.id) || changed;
+    if (changed) this.changed();
   }
 
   private rebindProfile(tabId: string): boolean {
@@ -765,6 +936,25 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   focusActive(): void {
     const active = this.model.activeTab();
     if (active) this.webContentsOf(active.id)?.focus();
+  }
+
+  /**
+   * Leaves a page's own fullscreen (requestFullscreen) in every tab that is in it. Runs in an
+   * isolated world so the page cannot replace document.exitFullscreen.
+   */
+  exitPageFullscreen(): void {
+    let changed = false;
+    for (const tab of this.model.tabs) {
+      if (!tab.htmlFullscreen) continue;
+      const wc = this.views.get(tab.id)?.webContents;
+      if (wc && !wc.isDestroyed()) {
+        void wc.executeJavaScriptInIsolatedWorld(1999, [{ code: 'document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null' }]).catch(() => undefined);
+      }
+      tab.htmlFullscreen = false;
+      this.emit('html-fullscreen', tab.id, false);
+      changed = true;
+    }
+    if (changed) this.changed();
   }
 
   destroyAll(): void {

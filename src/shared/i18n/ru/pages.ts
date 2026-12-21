@@ -382,4 +382,298 @@ export const pages: Dictionary = {
   '{minutes} min read': '{minutes} мин чтения',
   'Shown in reader mode from {site}. The content belongs to its authors and publisher.':
     'Показано в режиме чтения с сайта {site}. Содержимое принадлежит авторам и издателю.',
+  'A photo needs a model that accepts images (for example in the Vision or Math mode settings).':
+    'Для фотографии нужна модель, которая принимает изображения (например, в настройках режимов Vision или Math).',
+  'Check an answer yourself':
+    'Проверить ответ самостоятельно',
+  'Check my solution':
+    'Проверить моё решение',
+  'Checked numerically for real x from −100 to 100.':
+    'Проверено численно для действительных x от −100 до 100.',
+  'Correct: it matches the derivative at 60 sample points.':
+    'Верно: совпадает с производной в 60 контрольных точках.',
+  'Derivative of f(x), to check':
+    'Производная f(x) для проверки',
+  'Derivative to check':
+    'Производная для проверки',
+  'Derivatives':
+    'Производные',
+  'Domain':
+    'ОДЗ',
+  'Equation':
+    'Уравнение',
+  'Equations':
+    'Уравнения',
+  'Explain the topic':
+    'Объяснить тему',
+  'Function to draw':
+    'Функция для графика',
+  'Functions':
+    'Функции',
+  'Give a similar problem':
+    'Дать похожую задачу',
+  'Grades 10–11 and SAT. The assistant explains; Aether’s math engine checks the answers.':
+    '10–11 классы и SAT. Ассистент объясняет, а математический движок Aether проверяет ответы.',
+  'Graph':
+    'График',
+  'Hint':
+    'Подсказка',
+  'Inequalities':
+    'Неравенства',
+  'Inequality':
+    'Неравенство',
+  'Irrational equations':
+    'Иррациональные уравнения',
+  'Loading the graph…':
+    'Загрузка графика…',
+  'Logarithms':
+    'Логарифмы',
+  'Math Tutor':
+    'Math Tutor (математика)',
+  'Math engine check':
+    'Проверка математическим движком',
+  'Method of intervals':
+    'Метод интервалов',
+  'Missed roots: {roots}':
+    'Пропущенные корни: {roots}',
+  'My answer':
+    'Мой ответ',
+  'My solution':
+    'Моё решение',
+  'My solution (for “Check my solution”)':
+    'Моё решение (для «Проверить моё решение»)',
+  'No “Answer:” line to check.':
+    'Нет строки «Answer:», нечего проверять.',
+  'Not correct. The engine gets: {expected}':
+    'Неверно. У движка получилось: {expected}',
+  'Photo of the task':
+    'Фото задания',
+  'Photo of the task {n}':
+    'Фото задания {n}',
+  'Probability':
+    'Теория вероятностей',
+  'Progressions':
+    'Прогрессии',
+  'Roots found by the engine':
+    'Корни, найденные движком',
+  'SAT Math':
+    'SAT Math',
+  'Sends to {name} at {host} · {model}':
+    'Отправляется в {name} ({host}) · {model}',
+  'Show the answer':
+    'Показать ответ',
+  'Show the answer to this problem':
+    'Показать ответ к этой задаче',
+  'Solution by the method of intervals':
+    'Решение методом интервалов',
+  'Solve step by step':
+    'Решить пошагово',
+  'Systems of equations':
+    'Системы уравнений',
+  'Task':
+    'Задание',
+  'The answer could not be read as intervals, so it was not checked.':
+    'Ответ не удалось прочитать как промежутки, поэтому он не проверен.',
+  'The answer {answer} does not match.':
+    'Ответ {answer} не совпадает.',
+  'The answer {answer} matches.':
+    'Ответ {answer} совпадает.',
+  'The math engine could not read “{task}”: {message}':
+    'Математический движок не смог прочитать «{task}»: {message}',
+  'This sends the photo of the task to {name} at {host}, which is not this computer. Send it?':
+    'Фото задания будет отправлено в {name} ({host}), это не этот компьютер. Отправить?',
+  'Topic':
+    'Тема',
+  'Trigonometry':
+    'Тригонометрия',
+  'Type a function or a task to see its graph.':
+    'Введите функцию или задание, чтобы увидеть график.',
+  'Type the task or attach a photo of it first.':
+    'Сначала введите задание или прикрепите его фото.',
+  'Type the task, for example: sqrt(x + 3) = x - 3, or (x - 2)/(x + 1) >= 0':
+    'Введите задание, например: sqrt(x + 3) = x - 3 или (x - 2)/(x + 1) >= 0',
+  'Uses the task above. Type your values separated by commas, or intervals for an inequality.':
+    'Берётся задание выше. Введите значения через запятую или промежутки для неравенства.',
+  'correct, the equation holds':
+    'верно, равенство выполняется',
+  'f(x), for example x^2 - 4x + 3 (empty: both sides of the task)':
+    'f(x), например x^2 - 4x + 3 (пусто: обе части задания)',
+  'for example 6 or (-inf; -1) U [2; +inf)':
+    'например 6 или (-inf; -1) U [2; +inf)',
+  'outside the domain (an extraneous root)':
+    'вне ОДЗ (посторонний корень)',
+  'the equation does not hold':
+    'равенство не выполняется',
+  'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
+    'У уравнения очень много корней (похоже, оно периодическое), поэтому движок проверяет только данные ответы, а не то, все ли корни найдены.',
+  'AI Studio':
+    'AI Studio',
+  'AI code assistant':
+    'AI-помощник по коду',
+  'Applied to the editor. Ctrl+Z (⌘Z) undoes it.':
+    'Изменение внесено в редактор. Ctrl+Z (⌘Z) отменит его.',
+  'Ask about this file, or describe a component to generate…':
+    'Спросите об этом файле или опишите компонент, который нужно создать…',
+  'Changes to save in {file} (left: on disk, right: new)':
+    'Изменения для сохранения в {file} (слева — на диске, справа — новое)',
+  'Close the comparison':
+    'Закрыть сравнение',
+  'Coding mode · {name} at {host}':
+    'Режим «Код» · {name} на {host}',
+  'Compare changes':
+    'Сравнение изменений',
+  'Explain':
+    'Объяснить',
+  'Export file…':
+    'Экспортировать файл…',
+  'File name, for example component.tsx':
+    'Имя файла, например component.tsx',
+  'Find bugs':
+    'Найти ошибки',
+  'Folder: {name}':
+    'Папка: {name}',
+  'Generate':
+    'Создать',
+  'Loading the editor…':
+    'Загрузка редактора…',
+  'New file':
+    'Новый файл',
+  'New file name':
+    'Имя нового файла',
+  'No file open.':
+    'Файл не открыт.',
+  'Open folder…':
+    'Открыть папку…',
+  'Preview':
+    'Просмотр',
+  'Proposed change for {file} (left: now, right: proposed)':
+    'Предложенное изменение для {file} (слева — сейчас, справа — предложение)',
+  'Request to the assistant':
+    'Запрос помощнику',
+  'Review change {n} for {file}':
+    'Посмотреть изменение {n} для {file}',
+  'Save to disk…':
+    'Сохранить на диск…',
+  'Saved {file}.':
+    'Файл {file} сохранён.',
+  'Scratch workspace on this computer. Open a folder to work on a project.':
+    'Черновое пространство на этом компьютере. Откройте папку, чтобы работать с проектом.',
+  'Suggest a refactoring':
+    'Предложить рефакторинг',
+  'The save of {file} was undone.':
+    'Сохранение {file} отменено.',
+  'This sends {file} to {name} at {host}, which is not this computer. Send it?':
+    'Файл {file} будет отправлен в {name} на {host}, а это не ваш компьютер. Отправить?',
+  'Undo the save':
+    'Отменить сохранение',
+  'Write what you want first.':
+    'Сначала напишите, что нужно сделать.',
+  '{n} files were left out (not text, too large or too many).':
+    'Пропущено файлов: {n} (не текст, слишком большие или их слишком много).',
+  'AI connection in this workspace':
+    'AI-подключение в этом пространстве',
+  'AI mode in this workspace':
+    'Режим AI в этом пространстве',
+  'AI: the connection from Settings':
+    'AI: подключение из настроек',
+  'AI: the default mode':
+    'AI: режим по умолчанию',
+  'Always on':
+    'Всегда включён',
+  'Battery Saver':
+    'Экономия батареи',
+  'Battery Saver: on battery only':
+    'Экономия батареи: только от батареи',
+  'Blue':
+    'Синий',
+  'Change place':
+    'Сменить место',
+  'City for the weather':
+    'Город для погоды',
+  'Clear sky':
+    'Ясно',
+  'Close anyway':
+    'Всё равно закрыть',
+  'Cyan':
+    'Бирюзовый',
+  'Drizzle':
+    'Морось',
+  'Energy Saver':
+    'Энергосбережение',
+  'Exit fullscreen':
+    'Выйти из полноэкранного режима',
+  'Feels like {n}':
+    'Ощущается как {n}',
+  'Find':
+    'Найти',
+  'Fog':
+    'Туман',
+  'Green':
+    'Зелёный',
+  'Group colour':
+    'Цвет группы',
+  'If you close them, the text is lost.':
+    'Если закрыть, этот текст пропадёт.',
+  'Keep open':
+    'Оставить открытыми',
+  'Mainly clear':
+    'Преимущественно ясно',
+  'Memory Saver: sleep inactive tabs after':
+    'Экономия памяти: усыплять неактивные вкладки через',
+  'New tab opens: start page':
+    'Новая вкладка: стартовая страница',
+  'No place found with this name.':
+    'Место с таким названием не найдено.',
+  'Only the place you choose is sent to Open-Meteo, not your location.':
+    'В Open-Meteo уходит только выбранное вами место, а не ваше местоположение.',
+  'Overcast':
+    'Пасмурно',
+  'Page a new tab opens in this workspace':
+    'Страница, которую открывает новая вкладка в этом пространстве',
+  'Partly cloudy':
+    'Переменная облачность',
+  'Pink':
+    'Розовый',
+  'Purple':
+    'Фиолетовый',
+  'Rain':
+    'Дождь',
+  'Rain showers':
+    'Ливень',
+  'Red':
+    'Красный',
+  'Snow':
+    'Снег',
+  'Snow showers':
+    'Снегопад',
+  'Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.':
+    'Неподвижный фон, меньше размытия, без снимков вкладок для палитры, а неактивные вкладки засыпают не позже чем через 10 минут. Экономия батареи включает это только при работе от батареи.',
+  'Tab layout in this workspace':
+    'Расположение вкладок в этом пространстве',
+  'Tabs on the left':
+    'Вкладки слева',
+  'Tabs on the right':
+    'Вкладки справа',
+  'Tabs: as in Aether Studio':
+    'Вкладки: как в Aether Studio',
+  'This AI connection does not exist any more.':
+    'Этого AI-подключения больше нет.',
+  'This address cannot be a start page.':
+    'Этот адрес нельзя сделать стартовой страницей.',
+  'Thunderstorm':
+    'Гроза',
+  'Unknown weather':
+    'Погода неизвестна',
+  'Weather':
+    'Погода',
+  'Weather data by Open-Meteo.com':
+    'Данные о погоде: Open-Meteo.com',
+  'Weather is not available right now. Check the connection and try again.':
+    'Погода сейчас недоступна. Проверьте подключение и попробуйте ещё раз.',
+  'Wind {n} km/h':
+    'Ветер {n} км/ч',
+  'Yellow':
+    'Жёлтый',
+  '{title} and {n} more tabs in the same process':
+    '{title} и ещё вкладок в том же процессе: {n}',
 };

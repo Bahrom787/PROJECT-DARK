@@ -13,6 +13,7 @@ import {
   Download,
   Home,
   Maximize2,
+  Minimize2,
   MoreHorizontal,
   RotateCw,
   Star,
@@ -181,6 +182,8 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
         ),
       )}
       {pinnedExtensions.length > 0 && !items.includes('menu') ? pinned() : null}
+      {/* In window fullscreen the window buttons are gone: this is the visible way out. */}
+      {snapshot?.window.isFullScreen ? button('exit-fullscreen', t('Exit fullscreen'), <Minimize2 />, () => void call('command:run', 'fullscreen.exit')) : null}
     </div>
   );
 }

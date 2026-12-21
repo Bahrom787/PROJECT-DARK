@@ -115,6 +115,10 @@ export const main: Dictionary = {
   'This page': 'Bu sahifa',
   'You can wait for it or close the page.': 'Kutishingiz yoki sahifani yopishingiz mumkin.',
   'Wait': 'Kutish',
+  'Quit and cancel downloads': 'Chiqish va yuklashlarni bekor qilish',
+  'Keep downloading': 'Yuklashni davom ettirish',
+  'Downloads are still running': 'Yuklashlar hali davom etmoqda',
+  'They will stop and cannot continue after Aether starts again.': 'Ular to‘xtaydi va Aether qayta ishga tushgach davom etmaydi.',
   'Leave site?': 'Saytdan chiqasizmi?',
   'Changes you made may not be saved.': 'Kiritilgan oʻzgarishlar saqlanmasligi mumkin.',
   'Leave': 'Chiqish',
@@ -218,4 +222,14 @@ export const main: Dictionary = {
   "Open the backup file again.": "Zaxira nusxa faylini qaytadan oching.",
   "Choose at least one part to restore.": "Tiklash uchun kamida bitta qismni tanlang.",
   "Restored {date}": "Tiklangan {date}",
+  'AI Studio (code)':
+    'AI Studio (kod)',
+  'Export file':
+    'Faylni eksport qilish',
+  'Open a project folder':
+    'Loyiha jildini ochish',
+  '{n} tabs have text you typed that has not been sent.': {
+    one: '{n} ta varaqda hali yuborilmagan yozilgan matn bor.',
+    other: '{n} ta varaqda hali yuborilmagan yozilgan matn bor.',
+  },
 };

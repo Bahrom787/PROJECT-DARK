@@ -352,4 +352,213 @@ export const ai: Dictionary = {
     '{host} sertifikati ishonchli emas, shuning uchun Aether ulanmadi. Aether sertifikat tekshiruvini hech qachon oʻtkazib yubormaydi.',
   'This computer is offline.': 'Bu kompyuter tarmoqqa ulanmagan.',
   'The request failed.': 'Soʻrov bajarilmadi.',
+  '{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    '{name} da {baseUrl} manzilida modellar API yoʻq: server javob berdi, lekin modellar roʻyxati bilan emas. Manzilni tekshiring (LM Studio uchun odatda http://127.0.0.1:1234/v1).',
+  '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    '{name} da {baseUrl} manzilida chat API yoʻq: server javob berdi, lekin model javobisiz. Manzilni tekshiring (LM Studio uchun odatda http://127.0.0.1:1234/v1).',
+  '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} boʻsh javob qaytardi. Yana urinib koʻring yoki {name} dagi modelni tekshiring.',
+  'Magnitude could not get enough memory to load this model. Close other programs that use the GPU (for example LM Studio with a model loaded), stop other models in Magnitude, or pick a smaller quant, then try again.':
+    'Magnitude bu modelni yuklash uchun yetarli xotira ololmadi. Videokartadan foydalanadigan boshqa dasturlarni yoping (masalan, model yuklangan LM Studio), Magnitude’dagi boshqa modellarni to‘xtating yoki kichikroq kvantni tanlang, so‘ng qayta urinib ko‘ring.',
+  'The graphics card stopped responding while {name} ran the model. Try again; if it keeps happening, update the GPU driver or use a smaller model.':
+    '{name} modelni ishga tushirayotganda videokarta javob bermay qoldi. Qayta urinib ko‘ring; takrorlansa, videokarta drayverini yangilang yoki kichikroq modelni tanlang.',
+  'Magnitude is not answering at {host}. Open the Magnitude app (or run "magnitude serve"), then check again. From another computer, turn on Network access in Magnitude first.':
+    'Magnitude {host} manzilida javob bermayapti. Magnitude ilovasini oching (yoki «magnitude serve» buyrug‘ini bajaring), so‘ng qayta tekshiring. Boshqa kompyuterdan ulanish uchun avval Magnitude’da tarmoq orqali kirishni (Network access) yoqing.',
+  'Requires a DeepSeek API key.':
+    'DeepSeek API kaliti kerak.',
+  'Local engine from magnitude.dev. Nothing leaves your computer.':
+    'magnitude.dev’dan mahalliy dvigatel. Hech narsa kompyuteringizdan chiqmaydi.',
+  'Magnitude on this computer (the app or "magnitude serve").':
+    'Shu kompyuterdagi Magnitude (ilova yoki «magnitude serve»).',
+  'Hosted, paid by your DeepSeek key.':
+    'Bulutli xizmat, DeepSeek kalitingiz orqali to‘lanadi.',
+  'prompt {speed} tok/s':
+    'so‘rov {speed} token/s',
+  'generation {speed} tok/s':
+    'generatsiya {speed} token/s',
+  'images':
+    'rasmlar',
+  'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
+    'Magnitude portini (10100) hech qachon internetga ochmang. Boshqa kompyuter uchun Magnitude’da tarmoq orqali kirishni (Network access) yoqing va Tailscale kabi xususiy tarmoqdan Magnitude API kaliti bilan foydalaning.',
+  'Attached image {n}':
+    'Biriktirilgan rasm {n}',
+  'You can attach up to {count} images to one message.':
+    'Bitta xabarga ko‘pi bilan {count} ta rasm biriktirish mumkin.',
+  '{file} is too large or not a PNG, JPEG, WebP or GIF image.':
+    '{file} juda katta yoki PNG, JPEG, WebP yoki GIF rasm emas.',
+  '{file}: only text files (code, Markdown, CSV, JSON, logs…) and images (PNG, JPEG, WebP, GIF) can be attached.':
+    '{file}: faqat matnli fayllar (kod, Markdown, CSV, JSON, jurnallar…) va rasmlar (PNG, JPEG, WebP, GIF) biriktirilishi mumkin.',
+  'Images to send':
+    'Yuboriladigan rasmlar',
+  'Remove image {n}':
+    '{n}-rasmni olib tashlash',
+  '{model} does not accept images, according to the server. Choose a model that does, or the Vision mode with one.':
+    'Server ma’lumotiga ko‘ra, {model} rasmlarni qabul qilmaydi. Rasm qabul qiladigan modelni yoki shunday modelli Vision rejimini tanlang.',
+  'This mode uses its own connection or model: {name} · {model}':
+    'Bu rejimning o‘z ulanishi yoki modeli bor: {name} · {model}',
+  'the server’s model':
+    'server modeli',
+  'Attach images':
+    'Rasm biriktirish',
+  'Attach images for a model that accepts them (or paste or drop them here)':
+    'Rasm qabul qiladigan model uchun rasm biriktirish (yoki shu yerga qo‘ying yoki sudrab tashlang)',
+  'Top K':
+    'Top K',
+  '1 to 1000. Sent only to Magnitude, LM Studio and OpenAI-compatible servers.':
+    '1 dan 1000 gacha. Faqat Magnitude, LM Studio va OpenAI bilan mos serverlarga yuboriladi.',
+  'For reasoning models that accept it. Not sent to DeepSeek, Ollama, Anthropic or Gemini.':
+    'Buni qabul qiladigan fikrlovchi modellar uchun. DeepSeek, Ollama, Anthropic va Gemini’ga yuborilmaydi.',
+  'Reasoning effort':
+    'Fikrlash chuqurligi',
+  'Off asks for the whole answer at once. Speed figures then cover the whole answer.':
+    'O‘chirilsa, javob birdaniga to‘liq keladi. Unda tezlik butun javob bo‘yicha hisoblanadi.',
+  'Stream the answer as it is written':
+    'Javobni yozilishi bilan ko‘rsatish',
+  'GPU offload, Flash Attention, quantization and the number of loaded models are set in the engine itself (LM Studio, Magnitude); the chat API cannot change them, so they are not offered here.':
+    'GPU’ga yuklash, Flash Attention, kvantlash va yuklangan modellar soni dvigatelning o‘zida (LM Studio, Magnitude) sozlanadi; chat API ularni o‘zgartira olmaydi, shuning uchun bu yerda yo‘q.',
+  'Model for each mode':
+    'Har bir rejim uchun model',
+  'Give a mode its own connection, model and values, for example a small model for Fast and a reasoning model for Deep thinking. Empty fields use the chat’s connection. Nothing switches to a paid service unless you choose it here.':
+    'Rejimga o‘z ulanishi, modeli va qiymatlarini bering, masalan Fast uchun kichik model va Deep thinking uchun fikrlovchi model. Bo‘sh maydonlar chat ulanishidan olinadi. Bu yerda o‘zingiz tanlamaguningizcha hech narsa pullik xizmatga o‘tmaydi.',
+  '{mode}: {field} is out of range.':
+    '{mode}: «{field}» qiymati ruxsat etilgan oraliqdan tashqarida.',
+  'Chat’s connection':
+    'Chat ulanishi',
+  'Uses the chat’s connection':
+    'Chat ulanishidan foydalanadi',
+  'Connection for {mode}':
+    '{mode} rejimi uchun ulanish',
+  'Connection’s model':
+    'Ulanish modeli',
+  'Model for {mode}':
+    '{mode} rejimi uchun model',
+  'Use the chat’s connection again':
+    'Yana chat ulanishidan foydalanish',
+  'Most tasks: everyday questions and writing.':
+    'Ko‘pchilik vazifalar: kundalik savollar va matnlar.',
+  'Fast':
+    'Fast (tez)',
+  'Short, quick answers. Give it a small model for speed.':
+    'Qisqa va tez javoblar. Tezlik uchun unga kichik model bering.',
+  'Deep thinking':
+    'Deep thinking (chuqur fikrlash)',
+  'Careful reasoning for hard questions. Slower; works best with a reasoning model.':
+    'Qiyin savollar uchun puxta fikrlash. Sekinroq; fikrlovchi model bilan eng yaxshi ishlaydi.',
+  'Math':
+    'Math (matematika)',
+  'Step-by-step solutions with formulas, a check of the answer and of the domain.':
+    'Formulalar bilan bosqichma-bosqich yechim, javob va aniqlanish sohasini tekshirish.',
+  'Vision':
+    'Vision (rasmlar)',
+  'Questions about pictures you attach. Needs a model that accepts images.':
+    'Biriktirilgan rasmlar haqida savollar. Rasm qabul qiladigan model kerak.',
+  '{n} images': '{n} ta rasm',
+  'Prompt speed (server)':
+    'So‘rov tezligi (server)',
+  'How fast the server read the prompt, as it reports itself. Only some servers (Magnitude, llama.cpp) report it.':
+    'Server so‘rovni qanchalik tez qayta ishlagani, o‘z ma’lumotiga ko‘ra. Buni faqat ayrim serverlar (Magnitude, llama.cpp) bildiradi.',
+  'Context used':
+    'Band kontekst',
+  'Tokens of the last request (prompt and answer) as a share of the context the server reports for the model.':
+    'Oxirgi so‘rov tokenlari (so‘rov va javob) server model uchun ko‘rsatgan kontekstga nisbatan.',
+  'Generation speed reported by the server':
+    'Server bildirgan generatsiya tezligi',
+  'Measured by Aether':
+    'Aether o‘lchagan',
+  'Figures measured by Aether for requests in this session. “Prompt” and “generation” speeds are shown only when the server reports them itself (Magnitude, llama.cpp).':
+    'Aether ushbu seansdagi so‘rovlar uchun o‘lchagan ko‘rsatkichlar. So‘rov va generatsiya tezligi faqat server o‘zi bildirsa ko‘rsatiladi (Magnitude, llama.cpp).',
+  'What the operating system and Chromium report. The AI server’s own memory and VRAM use are not available through its API, so they are not shown.':
+    'Operatsion tizim va Chromium bildirgan ma’lumotlar. AI serverning o‘zi egallagan xotira va VRAM uning API orqali mavjud emas, shuning uchun ko‘rsatilmaydi.',
+  'Memory (RAM)':
+    'Xotira (RAM)',
+  '{free} free of {total}':
+    '{total} dan {free} bo‘sh',
+  'Graphics card':
+    'Videokarta',
+  'Not reported':
+    'Bildirilmagan',
+  'VRAM in use':
+    'Band VRAM',
+  'Not available':
+    'Mavjud emas',
+  'Measurement history':
+    'O‘lchovlar tarixi',
+  'Averages per model over the requests saved on this computer (up to 500). Only figures and model names are kept, never what was asked or answered.':
+    'Ushbu kompyuterda saqlangan so‘rovlar (500 tagacha) bo‘yicha har bir model uchun o‘rtacha qiymatlar. Faqat raqamlar va model nomlari saqlanadi, savol va javoblar emas.',
+  'Clear history':
+    'Tarixni tozalash',
+  'Requests':
+    'So‘rovlar',
+  'Prompt (server)':
+    'So‘rov (server)',
+  'Generation (server)':
+    'Generatsiya (server)',
+  'No measurements yet. Ask the assistant something, or run the benchmark below.':
+    'Hozircha o‘lchovlar yo‘q. Yordamchiga savol bering yoki quyidagi benchmarkni ishga tushiring.',
+  'AI Benchmark':
+    'AI Benchmark',
+  'The same short tasks with the same settings (temperature 0, up to 1,024 tokens) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.':
+    'Har bir ulanish uchun bir xil sozlamalar (temperature 0, 1024 tokengacha) bilan bir xil qisqa vazifalar, bir vaqtda bitta so‘rov. Har bir javob ma’lum natija bilan solishtiriladi, shuning uchun tezlik yonida aniqlik ham ko‘rinadi. Natijalar shu kompyuterda qoladi.',
+  'Add a connection in Settings → AI assistant first.':
+    'Avval Sozlamalar → AI yordamchi bo‘limida ulanish qo‘shing.',
+  'Connections to test':
+    'Tekshiriladigan ulanishlar',
+  'no model chosen':
+    'model tanlanmagan',
+  'paid':
+    'pullik',
+  'Task categories':
+    'Vazifa toifalari',
+  'Run benchmark':
+    'Benchmarkni boshlash',
+  '{done} of {total} tasks':
+    '{total} tadan {done} ta vazifa',
+  'A paid service is ticked: its requests are billed to your key.':
+    'Pullik xizmat belgilangan: uning so‘rovlari kalitingiz hisobidan to‘lanadi.',
+  'Earlier runs:':
+    'Oldingi ishga tushirishlar:',
+  'Delete this run':
+    'Bu ishga tushirishni o‘chirish',
+  'Connection and model':
+    'Ulanish va model',
+  'Correct':
+    'To‘g‘ri',
+  '{correct} of {total}':
+    '{total} tadan {correct}',
+  'stopped before the end':
+    'oxirigacha yetmay to‘xtatilgan',
+  'Wrong':
+    'Noto‘g‘ri',
+  'Skipped: the server says this model does not accept images.':
+    'O‘tkazib yuborildi: server ma’lumotiga ko‘ra, model rasm qabul qilmaydi.',
+  'Skipped: the server does not say whether this model accepts images.':
+    'O‘tkazib yuborildi: server model rasm qabul qilish-qilmasligini bildirmaydi.',
+  'expected: {answer}':
+    'kutilgan: {answer}',
+  'Algebra':
+    'Algebra',
+  'Geometry':
+    'Geometriya',
+  'Logic':
+    'Mantiq',
+  'Programming':
+    'Dasturlash',
+  'Reading comprehension':
+    'Matnni tushunish',
+  'Images (Vision)':
+    'Rasmlar (Vision)',
+  'A benchmark is already running.':
+    'Benchmark allaqachon ishlamoqda.',
+  'Show {n} answers': '{n} ta javobni ko‘rsatish',
+  'Explain the difficult terms':
+    'Murakkab atamalarni tushuntirish',
+  'Make flashcards':
+    'O‘quv kartochkalari tuzish',
+  'Ask about this page':
+    'Bu sahifa haqida so‘rash',
+  'Make flashcards from this page':
+    'Bu sahifadan kartochkalar tuzish',
+  'Analyze the tables on this page':
+    'Sahifadagi jadvallarni tahlil qilish',
+  'Compare with other open pages':
+    'Boshqa ochiq sahifalar bilan solishtirish',
 };

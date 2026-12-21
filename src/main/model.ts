@@ -4,6 +4,7 @@
  * mirrors this state onto real WebContentsViews.
  */
 import { randomUUID } from 'node:crypto';
+import { failedUrlOf, isAllowedTabUrl } from '@shared/url';
 import type { Profile, SplitLayout, SplitMode, TabGroup, TabState, Workspace } from '@shared/types';
 
 export interface ClosedTab {
@@ -91,10 +92,21 @@ export class BrowserModel {
       profileId: data.profileId && this.profiles.some((p) => p.id === data.profileId) ? data.profileId : DEFAULT_PROFILE.id,
       themeId: data.themeId ?? null,
       order: this.workspaces.length,
+      aiProviderId: data.aiProviderId ?? null,
+      aiMode: data.aiMode ?? null,
+      startPage: data.startPage ?? null,
+      tabLayout: data.tabLayout ?? null,
     };
     this.workspaces.push(ws);
     this.activeTabs[ws.id] = null;
     return ws;
+  }
+
+  /** Adds a workspace that another computer made (sync), with its id, in the default profile. */
+  addSyncedWorkspace(w: Omit<Workspace, 'profileId' | 'order'>): void {
+    if (this.workspaces.some((x) => x.id === w.id)) return;
+    this.workspaces.push(cleanWorkspace({ ...w, profileId: DEFAULT_PROFILE.id, aiProviderId: null, order: this.workspaces.length }));
+    this.activeTabs[w.id] = null;
   }
 
   updateWorkspace(id: string, patch: Partial<Omit<Workspace, 'id'>>): void {
@@ -244,7 +256,10 @@ export class BrowserModel {
     if (targetWs !== tab.workspaceId) {
       this.removeFromSplits(tab.id);
       if (this.activeTabs[tab.workspaceId] === tab.id) {
-        const others = this.tabsOf(tab.workspaceId).filter((t) => t.id !== tab.id);
+        // The most recently used tab takes over, as when a tab closes.
+        const others = this.tabsOf(tab.workspaceId)
+          .filter((t) => t.id !== tab.id)
+          .sort((a, b) => b.lastActiveAt - a.lastActiveAt);
         this.activeTabs[tab.workspaceId] = others[0]?.id ?? null;
       }
       tab.groupId = null;
@@ -285,13 +300,14 @@ export class BrowserModel {
     if (!first) return null;
     const group: TabGroup = { id: randomUUID(), workspaceId: first.workspaceId, name: name.slice(0, 40), color, collapsed: false };
     this.groups.push(group);
-    // Gather group members next to the first one.
-    let anchorIndex = this.tabsOf(first.workspaceId).indexOf(first);
-    for (const tab of tabs) {
-      if (tab.workspaceId !== first.workspaceId) continue;
-      tab.groupId = group.id;
-      if (tab !== first) this.moveTabRaw(tab, ++anchorIndex);
-    }
+    // Gather group members right after the first one, in the order given. Members are taken out
+    // first, so positions do not shift while they are put back.
+    const members = tabs.filter((t) => t.workspaceId === first.workspaceId);
+    for (const tab of members) tab.groupId = group.id;
+    const rest = members.filter((t) => t !== first);
+    this.tabs = this.tabs.filter((t) => !rest.includes(t));
+    this.tabs.splice(this.tabs.indexOf(first) + 1, 0, ...rest);
+    this.cleanupGroups();
     return group;
   }
 
@@ -410,7 +426,7 @@ export class BrowserModel {
     const tabHistory: PersistedState['tabHistory'] = {};
     for (const tab of this.tabs) {
       const h = historyOf(tab.id);
-      if (h && h.entries.length) tabHistory[tab.id] = h;
+      if (h && h.entries.length) tabHistory[tab.id] = { ...h, entries: h.entries.map((e) => ({ ...e, url: failedUrlOf(e.url) })) };
     }
     return {
       version: 1,
@@ -420,7 +436,7 @@ export class BrowserModel {
       tabs: this.tabs.map((t) => ({
         id: t.id,
         workspaceId: t.workspaceId,
-        url: t.url,
+        url: failedUrlOf(t.url),
         title: t.title,
         favicon: t.favicon,
         pinned: t.pinned,
@@ -443,7 +459,7 @@ export class BrowserModel {
     if (state.version !== 1 || !Array.isArray(state.workspaces) || state.workspaces.length === 0) return;
     this.profiles = state.profiles?.length ? state.profiles : [DEFAULT_PROFILE];
     if (!this.profiles.some((p) => p.id === DEFAULT_PROFILE.id)) this.profiles.unshift(DEFAULT_PROFILE);
-    this.workspaces = state.workspaces.map((w, i) => ({ ...w, order: i }));
+    this.workspaces = state.workspaces.map((w, i) => cleanWorkspace({ ...w, order: i }));
     const wsIds = new Set(this.workspaces.map((w) => w.id));
     this.activeWorkspaceId = wsIds.has(state.activeWorkspaceId) ? state.activeWorkspaceId : (this.workspaces[0] as Workspace).id;
     this.activeTabs = Object.fromEntries(this.workspaces.map((w) => [w.id, null]));
@@ -494,4 +510,18 @@ export function normalizeSizes(sizes: number[], count: number, independent = fal
     for (let i = 0; i < count; i++) shares[i] = fixed.has(i) ? min : ((shares[i] as number) / freeTotal) * remaining;
   }
   return shares;
+}
+
+const LAYOUTS = new Set(['top', 'bottom', 'left', 'right', 'floating', 'icons']);
+
+/** Drops per-workspace choices that a saved session holds in a wrong shape. */
+export function cleanWorkspace(w: Workspace): Workspace {
+  const text = (v: unknown, max: number) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
+  return {
+    ...w,
+    aiProviderId: text(w.aiProviderId, 64),
+    aiMode: text(w.aiMode, 64),
+    startPage: text(w.startPage, 2048) && isAllowedTabUrl(w.startPage as string) ? (w.startPage as string) : null,
+    tabLayout: typeof w.tabLayout === 'string' && LAYOUTS.has(w.tabLayout) ? w.tabLayout : null,
+  };
 }

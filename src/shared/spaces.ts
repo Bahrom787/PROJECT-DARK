@@ -12,16 +12,22 @@ export interface SpaceTemplate {
   name: string;
   icon: string;
   color: string;
+  /** The AI mode chats start in, in a workspace made from this template. */
+  aiMode: string | null;
 }
 
-/** Starting points for a new workspace; each one is only a name, icon and colour. Names are English; show them with t(name). */
+/**
+ * Starting points for a new workspace: a name, icon, colour and the AI mode its chats start in.
+ * Everything can be changed afterwards in Settings → Workspaces. Names are English; show them with t(name).
+ */
 export const SPACE_TEMPLATES: SpaceTemplate[] = [
-  { id: 'development', name: msg('Development'), icon: 'code', color: '#38bdf8' },
-  { id: 'study', name: msg('Study'), icon: 'education', color: '#a78bfa' },
-  { id: 'work', name: msg('Work'), icon: 'briefcase', color: '#7c9cff' },
-  { id: 'reading', name: msg('Reading'), icon: 'book', color: '#fbbf24' },
-  { id: 'projects', name: msg('Projects'), icon: 'rocket', color: '#2dd4bf' },
-  { id: 'personal', name: msg('Personal'), icon: 'user', color: '#f472b6' },
+  { id: 'personal', name: msg('Personal'), icon: 'user', color: '#f472b6', aiMode: null },
+  { id: 'study', name: msg('Study'), icon: 'education', color: '#a78bfa', aiMode: 'study' },
+  { id: 'coding', name: msg('Coding'), icon: 'code', color: '#38bdf8', aiMode: 'coding' },
+  { id: 'work', name: msg('Work'), icon: 'briefcase', color: '#7c9cff', aiMode: null },
+  { id: 'research', name: msg('Research'), icon: 'search', color: '#2dd4bf', aiMode: 'research' },
+  { id: 'reading', name: msg('Reading'), icon: 'book', color: '#fbbf24', aiMode: 'summarize' },
+  { id: 'projects', name: msg('Projects'), icon: 'rocket', color: '#fb7185', aiMode: null },
 ];
 
 /** Keeps web and Aether addresses only, with short titles; drops anything else. */

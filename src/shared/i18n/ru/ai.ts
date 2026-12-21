@@ -372,4 +372,213 @@ export const ai: Dictionary = {
     'Сертификату {host} нет доверия, поэтому Aether не стал подключаться. Aether никогда не пропускает проверку сертификатов.',
   'This computer is offline.': 'Этот компьютер не подключён к сети.',
   'The request failed.': 'Запрос не выполнен.',
+  '{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    'У {name} нет API моделей по адресу {baseUrl}: сервер ответил, но не списком моделей. Проверьте адрес (для LM Studio это обычно http://127.0.0.1:1234/v1).',
+  '{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).':
+    'У {name} нет API чата по адресу {baseUrl}: сервер ответил, но без ответа модели. Проверьте адрес (для LM Studio это обычно http://127.0.0.1:1234/v1).',
+  '{name} sent back an empty answer. Try again, or check the model in {name}.': '{name} вернул пустой ответ. Попробуйте ещё раз или проверьте модель в {name}.',
+  'Magnitude could not get enough memory to load this model. Close other programs that use the GPU (for example LM Studio with a model loaded), stop other models in Magnitude, or pick a smaller quant, then try again.':
+    'Magnitude не хватило памяти, чтобы загрузить эту модель. Закройте другие программы, которые используют видеокарту (например, LM Studio с загруженной моделью), остановите другие модели в Magnitude или выберите квант поменьше, затем попробуйте снова.',
+  'The graphics card stopped responding while {name} ran the model. Try again; if it keeps happening, update the GPU driver or use a smaller model.':
+    'Видеокарта перестала отвечать, пока {name} запускал модель. Попробуйте снова; если это повторяется, обновите драйвер видеокарты или выберите модель поменьше.',
+  'Magnitude is not answering at {host}. Open the Magnitude app (or run "magnitude serve"), then check again. From another computer, turn on Network access in Magnitude first.':
+    'Magnitude не отвечает по адресу {host}. Откройте приложение Magnitude (или выполните «magnitude serve»), затем проверьте снова. С другого компьютера сначала включите в Magnitude доступ по сети (Network access).',
+  'Requires a DeepSeek API key.':
+    'Нужен API-ключ DeepSeek.',
+  'Local engine from magnitude.dev. Nothing leaves your computer.':
+    'Локальный движок от magnitude.dev. Ничего не покидает ваш компьютер.',
+  'Magnitude on this computer (the app or "magnitude serve").':
+    'Magnitude на этом компьютере (приложение или «magnitude serve»).',
+  'Hosted, paid by your DeepSeek key.':
+    'Облачный сервис, оплата по вашему ключу DeepSeek.',
+  'prompt {speed} tok/s':
+    'запрос {speed} ток/с',
+  'generation {speed} tok/s':
+    'генерация {speed} ток/с',
+  'images':
+    'изображения',
+  'Never open Magnitude’s port (10100) to the internet. For another computer, turn on Network access in Magnitude and use a private network such as Tailscale, with its API key.':
+    'Никогда не открывайте порт Magnitude (10100) в интернет. Для другого компьютера включите в Magnitude доступ по сети (Network access) и используйте частную сеть, например Tailscale, с API-ключом Magnitude.',
+  'Attached image {n}':
+    'Прикреплённое изображение {n}',
+  'You can attach up to {count} images to one message.':
+    'К одному сообщению можно прикрепить не больше {count} изображений.',
+  '{file} is too large or not a PNG, JPEG, WebP or GIF image.':
+    '{file} слишком большой или это не изображение PNG, JPEG, WebP или GIF.',
+  '{file}: only text files (code, Markdown, CSV, JSON, logs…) and images (PNG, JPEG, WebP, GIF) can be attached.':
+    '{file}: можно прикреплять только текстовые файлы (код, Markdown, CSV, JSON, журналы…) и изображения (PNG, JPEG, WebP, GIF).',
+  'Images to send':
+    'Изображения для отправки',
+  'Remove image {n}':
+    'Убрать изображение {n}',
+  '{model} does not accept images, according to the server. Choose a model that does, or the Vision mode with one.':
+    'По данным сервера, {model} не принимает изображения. Выберите модель, которая их принимает, или режим Vision с такой моделью.',
+  'This mode uses its own connection or model: {name} · {model}':
+    'У этого режима своё подключение или модель: {name} · {model}',
+  'the server’s model':
+    'модель сервера',
+  'Attach images':
+    'Прикрепить изображения',
+  'Attach images for a model that accepts them (or paste or drop them here)':
+    'Прикрепить изображения для модели, которая их принимает (или вставьте или перетащите их сюда)',
+  'Top K':
+    'Top K',
+  '1 to 1000. Sent only to Magnitude, LM Studio and OpenAI-compatible servers.':
+    'От 1 до 1000. Отправляется только в Magnitude, LM Studio и OpenAI-совместимые серверы.',
+  'For reasoning models that accept it. Not sent to DeepSeek, Ollama, Anthropic or Gemini.':
+    'Для моделей с рассуждением, которые это принимают. Не отправляется в DeepSeek, Ollama, Anthropic и Gemini.',
+  'Reasoning effort':
+    'Глубина рассуждения',
+  'Off asks for the whole answer at once. Speed figures then cover the whole answer.':
+    'Если выключено, ответ приходит целиком. Тогда скорость считается по всему ответу сразу.',
+  'Stream the answer as it is written':
+    'Показывать ответ по мере написания',
+  'GPU offload, Flash Attention, quantization and the number of loaded models are set in the engine itself (LM Studio, Magnitude); the chat API cannot change them, so they are not offered here.':
+    'Выгрузка на GPU, Flash Attention, квантизация и число загруженных моделей настраиваются в самом движке (LM Studio, Magnitude); API чата не может их менять, поэтому здесь их нет.',
+  'Model for each mode':
+    'Модель для каждого режима',
+  'Give a mode its own connection, model and values, for example a small model for Fast and a reasoning model for Deep thinking. Empty fields use the chat’s connection. Nothing switches to a paid service unless you choose it here.':
+    'Задайте режиму своё подключение, модель и значения, например маленькую модель для Fast и модель с рассуждением для Deep thinking. Пустые поля берутся из подключения чата. На платный сервис ничего не переключается, если вы сами не выбрали его здесь.',
+  '{mode}: {field} is out of range.':
+    '{mode}: значение «{field}» вне допустимого диапазона.',
+  'Chat’s connection':
+    'Подключение чата',
+  'Uses the chat’s connection':
+    'Использует подключение чата',
+  'Connection for {mode}':
+    'Подключение для режима {mode}',
+  'Connection’s model':
+    'Модель подключения',
+  'Model for {mode}':
+    'Модель для режима {mode}',
+  'Use the chat’s connection again':
+    'Снова использовать подключение чата',
+  'Most tasks: everyday questions and writing.':
+    'Большинство задач: повседневные вопросы и тексты.',
+  'Fast':
+    'Fast (быстро)',
+  'Short, quick answers. Give it a small model for speed.':
+    'Короткие быстрые ответы. Для скорости назначьте ему маленькую модель.',
+  'Deep thinking':
+    'Deep thinking (глубокое размышление)',
+  'Careful reasoning for hard questions. Slower; works best with a reasoning model.':
+    'Тщательное рассуждение для сложных вопросов. Медленнее; лучше всего с моделью, умеющей рассуждать.',
+  'Math':
+    'Math (математика)',
+  'Step-by-step solutions with formulas, a check of the answer and of the domain.':
+    'Пошаговые решения с формулами, проверкой ответа и ОДЗ.',
+  'Vision':
+    'Vision (изображения)',
+  'Questions about pictures you attach. Needs a model that accepts images.':
+    'Вопросы о прикреплённых изображениях. Нужна модель, которая принимает изображения.',
+  '{n} images': { one: '{n} изображение', few: '{n} изображения', many: '{n} изображений', other: '{n} изображения' },
+  'Prompt speed (server)':
+    'Скорость запроса (сервер)',
+  'How fast the server read the prompt, as it reports itself. Only some servers (Magnitude, llama.cpp) report it.':
+    'Как быстро сервер обработал запрос, по его собственным данным. Это сообщают только некоторые серверы (Magnitude, llama.cpp).',
+  'Context used':
+    'Занято контекста',
+  'Tokens of the last request (prompt and answer) as a share of the context the server reports for the model.':
+    'Токены последнего запроса (запрос и ответ) как доля контекста, который сервер указывает для модели.',
+  'Generation speed reported by the server':
+    'Скорость генерации по данным сервера',
+  'Measured by Aether':
+    'Измерено Aether',
+  'Figures measured by Aether for requests in this session. “Prompt” and “generation” speeds are shown only when the server reports them itself (Magnitude, llama.cpp).':
+    'Показатели, которые Aether измерил для запросов этого сеанса. Скорость обработки запроса и генерации показывается, только если сервер сообщает её сам (Magnitude, llama.cpp).',
+  'What the operating system and Chromium report. The AI server’s own memory and VRAM use are not available through its API, so they are not shown.':
+    'То, что сообщают операционная система и Chromium. Память и VRAM, которые занимает сам AI-сервер, через его API недоступны, поэтому не показываются.',
+  'Memory (RAM)':
+    'Память (RAM)',
+  '{free} free of {total}':
+    'свободно {free} из {total}',
+  'Graphics card':
+    'Видеокарта',
+  'Not reported':
+    'Не сообщается',
+  'VRAM in use':
+    'Занято VRAM',
+  'Not available':
+    'Недоступно',
+  'Measurement history':
+    'История измерений',
+  'Averages per model over the requests saved on this computer (up to 500). Only figures and model names are kept, never what was asked or answered.':
+    'Средние по каждой модели для запросов, сохранённых на этом компьютере (до 500). Хранятся только числа и названия моделей, но не вопросы и ответы.',
+  'Clear history':
+    'Очистить историю',
+  'Requests':
+    'Запросы',
+  'Prompt (server)':
+    'Запрос (сервер)',
+  'Generation (server)':
+    'Генерация (сервер)',
+  'No measurements yet. Ask the assistant something, or run the benchmark below.':
+    'Измерений пока нет. Задайте вопрос ассистенту или запустите бенчмарк ниже.',
+  'AI Benchmark':
+    'AI Benchmark',
+  'The same short tasks with the same settings (temperature 0, up to 1,024 tokens) for each connection, one request at a time. Every answer is checked against the known result, so speed is shown next to accuracy. Results stay on this computer.':
+    'Одни и те же короткие задачи с одинаковыми настройками (temperature 0, до 1024 токенов) для каждого подключения, по одному запросу за раз. Каждый ответ сверяется с известным результатом, поэтому рядом со скоростью видна точность. Результаты остаются на этом компьютере.',
+  'Add a connection in Settings → AI assistant first.':
+    'Сначала добавьте подключение в Настройках → AI-ассистент.',
+  'Connections to test':
+    'Подключения для проверки',
+  'no model chosen':
+    'модель не выбрана',
+  'paid':
+    'платно',
+  'Task categories':
+    'Категории задач',
+  'Run benchmark':
+    'Запустить бенчмарк',
+  '{done} of {total} tasks':
+    '{done} из {total} задач',
+  'A paid service is ticked: its requests are billed to your key.':
+    'Отмечен платный сервис: его запросы оплачиваются по вашему ключу.',
+  'Earlier runs:':
+    'Прошлые запуски:',
+  'Delete this run':
+    'Удалить этот запуск',
+  'Connection and model':
+    'Подключение и модель',
+  'Correct':
+    'Верно',
+  '{correct} of {total}':
+    '{correct} из {total}',
+  'stopped before the end':
+    'остановлен до конца',
+  'Wrong':
+    'Неверно',
+  'Skipped: the server says this model does not accept images.':
+    'Пропущено: по данным сервера, модель не принимает изображения.',
+  'Skipped: the server does not say whether this model accepts images.':
+    'Пропущено: сервер не сообщает, принимает ли модель изображения.',
+  'expected: {answer}':
+    'ожидалось: {answer}',
+  'Algebra':
+    'Алгебра',
+  'Geometry':
+    'Геометрия',
+  'Logic':
+    'Логика',
+  'Programming':
+    'Программирование',
+  'Reading comprehension':
+    'Понимание текста',
+  'Images (Vision)':
+    'Изображения (Vision)',
+  'A benchmark is already running.':
+    'Бенчмарк уже запущен.',
+  'Show {n} answers': { one: 'Показать {n} ответ', few: 'Показать {n} ответа', many: 'Показать {n} ответов', other: 'Показать {n} ответа' },
+  'Explain the difficult terms':
+    'Объяснить сложные термины',
+  'Make flashcards':
+    'Сделать учебные карточки',
+  'Ask about this page':
+    'Спросить об этой странице',
+  'Make flashcards from this page':
+    'Сделать карточки по этой странице',
+  'Analyze the tables on this page':
+    'Проанализировать таблицы на странице',
+  'Compare with other open pages':
+    'Сравнить с другими открытыми страницами',
 };

@@ -11,12 +11,15 @@ import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
-import { AiError, classifyHttpError, classifyMessage, classifyNetworkError, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
+import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyCode, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
   buildChatRequest,
   buildLmStudioModelsRequest,
+  parseModelDetails,
+  parseCompletion,
   buildModelsRequest,
   fitToContext,
+  isModelList,
   isOpenAiStyle,
   mergeModelInfo,
   parseLmStudioModels,
@@ -26,6 +29,7 @@ import {
   validateBaseUrl,
   withSystemPrompt,
   type HttpRequest,
+  type ServerTimings,
 } from './providers';
 
 export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<Response>;
@@ -41,6 +45,17 @@ export interface AiClientDeps {
   now?: () => number;
   /** The interface language for messages the user reads; English when left out. */
   translator?: () => Translator;
+  /** Called with the figures of every finished request (kept as measurement history). */
+  onStats?: (stats: AiRequestStats) => void;
+}
+
+/** The whole outcome of one request, for callers that do not stream (the benchmark). */
+export interface AiCompletion {
+  text: string;
+  reasoning: string;
+  stats?: AiRequestStats;
+  error?: { code: string; message: string };
+  cancelled?: boolean;
 }
 
 /** Re-check delays while a watched server is unreachable, then once a minute while it is up. */
@@ -136,9 +151,19 @@ export class AiClient {
       const response = await this.request(buildModelsRequest(provider.kind, provider.baseUrl, key), timeoutMs, ctx);
       const latencyMs = this.now() - started;
       if (!response.ok) throw classifyHttpError(response.status, await response.text().catch(() => ''), ctx);
-      const ids = parseModels(provider.kind, await response.json());
+      const body = await response.text().catch(() => '');
+      let json: unknown = null;
+      try {
+        json = JSON.parse(body);
+      } catch {
+        // Not JSON: reported below as an address with no API.
+      }
+      if (!isModelList(provider.kind, json)) throw this.notAnApi(body, ctx, 'models');
+      const ids = parseModels(provider.kind, json);
       const extra = await details;
-      const models = extra ? mergeModelInfo(ids, extra) : mergeModelInfo(ids, []);
+      // Magnitude and OpenRouter describe each model in the list itself (context, images, reasoning).
+      const listed = parseModelDetails(json);
+      const models = mergeModelInfo(ids, extra ?? listed);
       return this.setStatus({
         providerId,
         state: models.length ? 'online' : 'no-models',
@@ -162,6 +187,20 @@ export class AiClient {
       const state = e.code === 'unauthorized' ? 'unauthorized' : e.code === 'unreachable' || e.code === 'timeout' || e.code === 'not-found-host' ? 'offline' : 'error';
       return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message });
     }
+  }
+
+  /**
+   * A server answered 200, but not as the API: usually the address is missing /v1 or points
+   * somewhere else. The server's own words, if any, are added as they are.
+   */
+  private notAnApi(body: string, ctx: ErrorContext, what: 'models' | 'chat'): AiError {
+    const { t } = this.tr();
+    const said = errorBodyText(body);
+    const text =
+      what === 'models'
+        ? t('{name} has no model API at {baseUrl}: the server answered, but not with a model list. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).', { name: ctx.name, baseUrl: ctx.baseUrl })
+        : t('{name} has no chat API at {baseUrl}: the server answered, but not with a reply. Check the address (for LM Studio it is usually http://127.0.0.1:1234/v1).', { name: ctx.name, baseUrl: ctx.baseUrl });
+    return new AiError('bad-address', said ? `${text} (${said})` : text);
   }
 
   /** LM Studio's REST API is optional extra detail; older versions do not have it. */
@@ -251,7 +290,7 @@ export class AiClient {
     const previous = this.chains.get(request.providerId);
     if (previous) {
       this.waiting.set(request.requestId, { controller });
-      this.deps.emit({ requestId: request.requestId, type: 'queued', position: [...this.waiting.keys()].length });
+      this.emit({ requestId: request.requestId, type: 'queued', position: [...this.waiting.keys()].length });
     }
     const run = (previous ?? Promise.resolve()).then(async () => {
       this.waiting.delete(request.requestId);
@@ -268,7 +307,39 @@ export class AiClient {
   private record(stats: AiRequestStats): AiRequestStats {
     this.recent.push(stats);
     if (this.recent.length > RECENT_LIMIT) this.recent.shift();
+    this.deps.onStats?.(stats);
     return stats;
+  }
+
+  /** Requests run by complete() report here instead of to a page. */
+  private readonly collectors = new Map<string, (event: AiStreamEvent) => void>();
+
+  private emit(event: AiStreamEvent): void {
+    const collect = this.collectors.get(event.requestId);
+    if (collect) collect(event);
+    else this.deps.emit(event);
+  }
+
+  /** Runs one request to the end and returns its text and figures. */
+  async complete(request: AiChatRequest): Promise<AiCompletion> {
+    const out: AiCompletion = { text: '', reasoning: '' };
+    this.collectors.set(request.requestId, (event) => {
+      if (event.type === 'delta') out.text += event.text;
+      else if (event.type === 'reasoning') out.reasoning += event.text;
+      else if (event.type === 'error') {
+        out.error = { code: event.code ?? 'unknown', message: event.message };
+        if (event.stats) out.stats = event.stats;
+      } else if (event.type === 'done') {
+        if (event.stats) out.stats = event.stats;
+        if (event.cancelled) out.cancelled = true;
+      }
+    });
+    try {
+      await this.chat(request);
+    } finally {
+      this.collectors.delete(request.requestId);
+    }
+    return out;
   }
 
   private async run(request: AiChatRequest, controller: AbortController): Promise<void> {
@@ -279,6 +350,7 @@ export class AiClient {
     let promptTokens: number | undefined;
     let completionTokens: number | undefined;
     let finishReason: string | undefined;
+    let timings: ServerTimings | undefined;
     const stats = (outcome: AiRequestStats['outcome'], errorCode?: AiError['code']): AiRequestStats => {
       const totalMs = this.now() - startedAt;
       const generationMs = firstTokenAt !== undefined ? this.now() - firstTokenAt : 0;
@@ -295,12 +367,16 @@ export class AiClient {
         ...(completionTokens && generationMs > 0 ? { tokensPerSecond: Math.round((completionTokens / (generationMs / 1000)) * 10) / 10 } : {}),
         ...(finishReason ? { finishReason } : {}),
         ...(errorCode ? { errorCode } : {}),
+        // What the server measured itself, kept apart from Aether's own timing.
+        ...(timings?.promptPerSecond !== undefined ? { promptTokensPerSecond: timings.promptPerSecond } : {}),
+        ...(timings?.predictedPerSecond !== undefined ? { serverTokensPerSecond: timings.predictedPerSecond } : {}),
+        ...(timings?.cachedTokens !== undefined ? { cachedTokens: timings.cachedTokens } : {}),
       });
     };
 
     if (controller.signal.aborted) {
       this.controllers.delete(requestId);
-      this.deps.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
+      this.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
       return;
     }
     this.active++;
@@ -318,22 +394,24 @@ export class AiClient {
     };
     try {
       const provider = this.config(providerId);
-      model = provider.model;
+      // A mode may name its own model on this connection.
+      model = request.model?.trim() || provider.model;
       ctx = this.ctx(provider, model);
       if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
       const messages = withSystemPrompt(
-        request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000) })),
+        request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000), ...(m.images?.length ? { images: m.images } : {}) })),
         provider.params.systemPrompt,
       );
       // Keep within the context the user set, or the one LM Studio says the model was loaded with.
       const loadedContext = this.statuses.get(providerId)?.models.find((m) => m.id === model)?.loadedContext;
-      const contextLength = provider.params.contextLength ?? loadedContext ?? null;
-      const fitted = fitToContext(messages, contextLength, provider.params.maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
-      this.deps.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
+      const contextLength = request.params?.contextLength ?? provider.params.contextLength ?? loadedContext ?? null;
+      const maxTokens = request.params?.maxTokens ?? provider.params.maxTokens;
+      const fitted = fitToContext(messages, contextLength, maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
+      this.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
 
       const key = this.deps.getKey(provider.id);
-      // A mode may set its own temperature for this request.
-      const params = typeof request.temperature === 'number' ? { ...provider.params, temperature: request.temperature } : provider.params;
+      // A mode may set its own values (temperature, top K...) for this request.
+      const params = { ...provider.params, ...(request.params ?? {}), ...(typeof request.temperature === 'number' ? { temperature: request.temperature } : {}) };
       const send = async (includeUsage: boolean) =>
         this.request(
           buildChatRequest(provider.kind, provider.baseUrl, key, model, fitted.messages, { params, includeUsage }),
@@ -352,6 +430,24 @@ export class AiClient {
       }
       if (!response.ok || !response.body) throw classifyHttpError(response.status, await response.text().catch(() => ''), ctx);
 
+      // Streaming turned off: the whole answer arrives as one JSON body (OpenAI-style servers).
+      if (usageOption && params.stream === false) {
+        arm('first-token', Math.max(1, provider.timeouts.firstTokenSec - Math.floor((this.now() - startedAt) / 1000)));
+        const body = await response.text();
+        const whole = parseCompletion(body);
+        if (!whole) throw classifyCode(errorBodyCode(body), ctx) ?? classifyMessage(errorBodyText(body) || body, ctx) ?? this.notAnApi(body, ctx, 'chat');
+        firstTokenAt = this.now();
+        if (whole.reasoning) this.emit({ requestId, type: 'reasoning', text: whole.reasoning });
+        if (!whole.text && !whole.reasoning) throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
+        if (whole.text) this.emit({ requestId, type: 'delta', text: whole.text });
+        promptTokens = whole.usage?.promptTokens;
+        completionTokens = whole.usage?.completionTokens;
+        finishReason = whole.finishReason;
+        timings = whole.timings;
+        this.emit({ requestId, type: 'done', stats: stats('done') });
+        return;
+      }
+
       // The first-token limit counts from when the request was sent.
       arm('first-token', Math.max(1, provider.timeouts.firstTokenSec - Math.floor((this.now() - startedAt) / 1000)));
       const reader = response.body.getReader();
@@ -367,35 +463,41 @@ export class AiClient {
         for (const data of parser.push(chunk)) {
           const part = parseStreamData(provider.kind, data);
           // A server's own words pass through unchanged; only Aether's "Provider error" is translated.
-          if (part.error) throw classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${t(part.error).slice(0, 300)}`);
+          if (part.error) throw classifyCode(part.errorCode, ctx) ?? classifyMessage(part.error, ctx) ?? new AiError('server', `${provider.name}: ${t(part.error).slice(0, 300)}`);
+          if (part.timings) timings = { ...timings, ...part.timings };
           if (part.text || part.reasoning) {
             if (firstTokenAt === undefined) firstTokenAt = this.now();
             arm('idle', provider.timeouts.idleSec);
-            if (part.reasoning) this.deps.emit({ requestId, type: 'reasoning', text: part.reasoning });
-            if (part.text) this.deps.emit({ requestId, type: 'delta', text: part.text });
+            if (part.reasoning) this.emit({ requestId, type: 'reasoning', text: part.reasoning });
+            if (part.text) this.emit({ requestId, type: 'delta', text: part.text });
           }
           if (part.usage?.promptTokens !== undefined) promptTokens = part.usage.promptTokens;
+          else if (part.timings?.promptTokens !== undefined && promptTokens === undefined) promptTokens = part.timings.promptTokens;
           if (part.usage?.completionTokens !== undefined) completionTokens = part.usage.completionTokens;
           if (part.finishReason) finishReason = part.finishReason;
           if (part.done) finished = true;
         }
       }
-      if (firstTokenAt === undefined && !raw.includes('data:')) {
-        // Not a stream at all: some servers answer an error as a plain JSON body with status 200.
-        const fromBody = classifyMessage(raw, ctx);
-        if (fromBody) throw fromBody;
+      if (firstTokenAt === undefined) {
+        if (!raw.includes('data:')) {
+          // Not a stream at all: some servers answer an error as a plain JSON body with status 200
+          // (LM Studio does at an address without /v1). Say so instead of showing a blank answer.
+          throw classifyMessage(errorBodyText(raw) || raw, ctx) ?? this.notAnApi(raw, ctx, 'chat');
+        }
+        // A real stream that carried no text at all.
+        throw new AiError('empty-response', t('{name} sent back an empty answer. Try again, or check the model in {name}.', { name: ctx.name }));
       }
-      this.deps.emit({ requestId, type: 'done', stats: stats('done') });
+      this.emit({ requestId, type: 'done', stats: stats('done') });
     } catch (error) {
       if (timedOut) {
         const limit = timedOut as { phase: TimeoutPhase; seconds: number };
         const e = timeoutError(limit.phase, limit.seconds, ctx);
-        this.deps.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
+        this.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
       } else if (controller.signal.aborted) {
-        this.deps.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
+        this.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
       } else {
         const e = error instanceof AiError ? error : classifyNetworkError(error, ctx);
-        this.deps.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
+        this.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
       }
     } finally {
       if (timer) clearTimeout(timer);

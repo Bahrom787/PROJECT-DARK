@@ -1,6 +1,7 @@
 /**
  * Native context menus for web pages and for tabs in the tab strip.
  */
+import { GROUP_COLORS } from '@shared/groups';
 import { type BrowserWindow, clipboard, Menu, type MenuItemConstructorOptions, type WebContents } from 'electron';
 import { AI_ACTIONS, type AiAction } from '@shared/ai-actions';
 import { buildSearchUrl, openableFromPage, SEARCH_ENGINES } from '@shared/url';
@@ -167,12 +168,28 @@ export function showTabMenu(deps: ContextMenuDeps, tabId: string, actions: { new
         ...(tab.groupId ? [{ type: 'separator' as const }, { label: t('Remove from group'), click: () => { tabs.model.setGroup(tabId, null); tabs.emit('changed'); } }] : []),
       ],
     },
+    ...(tab.groupId
+      ? [
+          {
+            label: t('Group colour'),
+            submenu: GROUP_COLORS.map((c) => ({
+              label: t(c.name),
+              type: 'radio' as const,
+              checked: groups.find((g) => g.id === tab.groupId)?.color === c.value,
+              click: () => {
+                if (tab.groupId) tabs.model.updateGroup(tab.groupId, { color: c.value });
+                tabs.emit('changed');
+              },
+            })),
+          },
+        ]
+      : []),
     {
       label: t('Move to workspace'),
       enabled: otherWorkspaces.length > 0,
       submenu: otherWorkspaces.map((w) => ({ label: w.name, click: () => { tabs.move(tabId, Number.MAX_SAFE_INTEGER, w.id); } })),
     },
-    { label: t('Put to sleep'), enabled: !tab.sleeping, click: () => tabs.sleep(tabId) },
+    { label: t('Put to sleep'), enabled: !tab.sleeping, click: () => void tabs.sleep(tabId) },
     { type: 'separator' },
     { label: t('Close'), click: () => tabs.close(tabId) },
     { label: t('Close other tabs'), click: () => tabs.closeOthers(tabId) },

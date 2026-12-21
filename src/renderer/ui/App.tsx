@@ -214,21 +214,23 @@ export function App() {
   const htmlFullscreen = Boolean(snapshot?.tabs.some((t) => visibleTabs.includes(t.id) && t.htmlFullscreen));
   const windowFullscreen = snapshot?.window.isFullScreen ?? false;
 
+  const workspaceLayout = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId)?.tabLayout ?? null;
   const layout = useMemo(() => {
     if (!settings) return null;
-    const a = settings.appearance;
+    // A workspace can keep its own tab layout.
+    const a = workspaceLayout ? { ...settings.appearance, tabLayout: workspaceLayout } : settings.appearance;
     const fs = settings.fullscreen;
     const verticalLayout = a.tabLayout === 'left' || a.tabLayout === 'right' || a.tabLayout === 'icons';
     const preset = (fs.presets.find((p) => p.id === fs.activePresetId) ?? fs.presets[0] ?? null) as FullscreenPreset | null;
     const vis = chromeVisibility(
       fs.mode,
-      { sidebarVisible: settings.layout.sidebarVisible, bookmarksBarVisible: settings.layout.bookmarksBarVisible, verticalTabs: verticalLayout && settings.layout.sidebarVisible },
+      { sidebarVisible: settings.layout.sidebarVisible, bookmarksBarVisible: settings.layout.bookmarksBarVisible, verticalTabs: verticalLayout && settings.layout.sidebarVisible, panelOpacity: fs.panelOpacity },
       preset,
       revealed,
     );
     const animation = fs.mode === 'custom' ? (preset?.animation ?? fs.animation) : fs.animation;
     return { a, fs, verticalLayout, vis, animation };
-  }, [settings, revealed]);
+  }, [settings, revealed, workspaceLayout]);
 
   const chromeShown = Boolean(layout && !htmlFullscreen && (layout.vis.tabs || layout.vis.addressBar || layout.vis.sidebar));
   const nativeControls = settings?.appearance.windowControls === 'native';
@@ -269,7 +271,8 @@ export function App() {
   const toolbarAtBottom = a.addressBarPosition === 'bottom';
   const addressInSidebar = a.addressBarPosition === 'sidebar' && showSidebar;
   const fullBleed = htmlFullscreen || ((fs.mode === 'pure' || fs.mode === 'immersive') && !chromeShown);
-  const floating = vis.floating && !htmlFullscreen;
+  // The "floating" tab layout puts the panels on detached glass cards, as the floating modes do.
+  const floating = (vis.floating || a.tabLayout === 'floating') && !htmlFullscreen;
   const panelStyle: CSSProperties = { opacity: vis.opacity };
 
   // Room for native window buttons in the top row.
@@ -372,7 +375,7 @@ export function App() {
             {showBookmarks && !toolbarAtBottom ? <BookmarksBar /> : null}
           </header>
         </Reveal>
-        {!chromeShown && (fs.mode === 'immersive' || fs.mode === 'pure') && !htmlFullscreen ? <ExitHint mode={fs.mode} /> : null}
+        {!htmlFullscreen && ((!chromeShown && (fs.mode === 'immersive' || fs.mode === 'pure')) || windowFullscreen) ? <ExitHint mode={`${fs.mode}-${windowFullscreen ? 'window' : 'panels'}`} /> : null}
         <div className="flex flex-1 min-h-0">
           {sidebarSide === 'left' ? sidebar : null}
           <main className={`flex flex-col flex-1 min-w-0 ${fullBleed ? '' : 'px-2 pb-2'} ${fullBleed || topRows.length ? '' : 'pt-2'}`}>

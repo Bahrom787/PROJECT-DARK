@@ -9,6 +9,7 @@ import {
   History as RestoreIcon,
   Layers,
   CalendarDays,
+  CloudSun,
   Check,
   Clock3,
   Cpu,
@@ -43,12 +44,14 @@ import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { Favicon } from '@common/ui';
 import { formatDate, formatTime } from '@shared/i18n/format';
+import { weatherText, type WeatherPlace, type WeatherReport } from '@shared/weather';
 
 const ROW_HEIGHT = 78;
 const GAP = 14;
 
 const WIDGET_INFO: Record<WidgetType, { title: string; icon: typeof Clock3; size: [number, number] }> = {
   greeting: { title: msg('Greeting'), icon: Smile, size: [8, 2] },
+  weather: { title: msg('Weather'), icon: CloudSun, size: [4, 2] },
   clock: { title: msg('Clock'), icon: Clock3, size: [4, 2] },
   search: { title: msg('Search'), icon: Search, size: [12, 1] },
   quicklinks: { title: msg('Quick links'), icon: Link2, size: [8, 2] },
@@ -283,6 +286,120 @@ function TodoWidget({ dashboard, save }: { dashboard: Dashboard; save: (d: Dashb
   );
 }
 
+/**
+ * Weather at a place the user typed (never the computer's location), from Open-Meteo through
+ * the main process. Refreshed every 15 minutes while the start page is open.
+ */
+function WeatherWidget({ dashboard, save }: { dashboard: Dashboard; save: (next: Dashboard) => void }) {
+  const { t } = useT();
+  const weather = dashboard.weather;
+  const [report, setReport] = useState<WeatherReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [places, setPlaces] = useState<WeatherPlace[] | null>(null);
+  const placeKey = weather.place ? `${weather.place.latitude},${weather.place.longitude},${weather.units}` : '';
+
+  useEffect(() => {
+    if (!placeKey) return;
+    let live = true;
+    const load = () =>
+      void call('weather:get').then(
+        (r) => {
+          if (!live) return;
+          setReport(r);
+          setError(null);
+        },
+        (e: unknown) => live && setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)),
+      );
+    load();
+    const timer = setInterval(load, 15 * 60_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [placeKey]);
+
+  const search = async () => {
+    setError(null);
+    try {
+      setPlaces(await call('weather:search', query));
+    } catch (e) {
+      setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e));
+    }
+  };
+  const pick = (place: WeatherPlace) => {
+    save({ ...dashboard, weather: { ...weather, place } });
+    setChoosing(false);
+    setPlaces(null);
+    setQuery('');
+  };
+
+  if (!weather.place || choosing) {
+    return (
+      <div className="h-full flex flex-col gap-1.5 px-1 text-sm min-h-0">
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void search();
+          }}
+        >
+          <input className="ae-input flex-1 !h-8" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('City for the weather')} aria-label={t('City for the weather')} maxLength={100} />
+          <button className="ae-btn !h-8" type="submit" disabled={query.trim().length < 2}>
+            {t('Find')}
+          </button>
+        </form>
+        <div className="flex-1 min-h-0 overflow-auto">
+          {places?.length === 0 ? <div className="text-xs text-muted">{t('No place found with this name.')}</div> : null}
+          {places?.map((p) => (
+            <button key={`${p.latitude},${p.longitude}`} className="ae-btn subtle !h-7 w-full !justify-start min-w-0" onClick={() => pick(p)} title={p.detail ? `${p.name}, ${p.detail}` : p.name}>
+              <span className="truncate">{p.detail ? `${p.name}, ${p.detail}` : p.name}</span>
+            </button>
+          ))}
+          {error ? <div className="text-xs text-[var(--ae-danger)]">{error}</div> : null}
+          {!places ? <div className="text-[11px] text-muted">{t('Only the place you choose is sent to Open-Meteo, not your location.')}</div> : null}
+        </div>
+      </div>
+    );
+  }
+
+  const unit = weather.units === 'fahrenheit' ? '°F' : '°C';
+  const round = (n: number) => Math.round(n);
+  return (
+    <div className="h-full flex items-center gap-3 px-2 min-w-0" data-testid="weather">
+      <div className="text-4xl font-semibold tabular-nums">{report ? `${round(report.temperature)}${unit}` : '…'}</div>
+      <div className="flex-1 min-w-0 text-sm">
+        <div className="truncate-1 font-medium">{weather.place.name}</div>
+        {report ? (
+          <>
+            <div className="text-muted truncate-1">
+              {t(weatherText(report.code))}
+              {report.today ? ` · ${round(report.today.min)}…${round(report.today.max)}${unit}` : ''}
+            </div>
+            <div className="text-[11px] text-muted truncate-1">
+              {report.apparent !== null ? t('Feels like {n}', { n: `${round(report.apparent)}${unit}` }) : ''}
+              {report.windKmh !== null ? ` · ${t('Wind {n} km/h', { n: round(report.windKmh) })}` : ''}
+            </div>
+          </>
+        ) : null}
+        {error ? <div className="text-xs text-[var(--ae-danger)] truncate-1">{error}</div> : null}
+        <div className="flex items-center gap-2 text-[11px] text-muted">
+          <button className="hover:underline" onClick={() => setChoosing(true)}>
+            {t('Change place')}
+          </button>
+          <button className="hover:underline" onClick={() => save({ ...dashboard, weather: { ...weather, units: weather.units === 'celsius' ? 'fahrenheit' : 'celsius' } })}>
+            {weather.units === 'celsius' ? '°F' : '°C'}
+          </button>
+          <span className="truncate-1">
+            {t('Weather data by Open-Meteo.com')}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CalendarWidget() {
   const { t, locale } = useT();
   const now = useNow(60_000);
@@ -328,9 +445,10 @@ function PomodoroWidget({ dashboard }: { dashboard: Dashboard }) {
   const total = (phase === 'focus' ? dashboard.pomodoro.focusMinutes : dashboard.pomodoro.breakMinutes) * 60;
   const [left, setLeft] = useState(total);
   const [running, setRunning] = useState(false);
+  // A new phase or a changed length starts the count again; Pause keeps the time left.
   useEffect(() => {
-    if (!running) setLeft(total);
-  }, [total, running]);
+    setLeft(total);
+  }, [total, phase]);
   useEffect(() => {
     if (!running) return;
     const end = Date.now() + left * 1000;
@@ -571,6 +689,8 @@ function WidgetBody({ type, dashboard, save, editing }: { type: WidgetType; dash
       return <CalendarWidget />;
     case 'pomodoro':
       return <PomodoroWidget dashboard={dashboard} />;
+    case 'weather':
+      return <WeatherWidget dashboard={dashboard} save={save} />;
     case 'system':
       return <SystemWidget />;
     case 'continue':

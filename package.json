@@ -1,7 +1,7 @@
 {
   "name": "aether-browser",
   "productName": "Aether Browser",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "description": "A fast, deeply customizable desktop browser built on Electron and Chromium.",
   "main": "./out/main/index.js",
   "author": "Aether Browser contributors",
@@ -40,15 +40,19 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.7.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "jsxgraph": "^1.14.4",
     "katex": "^0.19.1",
     "lucide-react": "^1.92.0",
+    "mathjs": "^15.3.0",
+    "monaco-editor": "^0.58.0",
     "motion": "^15.0.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -68,9 +72,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "electron-updater": {
-      "semver": "^7.8.6"
-    },
-    "katex": "^0.19.1"
+    "katex": "^0.19.1",
+    "semver": "^7.8.6",
+    "tar": "^8.1.10",
+    "dompurify": "^3.5.1"
   }
 }

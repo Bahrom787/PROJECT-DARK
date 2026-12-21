@@ -36,8 +36,21 @@ export interface EffectsDecision {
   reason: string;
 }
 
+/** Whether Energy Saver is on right now ("always", or "battery" while on battery power). */
+export function energySaverActive(performance: Pick<Settings['performance'], 'energySaver'>, onBattery: boolean): boolean {
+  const saver = performance.energySaver ?? 'off';
+  return saver === 'always' || (saver === 'battery' && onBattery);
+}
+
+/** The longest a background tab stays awake while Energy Saver is on. */
+export const ENERGY_SAVER_SLEEP_MINUTES = 10;
+
 export function resolveEffects(performance: Settings['performance'], env: EffectsEnvironment): EffectsDecision {
   const chosen = performance.effectsQuality ?? 'auto';
+  // Energy Saver wins over a chosen quality, except "off", which uses even less.
+  if (energySaverActive(performance, env.onBattery) && chosen !== 'off') {
+    return { quality: 'low', reason: performance.energySaver === 'battery' ? msg('Battery Saver') : msg('Energy Saver') };
+  }
   if (chosen !== 'auto') return { quality: chosen, reason: '' };
   // The older on/off switch for heavy effects still counts when the user turned it off.
   if (performance.heavyEffects === false) return { quality: 'low', reason: msg('heavy effects are turned off') };
@@ -68,7 +81,7 @@ export function animatedBackgrounds(quality: ResolvedEffects, reducedMotion: boo
   return !reducedMotion && (quality === 'high' || quality === 'medium');
 }
 
-/** Eco mode skips the pictures of tabs taken for the command palette's previews. */
-export function capturesTabPreviews(performance: Settings['performance']): boolean {
-  return performance.mode !== 'eco';
+/** Eco mode and Energy Saver skip the pictures of tabs taken for the command palette's previews. */
+export function capturesTabPreviews(performance: Settings['performance'], onBattery = false): boolean {
+  return performance.mode !== 'eco' && !energySaverActive(performance, onBattery);
 }

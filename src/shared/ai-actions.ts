@@ -21,6 +21,12 @@ export type AiActionId =
   | 'page-key-ideas'
   | 'page-notes'
   | 'page-docs'
+  | 'terms'
+  | 'selection-flashcards'
+  | 'page-flashcards'
+  | 'page-tables'
+  | 'page-compare'
+  | 'page-ask'
   | 'article-summarize'
   | 'article-key-ideas'
   | 'dev-diagnose';
@@ -59,6 +65,36 @@ export const AI_ACTIONS: readonly AiAction[] = [
     mode: 'coding',
     page: false,
     menu: false,
+  },
+  { id: 'terms', label: msg('Explain the difficult terms'), prompt: 'List the difficult or technical terms in the selected text and explain each in one or two simple sentences.', mode: 'study', page: false },
+  {
+    id: 'selection-flashcards',
+    label: msg('Make flashcards'),
+    prompt: 'Make study flashcards from the selected text as a Markdown table with two columns, Question and Answer. Use only facts from the text.',
+    mode: 'study',
+    page: false,
+  },
+  { id: 'page-ask', label: msg('Ask about this page'), prompt: '', mode: null, page: true },
+  {
+    id: 'page-flashcards',
+    label: msg('Make flashcards from this page'),
+    prompt: 'Make 10 study flashcards from this page as a Markdown table with two columns, Question and Answer. Use only facts from the page.',
+    mode: 'study',
+    page: true,
+  },
+  {
+    id: 'page-tables',
+    label: msg('Analyze the tables on this page'),
+    prompt: 'Find the tables or tabular data on this page. For each, say what it shows, the main patterns, highest and lowest values, and anything that looks inconsistent. Do not invent numbers that are not in the page.',
+    mode: 'research',
+    page: true,
+  },
+  {
+    id: 'page-compare',
+    label: msg('Compare with other open pages'),
+    prompt: 'Compare the attached pages: what they agree on, where they differ, and which claims only one of them makes. Attach the other pages with “Attach a page…” before sending.',
+    mode: 'research',
+    page: true,
   },
   { id: 'page-docs', label: msg('Analyze this documentation'), prompt: 'Analyze this documentation: what it covers, the main APIs or steps, and anything unclear.', mode: 'research', page: true },
 ];

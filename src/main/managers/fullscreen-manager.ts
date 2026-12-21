@@ -26,9 +26,11 @@ export class FullscreenManager {
     private readonly broadcaster: Broadcaster,
     /** URL of the active tab, so leaving a hiding mode also updates that site's remembered mode. */
     private readonly activeUrl: () => string | null = () => null,
+    /** Leaves a page's own (HTML) fullscreen in every visible tab. */
+    private readonly exitPageFullscreen: () => void = () => undefined,
   ) {
     settings.on('change', (next, prev) => {
-      if (next.fullscreen !== prev.fullscreen) this.updateWatcher();
+      if (next.fullscreen !== prev.fullscreen || next.layout.sidebarSide !== prev.layout.sidebarSide) this.updateWatcher();
     });
   }
 
@@ -38,7 +40,10 @@ export class FullscreenManager {
     window.on('leave-full-screen', () => {
       const fs = this.settings.get().fullscreen;
       if (fs.restoreOnExit && this.modeBeforeFullscreen) {
-        this.setMode(this.modeBeforeFullscreen);
+        // Never restore into a mode that would enter fullscreen again: the window would bounce back.
+        const back = this.modeBeforeFullscreen;
+        this.modeBeforeFullscreen = null;
+        this.setMode(this.forcesFullscreen(back) ? 'standard' : back);
       }
       this.modeBeforeFullscreen = null;
       this.updateWatcher();
@@ -51,12 +56,23 @@ export class FullscreenManager {
     return this.settings.get().fullscreen.mode;
   }
 
-  setMode(mode: UiMode, presetId?: string): void {
+  /** Pure mode, and a custom preset with "enter window fullscreen", put the window in fullscreen. */
+  private forcesFullscreen(mode: UiMode, presetId?: string): boolean {
+    if (mode === 'pure') return true;
+    if (mode !== 'custom') return false;
     const fs = this.settings.get().fullscreen;
-    const preset = fs.presets.find((p) => p.id === (presetId ?? fs.activePresetId));
+    return !!fs.presets.find((p) => p.id === (presetId ?? fs.activePresetId))?.enterWindowFullscreen;
+  }
+
+  setMode(mode: UiMode, presetId?: string): void {
+    const previous = this.mode;
     this.settings.update({ fullscreen: { mode, ...(presetId ? { activePresetId: presetId } : {}) } });
-    if (mode === 'custom' && preset?.enterWindowFullscreen) this.setWindowFullScreen(true);
-    if (mode === 'pure' && this.window && !this.window.isFullScreen()) this.setWindowFullScreen(true);
+    const win = this.window;
+    if (win && this.forcesFullscreen(mode, presetId) && !win.isFullScreen()) {
+      // Remember the mode from before this change, not the one just set.
+      this.modeBeforeFullscreen = previous;
+      win.setFullScreen(true);
+    }
     this.setRevealed(false);
     this.updateWatcher();
   }
@@ -95,6 +111,7 @@ export class FullscreenManager {
     const win = this.window;
     if (!win) return;
     if (win.webContents) win.webContents.send('aether-event:command', { id: 'fullscreen.exit' });
+    this.exitPageFullscreen();
     if (win.isFullScreen()) win.setFullScreen(false);
     this.modeBeforeFullscreen = null;
     if (this.mode !== 'standard') this.setMode('standard');
@@ -132,7 +149,7 @@ export class FullscreenManager {
   private updateWatcher(): void {
     const fs = this.settings.get().fullscreen;
     const preset = fs.presets.find((p) => p.id === fs.activePresetId) ?? null;
-    const config = edgeWatchConfig(fs.mode, preset, fs.sensitivity, fs.revealDelay);
+    const config = edgeWatchConfig(fs.mode, preset, fs.sensitivity, fs.revealDelay, this.settings.get().layout.sidebarSide);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (!config.enabled || !this.window) return;

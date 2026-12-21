@@ -101,6 +101,8 @@ export interface UserChromePrefs {
   bookmarksBarVisible: boolean;
   /** Whether the layout keeps tabs in the sidebar (vertical) instead of a strip. */
   verticalTabs: boolean;
+  /** Opacity of floating panels in Immersive and Pure modes (0.3 – 1); presets have their own. */
+  panelOpacity?: number;
 }
 
 export function chromeVisibility(
@@ -126,11 +128,11 @@ export function chromeVisibility(
       return { ...base, compact: true, bookmarksBar: false };
     case 'immersive':
       return revealed
-        ? { ...base, floating: true, autoHide: true, bookmarksBar: false }
+        ? { ...base, floating: true, autoHide: true, bookmarksBar: false, opacity: prefs.panelOpacity ?? 1 }
         : { ...base, tabs: false, addressBar: false, sidebar: false, bookmarksBar: false, autoHide: true, floating: true };
     case 'pure':
       return revealed
-        ? { ...base, sidebar: false, bookmarksBar: false, floating: true, autoHide: true, compact: true }
+        ? { ...base, sidebar: false, bookmarksBar: false, floating: true, autoHide: true, compact: true, opacity: prefs.panelOpacity ?? 1 }
         : { ...base, tabs: false, addressBar: false, sidebar: false, bookmarksBar: false, autoHide: true, floating: true };
     case 'custom': {
       const p = preset ?? (DEFAULT_PRESETS[0] as FullscreenPreset);
@@ -157,8 +159,9 @@ export interface EdgeWatchConfig {
   delay: number;
 }
 
-export function edgeWatchConfig(mode: UiMode, preset: FullscreenPreset | null, sensitivity: number, delay: number): EdgeWatchConfig {
-  if (mode === 'immersive') return { enabled: true, edges: ['top', 'left'], sensitivity, delay };
+export function edgeWatchConfig(mode: UiMode, preset: FullscreenPreset | null, sensitivity: number, delay: number, sidebarSide: 'left' | 'right' = 'left'): EdgeWatchConfig {
+  // The tabs and address bar come from the top, the sidebar from its own side.
+  if (mode === 'immersive') return { enabled: true, edges: ['top', sidebarSide], sensitivity, delay };
   if (mode === 'custom' && preset?.autoHide) {
     return { enabled: true, edges: preset.revealEdges, sensitivity: preset.sensitivity, delay: preset.revealDelay };
   }

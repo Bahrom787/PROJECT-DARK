@@ -67,7 +67,8 @@ describe('spaces export', () => {
     expect(JSON.stringify(spaces)).not.toContain('secret');
   });
 
-  it('offers the six templates the browser lists', () => {
-    expect(SPACE_TEMPLATES.map((t) => t.name)).toEqual(['Development', 'Study', 'Work', 'Reading', 'Projects', 'Personal']);
+  it('offers the templates the ТЗ lists (Personal, Study, Coding, Work, Research) and more', () => {
+    expect(SPACE_TEMPLATES.map((t) => t.name)).toEqual(['Personal', 'Study', 'Coding', 'Work', 'Research', 'Reading', 'Projects']);
+    expect(SPACE_TEMPLATES.find((t) => t.id === 'coding')?.aiMode).toBe('coding');
   });
 });

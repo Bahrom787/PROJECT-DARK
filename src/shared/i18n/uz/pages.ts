@@ -374,4 +374,298 @@ export const pages: Dictionary = {
   '{minutes} min read': '{minutes} daqiqalik oʻqish',
   'Shown in reader mode from {site}. The content belongs to its authors and publisher.':
     '{site} saytidan oʻqish rejimida koʻrsatilgan. Kontent mualliflari va nashriyotiga tegishli.',
+  'A photo needs a model that accepts images (for example in the Vision or Math mode settings).':
+    'Rasm uchun rasm qabul qiladigan model kerak (masalan, Vision yoki Math rejimi sozlamalarida).',
+  'Check an answer yourself':
+    'Javobni o‘zingiz tekshiring',
+  'Check my solution':
+    'Yechimimni tekshirish',
+  'Checked numerically for real x from −100 to 100.':
+    '−100 dan 100 gacha haqiqiy x uchun sonli tekshirildi.',
+  'Correct: it matches the derivative at 60 sample points.':
+    'To‘g‘ri: 60 ta nazorat nuqtasida hosila bilan mos keladi.',
+  'Derivative of f(x), to check':
+    'Tekshirish uchun f(x) hosilasi',
+  'Derivative to check':
+    'Tekshiriladigan hosila',
+  'Derivatives':
+    'Hosilalar',
+  'Domain':
+    'Aniqlanish sohasi',
+  'Equation':
+    'Tenglama',
+  'Equations':
+    'Tenglamalar',
+  'Explain the topic':
+    'Mavzuni tushuntirish',
+  'Function to draw':
+    'Grafik uchun funksiya',
+  'Functions':
+    'Funksiyalar',
+  'Give a similar problem':
+    'O‘xshash masala berish',
+  'Grades 10–11 and SAT. The assistant explains; Aether’s math engine checks the answers.':
+    '10–11-sinflar va SAT. Yordamchi tushuntiradi, Aether matematik dvigateli javoblarni tekshiradi.',
+  'Graph':
+    'Grafik',
+  'Hint':
+    'Maslahat',
+  'Inequalities':
+    'Tengsizliklar',
+  'Inequality':
+    'Tengsizlik',
+  'Irrational equations':
+    'Irratsional tenglamalar',
+  'Loading the graph…':
+    'Grafik yuklanmoqda…',
+  'Logarithms':
+    'Logarifmlar',
+  'Math Tutor':
+    'Math Tutor (matematika)',
+  'Math engine check':
+    'Matematik dvigatel tekshiruvi',
+  'Method of intervals':
+    'Oraliqlar usuli',
+  'Missed roots: {roots}':
+    'Tushirib qoldirilgan ildizlar: {roots}',
+  'My answer':
+    'Mening javobim',
+  'My solution':
+    'Mening yechimim',
+  'My solution (for “Check my solution”)':
+    'Mening yechimim («Yechimimni tekshirish» uchun)',
+  'No “Answer:” line to check.':
+    '«Answer:» qatori yo‘q, tekshiriladigan narsa yo‘q.',
+  'Not correct. The engine gets: {expected}':
+    'Noto‘g‘ri. Dvigatel natijasi: {expected}',
+  'Photo of the task':
+    'Topshiriq rasmi',
+  'Photo of the task {n}':
+    'Topshiriq rasmi {n}',
+  'Probability':
+    'Ehtimollar nazariyasi',
+  'Progressions':
+    'Progressiyalar',
+  'Roots found by the engine':
+    'Dvigatel topgan ildizlar',
+  'SAT Math':
+    'SAT Math',
+  'Sends to {name} at {host} · {model}':
+    '{name} ({host}) ga yuboriladi · {model}',
+  'Show the answer':
+    'Javobni ko‘rsatish',
+  'Show the answer to this problem':
+    'Bu masala javobini ko‘rsatish',
+  'Solution by the method of intervals':
+    'Oraliqlar usuli bilan yechim',
+  'Solve step by step':
+    'Bosqichma-bosqich yechish',
+  'Systems of equations':
+    'Tenglamalar sistemalari',
+  'Task':
+    'Topshiriq',
+  'The answer could not be read as intervals, so it was not checked.':
+    'Javobni oraliqlar sifatida o‘qib bo‘lmadi, shuning uchun tekshirilmadi.',
+  'The answer {answer} does not match.':
+    '{answer} javobi mos kelmaydi.',
+  'The answer {answer} matches.':
+    '{answer} javobi mos keladi.',
+  'The math engine could not read “{task}”: {message}':
+    'Matematik dvigatel «{task}» ni o‘qiy olmadi: {message}',
+  'This sends the photo of the task to {name} at {host}, which is not this computer. Send it?':
+    'Topshiriq rasmi {name} ({host}) ga yuboriladi, bu shu kompyuter emas. Yuborilsinmi?',
+  'Topic':
+    'Mavzu',
+  'Trigonometry':
+    'Trigonometriya',
+  'Type a function or a task to see its graph.':
+    'Grafikni ko‘rish uchun funksiya yoki topshiriq kiriting.',
+  'Type the task or attach a photo of it first.':
+    'Avval topshiriqni kiriting yoki uning rasmini biriktiring.',
+  'Type the task, for example: sqrt(x + 3) = x - 3, or (x - 2)/(x + 1) >= 0':
+    'Topshiriqni kiriting, masalan: sqrt(x + 3) = x - 3 yoki (x - 2)/(x + 1) >= 0',
+  'Uses the task above. Type your values separated by commas, or intervals for an inequality.':
+    'Yuqoridagi topshiriq olinadi. Qiymatlarni vergul bilan yoki tengsizlik uchun oraliqlarni kiriting.',
+  'correct, the equation holds':
+    'to‘g‘ri, tenglik bajariladi',
+  'f(x), for example x^2 - 4x + 3 (empty: both sides of the task)':
+    'f(x), masalan x^2 - 4x + 3 (bo‘sh: topshiriqning ikki tomoni)',
+  'for example 6 or (-inf; -1) U [2; +inf)':
+    'masalan 6 yoki (-inf; -1) U [2; +inf)',
+  'outside the domain (an extraneous root)':
+    'aniqlanish sohasidan tashqarida (begona ildiz)',
+  'the equation does not hold':
+    'tenglik bajarilmaydi',
+  'The equation has very many roots (it looks periodic), so the engine only checks the given answers, not whether any are missing.':
+    'Tenglamaning ildizlari juda ko‘p (davriy ko‘rinadi), shuning uchun dvigatel faqat berilgan javoblarni tekshiradi, barcha ildizlar topilganini emas.',
+  'AI Studio':
+    'AI Studio',
+  'AI code assistant':
+    'Kod bo‘yicha AI yordamchi',
+  'Applied to the editor. Ctrl+Z (⌘Z) undoes it.':
+    'O‘zgarish muharrirga kiritildi. Ctrl+Z (⌘Z) uni bekor qiladi.',
+  'Ask about this file, or describe a component to generate…':
+    'Bu fayl haqida so‘rang yoki yaratiladigan komponentni tasvirlang…',
+  'Changes to save in {file} (left: on disk, right: new)':
+    '{file} faylida saqlanadigan o‘zgarishlar (chapda — diskda, o‘ngda — yangi)',
+  'Close the comparison':
+    'Taqqoslashni yopish',
+  'Coding mode · {name} at {host}':
+    '«Kod» rejimi · {name}, {host}',
+  'Compare changes':
+    'O‘zgarishlarni taqqoslash',
+  'Explain':
+    'Tushuntirish',
+  'Export file…':
+    'Faylni eksport qilish…',
+  'File name, for example component.tsx':
+    'Fayl nomi, masalan component.tsx',
+  'Find bugs':
+    'Xatolarni topish',
+  'Folder: {name}':
+    'Jild: {name}',
+  'Generate':
+    'Yaratish',
+  'Loading the editor…':
+    'Muharrir yuklanmoqda…',
+  'New file':
+    'Yangi fayl',
+  'New file name':
+    'Yangi fayl nomi',
+  'No file open.':
+    'Fayl ochilmagan.',
+  'Open folder…':
+    'Jildni ochish…',
+  'Preview':
+    'Ko‘rib chiqish',
+  'Proposed change for {file} (left: now, right: proposed)':
+    '{file} uchun taklif qilingan o‘zgarish (chapda — hozir, o‘ngda — taklif)',
+  'Request to the assistant':
+    'Yordamchiga so‘rov',
+  'Review change {n} for {file}':
+    '{file} uchun {n}-o‘zgarishni ko‘rish',
+  'Save to disk…':
+    'Diskka saqlash…',
+  'Saved {file}.':
+    '{file} saqlandi.',
+  'Scratch workspace on this computer. Open a folder to work on a project.':
+    'Bu kompyuterdagi qoralama maydon. Loyiha bilan ishlash uchun jildni oching.',
+  'Suggest a refactoring':
+    'Refaktoring taklif qilish',
+  'The save of {file} was undone.':
+    '{file} saqlanishi bekor qilindi.',
+  'This sends {file} to {name} at {host}, which is not this computer. Send it?':
+    '{file} fayli {name} ({host}) ga yuboriladi, bu sizning kompyuteringiz emas. Yuborilsinmi?',
+  'Undo the save':
+    'Saqlashni bekor qilish',
+  'Write what you want first.':
+    'Avval nima qilish kerakligini yozing.',
+  '{n} files were left out (not text, too large or too many).':
+    '{n} ta fayl o‘tkazib yuborildi (matn emas, juda katta yoki juda ko‘p).',
+  'AI connection in this workspace':
+    'Bu maydondagi AI ulanishi',
+  'AI mode in this workspace':
+    'Bu maydondagi AI rejimi',
+  'AI: the connection from Settings':
+    'AI: sozlamalardagi ulanish',
+  'AI: the default mode':
+    'AI: standart rejim',
+  'Always on':
+    'Doim yoqilgan',
+  'Battery Saver':
+    'Batareyani tejash',
+  'Battery Saver: on battery only':
+    'Batareyani tejash: faqat batareyada',
+  'Blue':
+    'Ko‘k',
+  'Change place':
+    'Joyni o‘zgartirish',
+  'City for the weather':
+    'Ob-havo uchun shahar',
+  'Clear sky':
+    'Ochiq osmon',
+  'Close anyway':
+    'Baribir yopish',
+  'Cyan':
+    'Moviy',
+  'Drizzle':
+    'Mayda yomg‘ir',
+  'Energy Saver':
+    'Energiyani tejash',
+  'Exit fullscreen':
+    'To‘liq ekrandan chiqish',
+  'Feels like {n}':
+    '{n} kabi seziladi',
+  'Find':
+    'Topish',
+  'Fog':
+    'Tuman',
+  'Green':
+    'Yashil',
+  'Group colour':
+    'Guruh rangi',
+  'If you close them, the text is lost.':
+    'Yopilsa, bu matn yo‘qoladi.',
+  'Keep open':
+    'Ochiq qoldirish',
+  'Mainly clear':
+    'Asosan ochiq',
+  'Memory Saver: sleep inactive tabs after':
+    'Xotirani tejash: faol bo‘lmagan varaqlarni uxlatish vaqti',
+  'New tab opens: start page':
+    'Yangi varaq: boshlang‘ich sahifa',
+  'No place found with this name.':
+    'Bunday nomli joy topilmadi.',
+  'Only the place you choose is sent to Open-Meteo, not your location.':
+    'Open-Meteo’ga faqat siz tanlagan joy yuboriladi, joylashuvingiz emas.',
+  'Overcast':
+    'Bulutli',
+  'Page a new tab opens in this workspace':
+    'Bu maydonda yangi varaq ochadigan sahifa',
+  'Partly cloudy':
+    'Qisman bulutli',
+  'Pink':
+    'Pushti',
+  'Purple':
+    'Binafsha',
+  'Rain':
+    'Yomg‘ir',
+  'Rain showers':
+    'Jala',
+  'Red':
+    'Qizil',
+  'Snow':
+    'Qor',
+  'Snow showers':
+    'Qor yog‘ishi',
+  'Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.':
+    'Harakatsiz fon, kamroq xiralik, palitra uchun varaq rasmlari yo‘q, faol bo‘lmagan varaqlar ko‘pi bilan 10 daqiqada uxlaydi. Batareyani tejash buni faqat kompyuter batareyada ishlaganda yoqadi.',
+  'Tab layout in this workspace':
+    'Bu maydonda varaqlar joylashuvi',
+  'Tabs on the left':
+    'Varaqlar chapda',
+  'Tabs on the right':
+    'Varaqlar o‘ngda',
+  'Tabs: as in Aether Studio':
+    'Varaqlar: Aether Studio’dagidek',
+  'This AI connection does not exist any more.':
+    'Bu AI ulanishi endi mavjud emas.',
+  'This address cannot be a start page.':
+    'Bu manzil boshlang‘ich sahifa bo‘la olmaydi.',
+  'Thunderstorm':
+    'Momaqaldiroq',
+  'Unknown weather':
+    'Ob-havo noma’lum',
+  'Weather':
+    'Ob-havo',
+  'Weather data by Open-Meteo.com':
+    'Ob-havo ma’lumotlari: Open-Meteo.com',
+  'Weather is not available right now. Check the connection and try again.':
+    'Ob-havo hozir mavjud emas. Ulanishni tekshirib, qayta urinib ko‘ring.',
+  'Wind {n} km/h':
+    'Shamol {n} km/soat',
+  'Yellow':
+    'Sariq',
+  '{title} and {n} more tabs in the same process':
+    '{title} va shu jarayondagi yana {n} ta varaq',
 };

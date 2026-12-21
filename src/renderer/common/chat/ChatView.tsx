@@ -3,11 +3,12 @@
  * and the composer with modes, page context and attached files. Before anything from a page or
  * a file is sent, the user sees exactly what will go and where it goes.
  */
-import { AlertTriangle, ChevronRight, FileText, Globe, Paperclip, Pencil, RefreshCw, RotateCcw, Send, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileText, Globe, ImagePlus, Paperclip, Pencil, RefreshCw, RotateCcw, Send, Square, Trash2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react';
 import { formatStats, isPaidService, modelLabel, splitThinking } from '@shared/ai';
 import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, describeRedactions, isTextFile, prepareContext, wrapUntrusted, type Redaction } from '@shared/ai-context';
-import { allModes, findMode } from '@shared/ai-modes';
+import { allModes, findMode, resolveModeRequest } from '@shared/ai-modes';
+import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_CHARS, isAllowedImageDataUrl } from '@shared/ai-images';
 import type { ChatMessage } from '@shared/ai-chat';
 import { networkOfUrl } from '@shared/network';
 import type { TabState } from '@shared/types';
@@ -198,6 +199,13 @@ function MessageView({
       className={`group rounded-[var(--ae-radius-sm)] px-3 py-2 text-[13px] leading-relaxed ${m.role === 'user' ? 'bg-[var(--ae-accent-soft)] self-end max-w-[92%]' : 'bg-[var(--ae-raised)]'}`}
       data-role={m.role}
     >
+      {m.images?.length ? (
+        <div className="flex gap-1.5 flex-wrap mb-1.5">
+          {m.images.map((src, i) => (
+            <img key={i} src={src} alt={t('Attached image {n}', { n: i + 1 })} className="h-20 rounded-[var(--ae-radius-sm)] object-cover" />
+          ))}
+        </div>
+      ) : null}
       {reasoning ? (
         <details className="mb-1.5 text-[12px] text-muted">
           <summary className="cursor-pointer flex items-center gap-1 list-none">
@@ -311,16 +319,19 @@ function ContextPreview({ item, onRemove }: { item: PendingContext; onRemove: ()
 
 export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill, compact }: ChatViewProps) {
   const settings = useCore((s) => s.settings);
-  const { t } = useT();
+  const tr = useT();
+  const { t } = tr;
   const { provider } = connection;
   const [input, setInput] = useState('');
   const [contexts, setContexts] = useState<PendingContext[]>([]);
+  const [images, setImages] = useState<string[]>([]);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const imageRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -336,6 +347,7 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
 
   useEffect(() => {
     setContexts([]);
+    setImages([]);
     setConsent(false);
   }, [chat.chatId]);
 
@@ -343,7 +355,14 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
   const redact = settings.ai.redactSensitive;
   const modes = allModes(settings.ai.customModes);
   const mode = findMode(chat.mode, settings.ai.customModes);
-  const remote = provider ? networkOfUrl(provider.baseUrl) !== 'this-device' : false;
+  // The mode may send to its own connection and model (Settings → AI assistant → Modes).
+  const target = provider ? resolveModeRequest(mode, provider.id, settings.ai.providers, settings.ai.modeSettings[mode.id]) : null;
+  const targetProvider = target ? (settings.ai.providers.find((p) => p.id === target.providerId) ?? provider) : provider;
+  const targetModel = target?.model || targetProvider?.model || '';
+  const modeRedirects = !!provider && !!targetProvider && (targetProvider.id !== provider.id || targetModel !== provider.model);
+  const remote = targetProvider ? networkOfUrl(targetProvider.baseUrl) !== 'this-device' : false;
+  // Only a model the server says takes no images gets a warning; unknown models get none.
+  const knownNoImages = targetProvider?.id === provider?.id && connection.status?.models.find((x) => x.id === targetModel)?.vision === false;
   const lastAnswerId = [...chat.messages].reverse().find((m) => m.role === 'assistant')?.id;
 
   const attachSelection = (text: string, tabId: string | null, label?: string) => {
@@ -399,9 +418,26 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
     const room = MAX_ATTACHMENTS - contexts.filter((c) => c.kind === 'file').length;
     if (list.length > room) setError(t('You can attach up to {count} files to one message.', { count: MAX_ATTACHMENTS }));
     const added: PendingContext[] = [];
-    for (const file of list.slice(0, Math.max(0, room))) {
+    const pictures: string[] = [];
+    for (const file of list) {
+      if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) continue;
+      if (images.length + pictures.length >= MAX_IMAGES) {
+        setError(t('You can attach up to {count} images to one message.', { count: MAX_IMAGES }));
+        break;
+      }
+      const url = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+      if (url.length > MAX_IMAGE_CHARS || !isAllowedImageDataUrl(url)) setError(t('{file} is too large or not a PNG, JPEG, WebP or GIF image.', { file: file.name }));
+      else pictures.push(url);
+    }
+    if (pictures.length) setImages((current) => [...current, ...pictures].slice(0, MAX_IMAGES));
+    for (const file of list.filter((f) => !(IMAGE_TYPES as readonly string[]).includes(f.type)).slice(0, Math.max(0, room))) {
       if (!isTextFile(file.name, file.type)) {
-        setError(t('{file}: only text files (code, Markdown, CSV, JSON, logs…) can be attached. Images and binary files are not sent.', { file: file.name }));
+        setError(t('{file}: only text files (code, Markdown, CSV, JSON, logs…) and images (PNG, JPEG, WebP, GIF) can be attached.', { file: file.name }));
         continue;
       }
       if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -425,17 +461,19 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
 
   const send = async (confirmed = false) => {
     if (!provider || chat.streaming) return;
-    if (!input.trim() && !contexts.length) return;
-    if (contexts.length && remote && settings.ai.confirmBeforeSendingPage && !confirmed) {
+    if (!input.trim() && !contexts.length && !images.length) return;
+    if ((contexts.length || images.length) && remote && settings.ai.confirmBeforeSendingPage && !confirmed) {
       setConsent(true);
       return;
     }
     setConsent(false);
     const text = input;
     const items = contexts.map(({ kind, label, content }) => ({ kind, label, content }));
+    const pictures = images;
     setInput('');
     setContexts([]);
-    await chat.send(text, items, provider.id);
+    setImages([]);
+    await chat.send(text, items, provider.id, pictures);
   };
 
   const onDrop = (e: DragEvent) => {
@@ -475,14 +513,18 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
           <MessageView key={m.id} m={m} chat={chat} streaming={chat.streaming === m.id} isLastAnswer={m.id === lastAnswerId} providerId={provider?.id ?? null} />
         ))}
       </div>
-      {consent && provider ? (
+      {consent && targetProvider ? (
         <div className="mx-3 mb-2 p-3 rounded-[var(--ae-radius-sm)] bg-[var(--ae-raised)] text-[12px]" role="alertdialog" aria-label={t('Confirm sending')}>
           <div className="mb-2">
             {rich(
-              networkOfUrl(provider.baseUrl) === 'private-network'
+              networkOfUrl(targetProvider.baseUrl) === 'private-network'
                 ? t('This sends {items} to {provider} at {host}, a computer on your private network. It leaves this computer, so check that your organization allows sending this content there. Send it?')
                 : t('This sends {items} to {provider} at {host}, a service on the internet. It leaves this computer, so check that your organization allows sending this content there. Send it?'),
-              { items: contexts.map((c) => c.label).join(', '), provider: <b>{provider.name}</b>, host: hostOf(provider.baseUrl) },
+              {
+                items: [...contexts.map((c) => c.label), ...(images.length ? [tr.tp(images.length, '{n} image', '{n} images')] : [])].join(', '),
+                provider: <b>{targetProvider.name}</b>,
+                host: hostOf(targetProvider.baseUrl),
+              },
             )}
           </div>
           <div className="flex gap-2 justify-end">
@@ -502,6 +544,19 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
             <button className="ae-icon-btn !w-5 !h-5" aria-label={t('Dismiss')} onClick={() => setError(null)}>
               <X size={11} />
             </button>
+          </div>
+        ) : null}
+        {images.length ? (
+          <div className="flex gap-1.5 flex-wrap mb-1.5" aria-label={t('Images to send')}>
+            {images.map((src, i) => (
+              <span key={i} className="relative">
+                <img src={src} alt={t('Attached image {n}', { n: i + 1 })} className="h-14 rounded-[var(--ae-radius-sm)] object-cover" />
+                <button className="ae-icon-btn !w-5 !h-5 absolute -top-1.5 -right-1.5 bg-[var(--ae-raised)]" aria-label={t('Remove image {n}', { n: i + 1 })} onClick={() => setImages((list) => list.filter((_, j) => j !== i))}>
+                  <X size={10} />
+                </button>
+              </span>
+            ))}
+            {knownNoImages ? <span className="text-[11px] text-[var(--ae-warning,var(--ae-danger))] self-center">{t('{model} does not accept images, according to the server. Choose a model that does, or the Vision mode with one.', { model: targetModel })}</span> : null}
           </div>
         ) : null}
         {contexts.length ? (
@@ -540,6 +595,12 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
                 </option>
               ))}
             </select>
+            {modeRedirects && targetProvider ? (
+              <span className="text-[11px] text-muted truncate max-w-[180px]" title={t('This mode uses its own connection or model: {name} · {model}', { name: targetProvider.name, model: targetModel || t('the server’s model') })}>
+                → {targetProvider.name}
+                {targetModel ? ` · ${targetModel}` : ''}
+              </span>
+            ) : null}
             <input
               ref={fileRef}
               type="file"
@@ -553,6 +614,20 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
             <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Attach text files')} title={t('Attach text files (or drop them here)')} onClick={() => fileRef.current?.click()}>
               <Paperclip size={14} />
             </button>
+            <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Attach images')} title={t('Attach images for a model that accepts them (or paste or drop them here)')} onClick={() => imageRef.current?.click()}>
+              <ImagePlus size={14} />
+            </button>
+            <input
+              ref={imageRef}
+              type="file"
+              accept={IMAGE_TYPES.join(',')}
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files) void attachFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
             {pageTabs.length > 1 ? (
               <select
                 className="ae-input !h-7 !text-[11.5px] !w-auto max-w-[160px]"
@@ -592,7 +667,7 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
                 <Square size={14} />
               </button>
             ) : (
-              <button className="ae-icon-btn !w-8 !h-8 active" aria-label={t('Send')} disabled={!provider || (!input.trim() && !contexts.length)} onClick={() => void send()}>
+              <button className="ae-icon-btn !w-8 !h-8 active" aria-label={t('Send')} disabled={!provider || (!input.trim() && !contexts.length && !images.length)} onClick={() => void send()}>
                 <Send size={14} />
               </button>
             )}

@@ -152,6 +152,33 @@ new session.
 - See [REMOTE_AI_SETUP.md](REMOTE_AI_SETUP.md) for reaching a home computer safely; LM Studio's
   port must never be exposed to the internet.
 
+## Aether 2.0
+
+- **AI Studio preview** runs the user's HTML and JavaScript in `aether://preview`: an opaque,
+  sandboxed origin (`sandbox allow-scripts allow-modals`) with `default-src 'none'`, so it has no
+  network, no storage of Aether's pages and no preload bridge. Only `aether://code` may frame it,
+  and only internal pages may frame anything (`frame-src aether://preview`); the browser UI
+  frames nothing.
+- **Local folders** in AI Studio are read only after the user picks them in the system dialog,
+  only as text files of known kinds, without `node_modules`, `.git`, build output, hidden
+  folders or `.env` files, and written only inside a folder picked in this session, one file at
+  a time after a comparison. The model never reads or writes files.
+- **Math Tutor** never runs code from the model: math.js is used with `import`, `evaluate`,
+  `parse`, `simplify`, `derivative`, `resolve`, `reviver` and `compile` disabled inside
+  expressions.
+- **Typed text** is checked in an isolated world and only a yes or no leaves the page; password
+  fields are never read.
+- **Weather** is fetched by the main process for a place the user typed; the start page has no
+  network access of its own, and the computer's location is never read.
+- **Sync**: files are encrypted (AES-256-GCM, key from the passphrase with scrypt) before they
+  reach the shared folder; the passphrase is not stored and the key is kept with `safeStorage`.
+  Without system protection sync is refused. AI keys and connections, passwords, cookies,
+  history and visited-site lists are never in the files. Another computer's file is checked
+  like a backup file before anything is applied, addresses are limited to web addresses, and
+  sync never deletes data. `sync:setup` accepts only the folder picked in the dialog.
+- **Crash log** (`crash.log`): keys, tokens and passwords are removed from messages before they
+  are written.
+
 ## Updates and releases
 
 - Aether checks for updates only when the user asks. CI never publishes; the release workflow

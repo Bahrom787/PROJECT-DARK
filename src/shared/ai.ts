@@ -11,8 +11,10 @@ export const AI_PROVIDER_KINDS: { kind: AiProviderKind; name: string; hint: stri
   { kind: 'openai', name: 'OpenAI', hint: msg('Requires an OpenAI API key.') },
   { kind: 'anthropic', name: 'Anthropic', hint: msg('Requires an Anthropic API key.') },
   { kind: 'gemini', name: 'Google Gemini', hint: msg('Requires a Gemini API key.') },
-  { kind: 'ollama', name: 'Ollama', hint: msg('Local models. Nothing leaves your computer.') },
+  { kind: 'deepseek', name: 'DeepSeek', hint: msg('Requires a DeepSeek API key.') },
+  { kind: 'magnitude', name: 'Magnitude', hint: msg('Local engine from magnitude.dev. Nothing leaves your computer.') },
   { kind: 'lmstudio', name: 'LM Studio', hint: msg('Local server started from LM Studio.') },
+  { kind: 'ollama', name: 'Ollama', hint: msg('Local models. Nothing leaves your computer.') },
   { kind: 'openai-compatible', name: msg('OpenAI-compatible'), hint: msg('Any server that speaks the OpenAI chat API.') },
 ];
 
@@ -21,6 +23,9 @@ export const DEFAULT_BASE_URLS: Record<AiProviderKind, string> = {
   openrouter: 'https://openrouter.ai/api/v1',
   anthropic: 'https://api.anthropic.com',
   gemini: 'https://generativelanguage.googleapis.com',
+  deepseek: 'https://api.deepseek.com/v1',
+  // Magnitude's OpenAI-compatible API (magnitude.dev, docs/api/overview).
+  magnitude: 'http://127.0.0.1:10100/inference/v1',
   // 127.0.0.1 rather than localhost: localhost may resolve to ::1 first, and LM Studio and
   // Ollama listen on IPv4 by default, which then looks like "server not running".
   ollama: 'http://127.0.0.1:11434/v1',
@@ -33,6 +38,8 @@ export const KEY_REQUIRED: Record<AiProviderKind, boolean> = {
   openrouter: true,
   anthropic: true,
   gemini: true,
+  deepseek: true,
+  magnitude: false,
   ollama: false,
   lmstudio: false,
   'openai-compatible': false,
@@ -49,6 +56,8 @@ export const KEY_OPTIONAL: Record<AiProviderKind, boolean> = {
   openrouter: false,
   anthropic: false,
   gemini: false,
+  deepseek: false,
+  magnitude: true,
   ollama: true,
   lmstudio: true,
   'openai-compatible': true,
@@ -69,6 +78,7 @@ export type AiErrorCode =
   | 'out-of-memory'
   | 'context-overflow'
   | 'bad-address'
+  | 'empty-response'
   | 'rate-limited'
   | 'server'
   | 'unknown';
@@ -87,6 +97,14 @@ export interface AiModelInfo {
   maxContext?: number;
   /** Context the model was loaded with, in tokens. */
   loadedContext?: number;
+  /** A readable name, when the server gives one besides the id (Magnitude, OpenRouter). */
+  name?: string;
+  /** The server says the model accepts images. Unknown when not set. */
+  vision?: boolean;
+  /** Reasoning efforts the model accepts, as the server lists them (Magnitude). */
+  reasoningEfforts?: string[];
+  /** Request parameters the server says the model accepts (Magnitude, OpenRouter). */
+  supportedParameters?: string[];
 }
 
 export interface AiConnectionStatus {
@@ -117,8 +135,23 @@ export interface AiRequestStats {
   completionTokens?: number;
   tokensPerSecond?: number;
   finishReason?: string;
+  /** Prompt (input) processing speed as the server measured it. Only some servers report it. */
+  promptTokensPerSecond?: number;
+  /** Generation speed as the server measured it (tokensPerSecond is Aether's own measurement). */
+  serverTokensPerSecond?: number;
+  /** Input tokens the server took from its cache. */
+  cachedTokens?: number;
   outcome: 'done' | 'cancelled' | 'error';
   errorCode?: AiErrorCode;
+}
+
+/** What Aether can learn about the computer for the AI Performance Center. */
+export interface AiSystemInfo {
+  totalMemoryBytes: number;
+  freeMemoryBytes: number;
+  /** The graphics card Chromium reports, if any. Its memory use (VRAM) is not available. */
+  gpu: string | null;
+  platform: string;
 }
 
 export interface AiMetrics {
@@ -139,6 +172,7 @@ export interface AiDetectedServer {
 export const LOCAL_SERVER_CANDIDATES: { kind: AiProviderKind; name: string; baseUrl: string }[] = [
   { kind: 'lmstudio', name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1' },
   { kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1' },
+  { kind: 'magnitude', name: 'Magnitude', baseUrl: 'http://127.0.0.1:10100/inference/v1' },
   { kind: 'openai-compatible', name: 'llama.cpp server', baseUrl: 'http://127.0.0.1:8080/v1' },
 ];
 
@@ -198,7 +232,11 @@ export function formatStats(stats: AiRequestStats, tr: Translator = ENGLISH): st
   const parts: string[] = [];
   if (stats.ttftMs !== undefined) parts.push(t('first token {seconds} s', { seconds: sec(stats.ttftMs) }));
   parts.push(t('total {seconds} s', { seconds: sec(stats.totalMs) }));
-  if (stats.tokensPerSecond !== undefined) parts.push(t('{speed} tok/s', { speed: tr.locale === 'en' ? stats.tokensPerSecond : formatNumber(stats.tokensPerSecond, tr.locale) }));
+  const speed = (n: number) => (tr.locale === 'en' ? n : formatNumber(n, tr.locale));
+  // The server's own figures, when it sends them, separate reading the prompt from writing.
+  if (stats.promptTokensPerSecond !== undefined) parts.push(t('prompt {speed} tok/s', { speed: speed(stats.promptTokensPerSecond) }));
+  if (stats.serverTokensPerSecond !== undefined) parts.push(t('generation {speed} tok/s', { speed: speed(stats.serverTokensPerSecond) }));
+  else if (stats.tokensPerSecond !== undefined) parts.push(t('{speed} tok/s', { speed: speed(stats.tokensPerSecond) }));
   if (stats.completionTokens !== undefined) parts.push(tp(stats.completionTokens, '{n} tokens', '{n} tokens'));
   if (stats.finishReason === 'length' || stats.finishReason === 'max_tokens' || stats.finishReason === 'MAX_TOKENS') parts.push(t('cut off at the token limit'));
   return parts.join(' · ');
@@ -206,8 +244,9 @@ export function formatStats(stats: AiRequestStats, tr: Translator = ENGLISH): st
 
 export function modelLabel(m: AiModelInfo, tr: Pick<Translator, 't'> = ENGLISH): string {
   const { t } = tr;
-  const extra = [m.quantization, m.loaded === true ? t('loaded') : m.loaded === false ? t('not loaded') : undefined].filter(Boolean);
-  return extra.length ? `${m.id} (${extra.join(', ')})` : m.id;
+  const extra = [m.quantization, m.vision ? t('images') : undefined, m.loaded === true ? t('loaded') : m.loaded === false ? t('not loaded') : undefined].filter(Boolean);
+  const label = m.name ? `${m.name} · ${m.id}` : m.id;
+  return extra.length ? `${label} (${extra.join(', ')})` : label;
 }
 
 /** Starting points for a new connection. The address of a remote one is the user's to fill in. */
@@ -232,16 +271,18 @@ export const AI_CONNECTION_TEMPLATES: readonly AiConnectionTemplate[] = [
     hint: msg('LM Studio on your home computer, reached over a private network such as Tailscale. See the remote access guide.'),
   },
   { id: 'lmstudio', name: 'LM Studio', kind: 'lmstudio', baseUrl: DEFAULT_BASE_URLS.lmstudio, hint: msg('LM Studio’s local server.') },
+  { id: 'magnitude', name: 'Magnitude', kind: 'magnitude', baseUrl: DEFAULT_BASE_URLS.magnitude, hint: msg('Magnitude on this computer (the app or "magnitude serve").') },
   { id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: DEFAULT_BASE_URLS.ollama, hint: msg('Ollama on this computer.') },
   { id: 'llamacpp', name: 'llama.cpp server', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:8080/v1', hint: msg('llama-server from llama.cpp, OpenAI-compatible API.') },
   { id: 'openrouter', name: 'OpenRouter', kind: 'openrouter', baseUrl: DEFAULT_BASE_URLS.openrouter, hint: msg('Hosted models, paid by your OpenRouter key.') },
   { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: DEFAULT_BASE_URLS.openai, hint: msg('Hosted, paid by your OpenAI key.') },
   { id: 'anthropic', name: 'Anthropic', kind: 'anthropic', baseUrl: DEFAULT_BASE_URLS.anthropic, hint: msg('Hosted, paid by your Anthropic key.') },
   { id: 'gemini', name: 'Google Gemini', kind: 'gemini', baseUrl: DEFAULT_BASE_URLS.gemini, hint: msg('Hosted, paid by your Gemini key.') },
+  { id: 'deepseek', name: 'DeepSeek', kind: 'deepseek', baseUrl: DEFAULT_BASE_URLS.deepseek, hint: msg('Hosted, paid by your DeepSeek key.') },
   { id: 'custom', name: msg('Custom'), kind: 'openai-compatible', baseUrl: '', placeholder: 'http://192.168.1.20:8000/v1', hint: msg('Any server with an OpenAI-compatible chat API.') },
 ];
 
 /** Hosted services billed by the user's key. Aether never switches to one by itself. */
 export function isPaidService(provider: Pick<AiProviderConfig, 'kind'>): boolean {
-  return provider.kind === 'openai' || provider.kind === 'anthropic' || provider.kind === 'gemini' || provider.kind === 'openrouter';
+  return provider.kind === 'openai' || provider.kind === 'anthropic' || provider.kind === 'gemini' || provider.kind === 'openrouter' || provider.kind === 'deepseek';
 }

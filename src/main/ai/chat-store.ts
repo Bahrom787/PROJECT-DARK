@@ -148,6 +148,37 @@ export class ChatStore {
     return row ? toSummary(row) : null;
   }
 
+  /**
+   * Puts a chat from another computer (sync) in place with its own title and times. A chat id
+   * that belongs to another profile here is left alone. Folders are not synced.
+   */
+  importChat(profileId: string, chat: Chat): boolean {
+    const existing = this.db.get<{ profile_id: string; updated_at: number }>('SELECT profile_id, updated_at FROM ai_chats WHERE id = ?', chat.id);
+    if (existing && (existing.profile_id !== profileId || existing.updated_at >= chat.updatedAt)) return false;
+    const messages = chat.messages.slice(-MAX_CHAT_MESSAGES);
+    this.db.transaction(() => {
+      if (existing) {
+        this.db.run('UPDATE ai_chats SET title = ?, pinned = ?, mode = ?, updated_at = ? WHERE id = ?', chat.title.slice(0, 200) || 'Untitled chat', chat.pinned ? 1 : 0, chat.mode.slice(0, 64), chat.updatedAt, chat.id);
+        this.db.run('DELETE FROM ai_messages WHERE chat_id = ?', chat.id);
+      } else {
+        this.db.run(
+          'INSERT INTO ai_chats (id, profile_id, title, folder_id, pinned, mode, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+          chat.id,
+          profileId,
+          chat.title.slice(0, 200) || 'Untitled chat',
+          chat.pinned ? 1 : 0,
+          chat.mode.slice(0, 64),
+          chat.createdAt,
+          chat.updatedAt,
+        );
+      }
+      messages.forEach((m, i) => {
+        this.db.run('INSERT INTO ai_messages (chat_id, position, id, role, content, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', chat.id, i, String(m.id).slice(0, 64), m.role, String(m.content), dataOf(m), m.createdAt || chat.updatedAt);
+      });
+    });
+    return true;
+  }
+
   update(profileId: string, id: string, patch: { title?: string; pinned?: boolean; folderId?: string | null }): boolean {
     const own = this.db.get<{ id: string }>('SELECT id FROM ai_chats WHERE id = ? AND profile_id = ?', id, profileId);
     if (!own) return false;

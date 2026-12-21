@@ -61,6 +61,7 @@ export type ToolbarItem = (typeof TOOLBAR_ITEMS)[number];
 
 export const WIDGET_TYPES = [
   'greeting',
+  'weather',
   'clock',
   'search',
   'quicklinks',
@@ -181,6 +182,16 @@ const dashboardSchema = z
     pomodoro: z
       .object({ focusMinutes: z.number().int().min(1).max(120).default(25), breakMinutes: z.number().int().min(1).max(60).default(5) })
       .default({ focusMinutes: 25, breakMinutes: 5 }),
+    /** The weather widget's place (typed by the user, never the computer's location) and units. */
+    weather: z
+      .object({
+        place: z
+          .object({ name: z.string().min(1).max(80), detail: z.string().max(170), latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
+          .nullable()
+          .default(null),
+        units: z.enum(['celsius', 'fahrenheit']).default('celsius'),
+      })
+      .default({ place: null, units: 'celsius' }),
   });
 
 /**
@@ -197,7 +208,24 @@ export const aiParamsSchema = z.object({
   stop: z.array(z.string().min(1).max(100)).max(4).default([]),
   seed: z.number().int().min(0).max(2_147_483_647).nullable().default(null),
   repeatPenalty: z.number().min(0).max(3).nullable().default(null),
+  /** Sampling from the K most likely tokens. Sent only to local servers that accept it. */
+  topK: z.number().int().min(1).max(1000).nullable().default(null),
+  /** How long a reasoning model thinks. Sent only where the server or model supports it. */
+  reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().default(null),
+  /** false asks OpenAI-style servers for the whole answer at once; null or true streams it. */
+  stream: z.boolean().nullable().default(null),
 });
+
+/** What a mode changes for its requests (see ai.modeSettings). */
+export const aiModeSettingsSchema = z.object({
+  /** Connection used for this mode; null means the chat's current connection. */
+  providerId: z.string().max(64).nullable().default(null),
+  /** Model on that connection; empty means the connection's model. */
+  model: z.string().max(200).default(''),
+  /** Values set here replace the connection's for this mode; null keeps the connection's. */
+  params: aiParamsSchema.partial().default({}),
+});
+export type AiModeSettings = z.infer<typeof aiModeSettingsSchema>;
 
 /** Large local models can take minutes to load, so the first-token limit is generous. */
 export const aiTimeoutsSchema = z.object({
@@ -271,8 +299,13 @@ export const settingsSchema = z.object({
       /** Quality of visual effects; see src/shared/performance.ts. */
       effectsQuality: z.enum(['auto', 'high', 'medium', 'low', 'off']).default('auto'),
       pauseBackgroundAnimations: z.boolean().default(true),
+      /**
+       * Energy Saver: low effects, no tab pictures for the palette and tabs asleep after at most
+       * 10 minutes. 'battery' turns it on only while the computer runs on battery (Battery Saver).
+       */
+      energySaver: z.enum(['off', 'battery', 'always']).default('off'),
     })
-    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true }),
+    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true, energySaver: 'off' }),
   privacy: z
     .object({
       sendGlobalPrivacyControl: z.boolean().default(true),
@@ -292,7 +325,7 @@ export const settingsSchema = z.object({
         .array(
           z.object({
             id: z.string().min(1).max(64),
-            kind: z.enum(['openai', 'openrouter', 'anthropic', 'gemini', 'ollama', 'lmstudio', 'openai-compatible']),
+            kind: z.enum(['openai', 'openrouter', 'anthropic', 'gemini', 'deepseek', 'ollama', 'lmstudio', 'magnitude', 'openai-compatible']),
             name: z.string().min(1).max(64),
             baseUrl: z.string().max(512),
             model: z.string().max(200).default(''),
@@ -319,6 +352,11 @@ export const settingsSchema = z.object({
         .default([]),
       /** Mode used for new chats. */
       defaultMode: z.string().max(64).default('general'),
+      /**
+       * Per mode: which connection and model to use, and sampling values that replace the
+       * connection's for that mode. Unset fields fall back to the chat's connection.
+       */
+      modeSettings: z.record(z.string().max(64), aiModeSettingsSchema).default({}),
       /** Remove card numbers, API keys and passwords from page text and attached files before sending. */
       redactSensitive: z.boolean().default(true),
     })
@@ -329,6 +367,7 @@ export const settingsSchema = z.object({
       maxPageCharacters: 24000,
       customModes: [],
       defaultMode: 'general',
+      modeSettings: {},
       redactSensitive: true,
     }),
   developer: z

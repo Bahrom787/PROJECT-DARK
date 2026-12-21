@@ -44,3 +44,22 @@ browser's start.
 The reader never inserts page HTML: the script returns a tree of allowed elements, the main
 process checks it again (`cleanNodes` in `src/shared/reader.ts`) and the reader page renders it
 as React elements. Search uses the browser's CSS Custom Highlight API, so no library is needed.
+
+## Aether 2.0: Math Tutor and AI Studio
+
+All of these are bundled; none load anything from the network at run time. Each heavy one is
+in its own chunk that loads only when its page opens.
+
+| Library | Version | Licence | Why |
+| --- | --- | --- | --- |
+| mathjs | 15.3.0 | Apache-2.0 | The Math Tutor's own check of answers: parsing, numeric roots, domains, derivatives. Used through a restricted instance (`src/shared/math/engine.ts`) in which `import`, `createUnit`, `evaluate`, `parse`, `simplify`, `derivative`, `resolve`, `reviver` and `compile` cannot be called from an expression, so a model's text never runs as code. |
+| jsxgraph | 1.14.4 | MIT OR LGPL-3.0-or-later (used under MIT) | Function graphs in the Math Tutor. Only its board and curve API is used; its JessieCode interpreter (which contains an `eval`) is never given text. |
+| monaco-editor | 0.58.0 | MIT | The code editor of AI Studio, with its own web workers (allowed by `worker-src 'self' blob:`). |
+| pdfjs-dist | 6.5.438 | Apache-2.0 | Text of PDF pages for the assistant. Bundled into the main process and run there with fonts, XFA and scripts off; only text comes out. |
+| dompurify | 3.5.1 | MPL-2.0 OR Apache-2.0 | Not used directly: monaco-editor depends on it. Forced to 3.5.x with an `overrides` entry because the version monaco pulls in has a known advisory. |
+
+## Services
+
+| Service | Used for | Terms |
+| --- | --- | --- |
+| Open-Meteo (open-meteo.com) | The start page's weather widget, only when the widget is on the page | Free for non-commercial use without a key; data under CC BY 4.0, credited in the widget. Only the place the user typed is sent, from the main process. |

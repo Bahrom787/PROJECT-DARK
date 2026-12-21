@@ -2,15 +2,23 @@
  * Wires every manager together: owns the window, the IPC handlers, keyboard shortcuts,
  * session persistence and the state broadcast to the UI.
  */
-import { app, type BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, type Input, type WebContents } from 'electron';
+import { CodeProjects } from './code-projects';
+import { WeatherService } from './weather';
+import { SyncManager } from './sync/sync-manager';
+import type { SyncWorkspace } from '@shared/sync';
+import { BENCHMARK_CATEGORIES } from '@shared/ai-benchmark';
+import { isAllowedImageDataUrl, MAX_IMAGES } from '@shared/ai-images';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, safeStorage, session, shell, type Input, type WebContents } from 'electron';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
 import type { CommandId } from '@shared/commands';
-import { COMMAND_IDS, findCommandForInput } from '@shared/commands';
+import { COMMAND_IDS, findCommandForInput, matchesAccelerator } from '@shared/commands';
+import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
-import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem } from '@shared/types';
-import { appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, settingsSchema, type Settings } from '@shared/settings';
+import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
+import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
+import type { AiChatMessage } from '@shared/ipc';
 import {
   BACKUP_LIMITS,
   BACKUP_PARTS,
@@ -73,7 +81,6 @@ const SESSION_KEY = 'session';
 const BEFORE_RESTORE_KEY = 'backup.beforeRestore';
 /** Today's date for a folder name: ISO in English as before, the language's own format otherwise. */
 const localDate = (locale: Locale) => (locale === 'en' ? new Date().toLocaleDateString('en-CA') : formatDate(new Date(), locale));
-const GROUP_COLORS = ['#7c9cff', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185'];
 
 /** Commands the main process carries out itself; all others are forwarded to the UI. */
 const MAIN_COMMANDS = new Set<CommandId>([
@@ -116,6 +123,8 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'settings.open',
   'studio.open',
   'ai.open',
+  'math.open',
+  'code.open',
   'reader.toggle',
   'workspace.next',
   'workspace.previous',
@@ -166,11 +175,21 @@ export class AetherController {
   readonly tabSets: TabSetStore;
   /** Hover previews of tabs, in memory only; dropped when the tab closes. */
   private readonly previews = new Map<string, { data: string; at: number }>();
+  /** Counts views:overlay calls, so an open that finishes after a close is dropped. */
+  private overlayRequest = 0;
+  private readonly codeProjects = new CodeProjects();
+  private readonly weather = new WeatherService();
+  private sync!: SyncManager;
+  private syncTimer: NodeJS.Timeout | null = null;
+  /** The folder the user picked in the system dialog, the only one sync:setup accepts. */
+  private pickedSyncFolder: string | null = null;
   readonly tools: PageTools;
   window: BrowserWindow | null = null;
   private stateTimer: NodeJS.Timeout | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
   private quitting = false;
+  /** The user already agreed to quit while downloads were running. */
+  private quitWithDownloadsConfirmed = false;
   /** The backup file the user opened for restoring, kept here so the page never sends it back. */
   private pendingBackup: { id: string; fileName: string; parsed: ParsedBackup } | null = null;
 
@@ -182,10 +201,17 @@ export class AetherController {
     this.permissionStore = new PermissionStore(this.db);
     this.permissions = new PermissionManager(this.permissionStore, this.broadcaster, (contents) => this.tabIdOf(contents));
     this.downloads = new DownloadManager(this.db, this.settings, this.broadcaster, () => this.window);
+    this.downloads.retrySession = () => this.sessions.get(this.model.activeTab()?.profileId ?? 'default');
     this.updates = new UpdateManager((status) => this.broadcaster.toAll('update', status), () => this.tr());
     this.sessions = new SessionManager(this.settings, this.permissions, this.downloads);
     this.tabs = new TabManager(this.model, this.sessions, this.history, this.settings);
-    this.fullscreen = new FullscreenManager(this.settings, this.broadcaster, () => this.model.activeTab()?.url ?? null);
+    this.tabs.downloadsFrom = (id) => this.downloads.hasActiveDownloadFrom(id);
+    this.fullscreen = new FullscreenManager(
+      this.settings,
+      this.broadcaster,
+      () => this.model.activeTab()?.url ?? null,
+      () => this.tabs.exitPageFullscreen(),
+    );
     this.performance = new PerformanceManager(this.tabs, this.downloads, this.settings);
     this.extensions = new ExtensionManager(this.sessions, this.settings);
     this.extensionPanel = new ExtensionPanel({
@@ -227,6 +253,13 @@ export class AetherController {
     this.wireEvents();
     this.createWindow();
     this.performance.start();
+    this.sync = this.createSync();
+    // Sync shortly after start and every 5 minutes while it is set up.
+    const syncSoon = () => {
+      if (this.sync.status().configured) void this.sync.syncNow().then(() => this.scheduleState(), () => undefined);
+    };
+    setTimeout(syncSoon, 20_000).unref?.();
+    this.syncTimer = setInterval(syncSoon, 5 * 60_000);
     this.installAppMenu();
   }
 
@@ -267,9 +300,30 @@ export class AetherController {
     win.on('leave-full-screen', refresh);
     win.on('focus', refresh);
     win.on('blur', refresh);
-    win.on('close', () => this.saveSession());
+    win.on('close', (event) => {
+      if (!this.unsavedConfirmed) {
+        // Pages with text the user typed are asked about first (an async check), then the
+        // window closes again with the answer.
+        event.preventDefault();
+        void this.confirmCloseUnsaved().then((ok) => {
+          if (ok && !win.isDestroyed()) win.close();
+        });
+        return;
+      }
+      if (!this.confirmQuitWithDownloads()) {
+        event.preventDefault();
+        this.unsavedConfirmed = false;
+        return;
+      }
+      this.saveSession();
+    });
     win.on('closed', () => {
       this.window = null;
+      // Aether has one main window. Without it, site popups would keep a windowless app running
+      // with tab pages (and their audio) alive, so close everything and quit.
+      this.tabs.destroyAll();
+      for (const other of BrowserWindow.getAllWindows()) if (!other.isDestroyed()) other.close();
+      app.quit();
     });
     win.webContents.once('did-finish-load', () => {
       this.performance.markStartup();
@@ -297,6 +351,14 @@ export class AetherController {
     this.tabs.on('navigated', (tabId, url) => {
       if (this.model.activeTab()?.id === tabId) this.fullscreen.applySiteMode(url);
     });
+    this.tabs.on('external-link', (tabId, url, pageUrl) => {
+      const tab = this.model.getTab(tabId);
+      const wc = this.tabs.webContentsOf(tabId);
+      if (!tab || !wc) return;
+      void this.permissions.requestExternal(tab.profileId, wc, pageUrl, url).then((granted) => {
+        if (granted) void shell.openExternal(url).catch(() => undefined);
+      });
+    });
     this.tabs.on('closed', (tabId) => {
       this.permissions.cancelForTab(tabId);
       this.previews.delete(tabId);
@@ -305,10 +367,13 @@ export class AetherController {
     // The page is still on screen at this moment, so the picture is not empty.
     this.tabs.on('hiding', (tabId) => {
       // Eco mode skips the picture taken for the palette's tab previews.
-      if (!capturesTabPreviews(this.settings.get().performance)) return;
+      if (!capturesTabPreviews(this.settings.get().performance, powerMonitor.isOnBatteryPower())) return;
       void this.tools
         .thumbnail(tabId)
-        .then((data) => data && this.previews.set(tabId, { data, at: Date.now() }))
+        .then((data) => {
+          // The tab may have closed while the picture was taken.
+          if (data && this.model.getTab(tabId)) this.previews.set(tabId, { data, at: Date.now() });
+        })
         .catch(() => undefined);
     });
     this.settings.on('change', (next, prev) => {
@@ -449,7 +514,15 @@ export class AetherController {
     }
     const settings = this.settings.get();
     const id = findCommandForInput(effectiveKeybindings(settings, process.platform), input, process.platform);
-    if (!id) return;
+    if (!id) {
+      // A fullscreen preset's own hotkey applies that preset (commands come first).
+      const preset = settings.fullscreen.presets.find((p) => matchesAccelerator(p.hotkey, input, process.platform));
+      if (preset) {
+        event.preventDefault();
+        this.fullscreen.setMode('custom', preset.id);
+      }
+      return;
+    }
     debugLog('shortcut', tabId ?? 'ui', id);
     event.preventDefault();
     this.runCommand(id);
@@ -576,6 +649,12 @@ export class AetherController {
         break;
       case 'ai.open':
         open('aether://ai/');
+        break;
+      case 'math.open':
+        open('aether://math/');
+        break;
+      case 'code.open':
+        open('aether://code/');
         break;
       case 'reader.toggle': {
         const active = this.model.activeTab();
@@ -981,12 +1060,13 @@ export class AetherController {
 
     router.handle('tab:create', (sender, options) => {
       const url = options?.url === undefined ? undefined : str(options.url, 32_768);
-      // Internal pages cannot open other internal pages except through normal links.
+      // TabManager.create only opens addresses allowed in tabs (isAllowedTabUrl). Internal pages
+      // open next to themselves; the browser UI may say where.
       const created = this.tabs.create({
         url,
         workspaceId: options?.workspaceId === undefined ? undefined : str(options.workspaceId, 64),
         activate: options?.activate === undefined ? true : bool(options.activate),
-        afterTabId: sender.kind === 'internal' ? (this.tabIdOf(sender.contents) ?? undefined) : options?.afterTabId,
+        afterTabId: sender.kind === 'internal' ? (this.tabIdOf(sender.contents) ?? undefined) : options?.afterTabId === undefined ? undefined : str(options.afterTabId, 64),
         pinned: options?.pinned === undefined ? false : bool(options.pinned),
       });
       return created.id;
@@ -1070,6 +1150,7 @@ export class AetherController {
         color: data.color ? str(data.color, 32) : '#7c9cff',
         profileId: data.profileId && this.model.profiles.some((p) => p.id === data.profileId) ? data.profileId : 'default',
         themeId: data.themeId ? str(data.themeId, 64) : null,
+        ...this.workspaceChoices(data),
       });
       this.scheduleState();
       return ws.id;
@@ -1082,13 +1163,29 @@ export class AetherController {
       if (patch.themeId !== undefined) clean.themeId = patch.themeId === null ? null : str(patch.themeId, 64);
       // The profile select in Settings sent this before, but it was dropped here, so the choice never stuck.
       if (patch.profileId !== undefined) clean.profileId = str(patch.profileId, 64);
-      this.model.updateWorkspace(str(id, 64), clean);
+      Object.assign(clean, this.workspaceChoices(patch));
+      const wsId = str(id, 64);
+      this.model.updateWorkspace(wsId, clean);
+      // Open tabs follow the new profile, so one workspace never mixes two profiles' cookies.
+      if (clean.profileId !== undefined) this.tabs.rebindWorkspace(wsId);
       this.scheduleState();
     });
-    router.handle('workspace:remove', (_s, id) => {
+    // Chats switch the connection of the workspace they run in, when it has its own (no other field).
+    router.handle('workspace:setAi', (_s, id, patch) => {
+      const wsId = str(id, 64);
+      const ws = this.model.workspaces.find((w) => w.id === wsId);
+      if (!ws) return;
+      const choices = this.workspaceChoices({ aiProviderId: patch.aiProviderId, aiMode: patch.aiMode });
+      this.model.updateWorkspace(wsId, { ...(choices.aiProviderId !== undefined ? { aiProviderId: choices.aiProviderId } : {}), ...(choices.aiMode !== undefined ? { aiMode: choices.aiMode } : {}) });
+      this.scheduleState();
+    });
+    router.handle('workspace:remove', async (_s, id) => {
+      const wsId = str(id, 64);
       if (this.model.workspaces.length <= 1) throw new Error(t('At least one workspace is required.'));
-      const closed = this.model.removeWorkspace(str(id, 64));
-      for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
+      const unsaved = await this.tabs.tabsWithUnsavedInput(this.model.tabsOf(wsId).map((x) => x.id));
+      if (unsaved.length && !this.tabs.confirmDiscard(unsaved)) return;
+      const closed = this.model.removeWorkspace(wsId);
+      this.tabs.disposeRemoved(closed);
       this.activateWorkspace(this.model.activeWorkspaceId);
     });
     router.handle('spaces:list', (_s, query) => this.tabSets.list(str(query ?? '', 200)));
@@ -1098,7 +1195,7 @@ export class AetherController {
       if (this.model.workspaces.length <= 1) throw new Error(t('Add another workspace before archiving this one.'));
       const setId = this.saveTabSet(wsId, true);
       const closed = this.model.removeWorkspace(wsId);
-      for (const tabId of closed) this.tabs.views.get(tabId)?.webContents.close();
+      this.tabs.disposeRemoved(closed);
       this.activateWorkspace(this.model.activeWorkspaceId);
       return setId;
     });
@@ -1186,6 +1283,8 @@ export class AetherController {
       this.extensionPanel.raise();
     });
     router.handle('views:overlay', async (_s, open) => {
+      // Opening awaits a screenshot; a close that arrives meanwhile must win, or the page stays hidden.
+      const request = ++this.overlayRequest;
       let image: string | null = null;
       if (bool(open)) {
         const id = this.targetTab();
@@ -1194,6 +1293,7 @@ export class AetherController {
           const shot = await wc.capturePage().catch(() => null);
           if (shot && !shot.isEmpty()) image = shot.toDataURL();
         }
+        if (request !== this.overlayRequest) return null;
       }
       this.tabs.setOverlay(open);
       this.extensionPanel.setCovered(open);
@@ -1360,17 +1460,69 @@ export class AetherController {
     router.handle('ai:chat', (sender, request) => {
       if (!Array.isArray(request.messages) || request.messages.length > 200) throw new TypeError('Bad request');
       const temperature = request.temperature === undefined || request.temperature === null ? null : num(request.temperature, 0, 2);
+      // A mode's values are checked against the same limits as a connection's.
+      const params = request.params === undefined ? null : aiParamsSchema.partial().strict().safeParse(request.params);
+      if (params && !params.success) throw new TypeError('Bad parameters');
+      let images = 0;
+      const messages = request.messages.map((m) => {
+        const message: AiChatMessage = { role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) };
+        if (m.images !== undefined) {
+          if (!Array.isArray(m.images) || m.images.length > MAX_IMAGES || !m.images.every(isAllowedImageDataUrl) || message.role !== 'user') throw new TypeError('Bad images');
+          images += m.images.length;
+          if (m.images.length) message.images = m.images;
+        }
+        return message;
+      });
+      if (images > MAX_IMAGES * 2) throw new TypeError('Too many images');
       this.ai.chat(
         {
           requestId: str(request.requestId, 64),
           providerId: str(request.providerId, 64),
-          messages: request.messages.map((m) => ({ role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) })),
+          messages,
           ...(temperature !== null ? { temperature } : {}),
+          ...(request.model ? { model: str(request.model, 200) } : {}),
+          ...(params?.data ? { params: params.data } : {}),
         },
         sender.contents,
       );
     });
     router.handle('ai:cancel', (sender, id) => this.ai.cancel(str(id, 64), sender.contents));
+    router.handle('ai:history', () => this.ai.history());
+    router.handle('ai:clearHistory', () => this.ai.clearHistory());
+    router.handle('ai:system', () => this.ai.systemInfo());
+    router.handle('ai:benchmarkRun', (sender, providerIds, categories) => {
+      if (!Array.isArray(providerIds) || providerIds.length === 0 || providerIds.length > 6) throw new TypeError('Choose one to six connections');
+      if (!Array.isArray(categories) || categories.length === 0) throw new TypeError('Choose at least one category');
+      const ids = [...new Set(providerIds.map((id) => str(id, 64)))];
+      const known = new Set(this.settings.get().ai.providers.map((p) => p.id));
+      if (!ids.every((id) => known.has(id))) throw new TypeError('Unknown connection');
+      const cats = [...new Set(categories.map((c) => oneOf(c, BENCHMARK_CATEGORIES.map((x) => x.id))))];
+      const contents = sender.contents;
+      return this.ai.runBenchmark(ids, cats, (run, done, total) => {
+        if (!contents.isDestroyed()) contents.send('aether-event:ai:benchmark', { run, done, total });
+      });
+    });
+    router.handle('ai:benchmarkCancel', () => this.ai.cancelBenchmark());
+    router.handle('code:openFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Open a project folder'), properties: ['openDirectory'] });
+      const folder = result.filePaths[0];
+      if (result.canceled || !folder) return null;
+      return this.codeProjects.read(folder);
+    });
+    router.handle('code:save', (_s, projectId, path, content) => {
+      const clean = str(path, 1024);
+      if (clean.split('/').some((part) => part === '..' || part === '')) throw new TypeError('Bad path');
+      return this.codeProjects.save(str(projectId, 64), clean, str(content, 2_000_000));
+    });
+    router.handle('code:export', async (_s, name, content) => {
+      const result = await dialog.showSaveDialog(this.window ?? undefined!, { title: t('Export file'), defaultPath: str(name, 200).replace(/[\\/:*?"<>|]/g, '_') });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(result.filePath, str(content, 2_000_000), 'utf8');
+      return true;
+    });
+    router.handle('code:close', (_s, projectId) => this.codeProjects.forget(str(projectId, 64)));
+    router.handle('ai:benchmarkList', () => this.ai.benchmarks());
+    router.handle('ai:benchmarkDelete', (_s, id) => this.ai.deleteBenchmark(str(id, 64)));
     const chatsChanged = () => this.broadcaster.toAll('chats:changed', true);
     router.handle('chats:list', (sender, query) => {
       const profile = this.profileFor(sender);
@@ -1436,6 +1588,49 @@ export class AetherController {
     router.handle('chats:folderDelete', (sender, id) => {
       if (this.chats.removeFolder(this.profileFor(sender), str(id, 64))) chatsChanged();
     });
+    router.handle('sync:status', () => this.sync.status());
+    router.handle('sync:chooseFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Choose the sync folder'), properties: ['openDirectory', 'createDirectory'] });
+      this.pickedSyncFolder = result.canceled ? null : (result.filePaths[0] ?? null);
+      return this.pickedSyncFolder;
+    });
+    router.handle('sync:setup', (_s, passphrase, deviceName) => {
+      const folder = this.pickedSyncFolder;
+      if (!folder) throw new Error(t('Choose a folder.'));
+      return this.syncAction(() => this.sync.setup(folder, str(passphrase, 1000), str(deviceName, 60))).then((r) => {
+        this.scheduleState();
+        return r;
+      });
+    });
+    router.handle('sync:now', () =>
+      this.syncAction(() => this.sync.syncNow()).then((r) => {
+        this.scheduleState();
+        return r;
+      }),
+    );
+    router.handle('sync:setIncludeChats', (_s, include) => this.sync.setIncludeChats(bool(include)));
+    router.handle('sync:disconnect', async () => {
+      await this.sync.disconnect();
+      this.pickedSyncFolder = null;
+    });
+    router.handle('sync:remoteTabs', () => this.sync.remoteTabs());
+    router.handle('weather:search', async (_s, query) => {
+      try {
+        return await this.weather.search(str(query, 100), this.tr().locale === 'en' ? 'en' : this.tr().locale);
+      } catch {
+        throw new Error(t('Weather is not available right now. Check the connection and try again.'));
+      }
+    });
+    router.handle('weather:get', async () => {
+      const w = this.settings.get().dashboard.weather;
+      if (!w.place) return null;
+      try {
+        return await this.weather.forecast(w.place, w.units);
+      } catch {
+        throw new Error(t('Weather is not available right now. Check the connection and try again.'));
+      }
+    });
+    router.handle('page:ownTab', (sender) => (sender.kind === 'internal' ? this.tabIdOf(sender.contents) : null));
     router.handle('ai:pageContent', async (_s, id) => {
       const result = await this.tools.pageText(tab(id), this.settings.get().ai.maxPageCharacters);
       return { title: result.title, url: result.url, text: result.text, truncated: result.truncated };
@@ -1639,7 +1834,9 @@ export class AetherController {
 
   private exportAppearance(): string {
     const s = this.settings.get();
-    return JSON.stringify({ format: 'aether-appearance', version: 1, appearance: s.appearance, fullscreen: s.fullscreen }, null, 2);
+    // The modes remembered per site are a list of sites the user visited: they stay on this computer.
+    const { perSite: _visited, ...fullscreen } = s.fullscreen;
+    return JSON.stringify({ format: 'aether-appearance', version: 1, appearance: s.appearance, fullscreen }, null, 2);
   }
 
   private importAppearance(json: string): Settings {
@@ -1653,17 +1850,163 @@ export class AetherController {
     const parsed = appearanceExportSchema.safeParse(raw);
     if (!parsed.success) throw new Error(t('This file is not an Aether appearance export.'));
     this.settings.replaceSection('appearance', parsed.data.appearance);
-    if (parsed.data.fullscreen) this.settings.update({ fullscreen: parsed.data.fullscreen });
+    if (parsed.data.fullscreen) {
+      // A shared file never replaces this computer's per-site modes.
+      const { perSite: _theirs, ...fullscreen } = parsed.data.fullscreen;
+      this.settings.update({ fullscreen });
+    }
     return this.settings.get();
   }
 
   // ---------------- shutdown ----------------
 
   /** Saves the session and, if the user asked for it, clears browsing data before quitting. */
+  /**
+   * Asks before quitting while files are still downloading, because they cannot continue after a
+   * restart. Returns false when the user chose to stay.
+   */
+  /** Set once the user agreed to lose typed text (or there was none), for this close or quit. */
+  private unsavedConfirmed = false;
+
+  /**
+   * Before the window closes or Aether quits: warns once about awake tabs whose pages hold text
+   * the user typed and has not sent. True when nothing is lost or the user agreed.
+   */
+  async confirmCloseUnsaved(): Promise<boolean> {
+    if (this.unsavedConfirmed) return true;
+    const unsaved = await this.tabs.tabsWithUnsavedInput(this.model.tabs.filter((x) => !x.sleeping).map((x) => x.id));
+    const ok = !unsaved.length || this.tabs.confirmDiscard(unsaved);
+    this.unsavedConfirmed = ok;
+    return ok;
+  }
+
+  // ---------------- sync ----------------
+
+  private createSync(): SyncManager {
+    const PROFILE = DEFAULT_PROFILE.id;
+    return new SyncManager({
+      settings: () => this.settings.get(),
+      replaceSettings: (next) => this.settings.replaceAll(next),
+      bookmarks: () => this.bookmarks.list(PROFILE),
+      addBookmarks: (items) => {
+        let added = 0;
+        for (const item of items) {
+          let parent: string = item.root;
+          for (const title of item.path) {
+            const folder = this.bookmarks.list(PROFILE).find((b) => b.parentId === parent && b.type === 'folder' && b.title === title);
+            parent = folder ? folder.id : this.bookmarks.add({ parentId: parent, title, url: null, type: 'folder' }, PROFILE);
+          }
+          const id = this.bookmarks.add({ parentId: parent, title: item.title, url: item.url, type: 'bookmark' }, PROFILE);
+          if (item.tags.length || item.favorite) this.bookmarks.update(id, { tags: item.tags, favorite: item.favorite }, PROFILE);
+          added++;
+        }
+        return added;
+      },
+      workspaces: () =>
+        this.model.workspaces.map(
+          (w): SyncWorkspace => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, themeId: w.themeId, aiMode: w.aiMode ?? null, startPage: w.startPage ?? null, tabLayout: w.tabLayout ?? null, order: w.order }),
+        ),
+      applyWorkspaces: (plan) => {
+        for (const w of plan.update) {
+          const { id, order: _order, ...fields } = w;
+          this.model.updateWorkspace(id, fields);
+        }
+        for (const w of plan.add) {
+          const { order: _order, ...fields } = w;
+          this.model.addSyncedWorkspace(fields);
+        }
+        this.scheduleState();
+      },
+      openTabs: () =>
+        this.model.tabs
+          .filter((x) => /^https?:\/\//i.test(x.url))
+          .map((x) => ({ title: x.title.slice(0, 300), url: x.url.slice(0, 2048), workspace: this.model.workspaces.find((w) => w.id === x.workspaceId)?.name ?? '' })),
+      chats: (limit) =>
+        this.chats
+          .list(PROFILE)
+          .slice(0, limit)
+          .map((c) => this.chats.get(PROFILE, c.id))
+          .filter((c): c is NonNullable<typeof c> => c !== null),
+      chatTimes: () => this.chats.list(PROFILE).map((c) => ({ id: c.id, updatedAt: c.updatedAt })),
+      importChats: (chats) => chats.filter((c) => this.chats.importChat(PROFILE, c)).length,
+      store: {
+        get: <T,>(key: string) => this.db.getJson<T>(key),
+        set: (key, value) => this.db.setJson(key, value),
+        remove: (key) => void this.db.run('DELETE FROM kv WHERE key = ?', key),
+      },
+      protect: {
+        available: () => safeStorage.isEncryptionAvailable(),
+        encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+        decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+      },
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      now: () => Date.now(),
+    });
+  }
+
+  /** Runs a sync action and shows its error in the user's language. */
+  private async syncAction<T>(action: () => Promise<T>): Promise<T> {
+    const { t } = this.tr();
+    try {
+      return await action();
+    } catch (e) {
+      throw new Error(t(e instanceof Error ? e.message : String(e)), { cause: e });
+    }
+  }
+
+  /** Checks the per-workspace choices of a workspace:update. Absent fields stay undefined. */
+  private workspaceChoices(patch: Partial<Workspace>): Partial<Workspace> {
+    const { t } = this.tr();
+    const out: Partial<Workspace> = {};
+    const optional = (v: unknown, max: number) => (v === null || v === '' ? null : str(v, max));
+    if (patch.aiProviderId !== undefined) {
+      const id = optional(patch.aiProviderId, 64);
+      if (id !== null && !this.settings.get().ai.providers.some((p) => p.id === id)) throw new Error(t('This AI connection does not exist any more.'));
+      out.aiProviderId = id;
+    }
+    if (patch.aiMode !== undefined) out.aiMode = optional(patch.aiMode, 64);
+    if (patch.startPage !== undefined) {
+      const raw = optional(patch.startPage, 2048);
+      if (raw === null) out.startPage = null;
+      else {
+        const url = this.tabs.resolveInput(raw);
+        if (!isAllowedTabUrl(url)) throw new Error(t('This address cannot be a start page.'));
+        out.startPage = url;
+      }
+    }
+    if (patch.tabLayout !== undefined) out.tabLayout = patch.tabLayout === null ? null : oneOf(patch.tabLayout, TAB_LAYOUTS);
+    return out;
+  }
+
+  /** The quit was cancelled after all: ask about typed text again next time. */
+  resetCloseChecks(): void {
+    this.unsavedConfirmed = false;
+  }
+
+  confirmQuitWithDownloads(): boolean {
+    if (this.quitWithDownloadsConfirmed || !this.downloads.hasActiveDownloads()) return true;
+    const { t } = this.tr();
+    const options: Electron.MessageBoxSyncOptions = {
+      type: 'question',
+      buttons: [t('Quit and cancel downloads'), t('Keep downloading')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('Downloads are still running'),
+      detail: t('They will stop and cannot continue after Aether starts again.'),
+    };
+    const choice = this.window ? dialog.showMessageBoxSync(this.window, options) : dialog.showMessageBoxSync(options);
+    if (choice === 0) this.quitWithDownloadsConfirmed = true;
+    return choice === 0;
+  }
+
   async beforeQuit(): Promise<void> {
     if (this.quitting) return;
     this.quitting = true;
     this.saveSession();
+    if (this.syncTimer) clearInterval(this.syncTimer);
+    // The other computers see this computer's tabs as they were at quit (at most 3 seconds).
+    if (this.sync?.status().configured) await Promise.race([this.sync.syncNow().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
     this.performance.stop();
     this.fullscreen.dispose();
     this.extensionPanel.destroy();

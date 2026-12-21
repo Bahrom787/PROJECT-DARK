@@ -115,6 +115,10 @@ export const main: Dictionary = {
   'This page': 'Эта страница',
   'You can wait for it or close the page.': 'Можно подождать или закрыть страницу.',
   'Wait': 'Подождать',
+  'Quit and cancel downloads': 'Выйти и отменить загрузки',
+  'Keep downloading': 'Продолжить загрузку',
+  'Downloads are still running': 'Загрузки ещё идут',
+  'They will stop and cannot continue after Aether starts again.': 'Они остановятся и не продолжатся после повторного запуска Aether.',
   'Leave site?': 'Покинуть сайт?',
   'Changes you made may not be saved.': 'Внесённые изменения могут не сохраниться.',
   'Leave': 'Покинуть',
@@ -227,4 +231,16 @@ export const main: Dictionary = {
   "Open the backup file again.": "Откройте файл резервной копии ещё раз.",
   "Choose at least one part to restore.": "Выберите хотя бы одну часть для восстановления.",
   "Restored {date}": "Восстановлено {date}",
+  'AI Studio (code)':
+    'AI Studio (код)',
+  'Export file':
+    'Экспорт файла',
+  'Open a project folder':
+    'Открыть папку проекта',
+  '{n} tabs have text you typed that has not been sent.': {
+    one: 'В {n} вкладке есть введённый текст, который ещё не отправлен.',
+    few: 'В {n} вкладках есть введённый текст, который ещё не отправлен.',
+    many: 'В {n} вкладках есть введённый текст, который ещё не отправлен.',
+    other: 'В {n} вкладках есть введённый текст, который ещё не отправлен.',
+  },
 };

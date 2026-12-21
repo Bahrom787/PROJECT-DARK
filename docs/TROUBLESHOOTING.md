@@ -31,6 +31,8 @@
 | "The model did not start answering within 300 s" | A large model may still be loading. Wait, or raise the first-token limit in Settings → AI assistant. |
 | "The model ran out of memory" | Load the model with a shorter context, fewer GPU layers or a smaller quantization. |
 | "The conversation is longer than the context…" | Start a new chat or send less page text. |
+| "… has no chat API at …" or "… has no model API at …" | The address points somewhere other than the server's API. For LM Studio use `http://127.0.0.1:1234/v1`. An address with no path at all (`http://127.0.0.1:1234`) is fine: Aether adds `/v1` itself. |
+| "… sent back an empty answer" | The server answered, but the model wrote nothing. Try again, then check the model in LM Studio. |
 | "The system keychain is not available, so the key cannot be stored securely" | Linux without a keyring: install and unlock GNOME Keyring or KWallet. Aether will not store keys in plain text. |
 | The key stopped working after changing the server address | Keys are bound to their server. Enter the key again for the new address. |
 | The home computer's model is not reachable from the laptop | See [REMOTE_AI_SETUP.md](REMOTE_AI_SETUP.md#troubleshooting). Check your organization's rules first. |
@@ -52,3 +54,7 @@ More AI messages and their fixes are in [LM_STUDIO_SETUP.md](LM_STUDIO_SETUP.md#
 - Start Aether with the environment variable `AETHER_DEBUG=1` to print layout, navigation and
   console messages from the main process. It does not print what you type or your keys.
 - For a crash, note what you did just before; the Performance Center lists crashed tabs.
+- Crashes are also written to `crash.log` in the user data folder (Windows:
+  `%APPDATA%\Aether Browser`, macOS: `~/Library/Application Support/Aether Browser`). It holds the
+  time, the kind of process and the error, with web addresses cut to the site name and long
+  tokens removed. Nothing is sent anywhere; attach it to a bug report only if you want to.

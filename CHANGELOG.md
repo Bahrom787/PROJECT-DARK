@@ -3,7 +3,56 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
-## [Unreleased]
+## [2.0.0] - not released yet
+
+Built in nine stages from the Aether 2.0 specification. Problems found on the way are listed in
+[docs/AUDIT_2.0.md](docs/AUDIT_2.0.md). No real AI model was run: every AI feature was tested
+against stand-in servers (Mock API).
+
+### Added
+- **AI providers:** Magnitude (`http://127.0.0.1:10100/inference/v1`, model details, its own
+  speed measurements, its error codes) and DeepSeek, beside LM Studio, Ollama, OpenAI,
+  Anthropic, Gemini, OpenRouter and OpenAI-compatible servers. Provider icons. Top K and
+  reasoning effort where the server accepts them; streaming can be turned off.
+- **AI modes with their own connection and model:** Fast, Balanced, Deep thinking, Math, Coding,
+  Vision and more; pictures in chat for Vision models.
+- **AI Performance Center:** prompt and generation speed measured separately, time to first
+  token, tokens, context used, a history, the computer's RAM and GPU name (VRAM shown as not
+  available), and the **AI Benchmark** with 12 checked tasks, saved locally.
+- **AI Math Tutor** (`aether://math`) with a restricted math.js engine that checks roots,
+  domains, intervals, periodic solutions and derivatives, and JSXGraph graphs.
+- **AI Studio** (`aether://code`) with Monaco, a sandboxed preview (`aether://preview`), an
+  assistant for explaining, finding bugs, refactoring and generating, side-by-side review and
+  undo of every change, local folders opened only when picked, export.
+- **Page assistant:** PDF text, terms, flashcards, tables, comparing pages, questions about a page.
+- **Typed-text protection:** closing a tab, the window, quitting or removing a workspace asks
+  first when a page holds text you typed; such tabs never sleep.
+- **Workspaces:** templates Personal, Study, Coding, Work, Research, Reading, Projects; each
+  workspace's own AI connection and mode, new-tab page and tab layout. Group colours.
+- **Fullscreen:** an Exit fullscreen button and hint in window fullscreen; preset hotkeys work.
+- **Energy Saver** (always, or on battery only = Battery Saver) and the Memory Saver label.
+- **Weather** on the start page (Open-Meteo, for a place you type).
+- **Sync between computers** through a shared folder, encrypted with a passphrase
+  (AES-256-GCM, scrypt), without an account ([docs/SYNC.md](docs/SYNC.md)).
+- A crash log with secrets removed (`crash.log` in the profile folder).
+- Docs: AI_PROVIDERS.md, MAGNITUDE_SETUP.md, SYNC.md, AUDIT_2.0.md.
+
+### Fixed
+- 21 problems from the first audit, among them: closing the main window with a site popup open
+  left the app running; a crashed tab's view stayed behind; Pure mode came back after F11;
+  moving the active tab left an empty workspace; changing a workspace's profile mixed cookies;
+  `mailto:` and app links did nothing; downloads could overwrite each other's file name; a
+  second launch opened the database before taking the single-instance lock.
+- 16 problems from the stage 7 review, among them: sleeping a tab by hand skipped the download
+  check; pausing the focus timer reset it; the shareable theme file listed visited sites; a
+  theme's own blur and corners were ignored.
+
+### Changed
+- Electron 45.7.0 → 45.8.2. Build tools: `tar` and `semver` forced to fixed versions;
+  `dompurify` (pulled in by Monaco) forced to 3.5.1.
+- Version 2.0.0.
+
+## Before 2.0 (unreleased work on 0.1.0)
 
 ### Added
 - Interface languages: Russian and Uzbek (Latin script) besides English, or "Match the system"
@@ -193,6 +242,7 @@ All notable changes to Aether Browser are listed here. The format follows
   found, out of memory, context too long, token needed, time limit reached.
 
 ### Fixed
+- AI with LM Studio: an address typed without `/v1` (as LM Studio shows it, `http://127.0.0.1:1234`) made every answer come back blank while the panel said "Connected". Aether now adds `/v1` once to an OpenAI-style address that has no path, counts a server as connected only when it returns a real model list, and shows a clear error instead of a blank answer when a server answers without a reply.
 - A profile database from a newer version of Aether is now left byte for byte as it was and released at once; before, it was switched to WAL mode and kept open, which on Windows left the file locked.
 - Unit tests that compared file paths with forward slashes now pass on Windows (found by the first Windows build).
 - The options button on the Extensions page did nothing: its request was refused. It now opens

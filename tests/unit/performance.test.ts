@@ -17,9 +17,9 @@ const tab = (id: string, minutesAgo: number, extra: Partial<Parameters<typeof ta
 
 describe('sleeping tabs', () => {
   it('uses the mode default unless the user set a time', () => {
-    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(10);
-    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: 45, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(45);
-    expect(sleepThresholdMinutes({ mode: 'performance', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true })).toBe(0);
+    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true, energySaver: 'off' as const })).toBe(10);
+    expect(sleepThresholdMinutes({ mode: 'eco', sleepAfterMinutes: 45, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true, energySaver: 'off' as const })).toBe(45);
+    expect(sleepThresholdMinutes({ mode: 'performance', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto' as const, pauseBackgroundAnimations: true, energySaver: 'off' as const })).toBe(0);
   });
   it('only sleeps idle background tabs that lose nothing', () => {
     const now = Date.now();
@@ -92,5 +92,32 @@ describe('effects quality', () => {
     expect(canSleep(tab('c', 0, { mediaPlaying: true }))).toBe(false);
     expect(canSleep(tab('d', 0, { downloading: true }))).toBe(false);
     expect(canSleep(tab('e', 0, { sleeping: true }))).toBe(false);
+  });
+});
+
+describe('Energy Saver and Battery Saver', () => {
+  const perf = (over: Record<string, unknown> = {}) =>
+    ({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true, energySaver: 'off', ...over }) as Parameters<
+      typeof resolveEffects
+    >[0];
+  const env = { onBattery: false, reducedTransparency: false, reducedMotion: false };
+
+  it('lowers effects, stops tab pictures and shortens sleeping while it is on', () => {
+    expect(resolveEffects(perf({ energySaver: 'always', effectsQuality: 'high' }), env)).toEqual({ quality: 'low', reason: 'Energy Saver' });
+    expect(resolveEffects(perf({ energySaver: 'always', effectsQuality: 'off' }), env).quality).toBe('off');
+    expect(capturesTabPreviews(perf({ energySaver: 'always' }))).toBe(false);
+    expect(sleepThresholdMinutes(perf({ energySaver: 'always' }))).toBe(10);
+    expect(sleepThresholdMinutes(perf({ energySaver: 'always', mode: 'performance' }))).toBe(10);
+    // "Never" chosen by the user stays never.
+    expect(sleepThresholdMinutes(perf({ energySaver: 'always', sleepAfterMinutes: 0 }))).toBe(0);
+    expect(sleepThresholdMinutes(perf({ energySaver: 'always', sleepAfterMinutes: 5 }))).toBe(5);
+  });
+
+  it('Battery Saver is on only while the computer runs on battery', () => {
+    expect(resolveEffects(perf({ energySaver: 'battery' }), env).quality).toBe('high');
+    expect(resolveEffects(perf({ energySaver: 'battery' }), { ...env, onBattery: true })).toEqual({ quality: 'low', reason: 'Battery Saver' });
+    expect(sleepThresholdMinutes(perf({ energySaver: 'battery' }), false)).toBe(30);
+    expect(sleepThresholdMinutes(perf({ energySaver: 'battery' }), true)).toBe(10);
+    expect(capturesTabPreviews(perf({ energySaver: 'battery' }), true)).toBe(false);
   });
 });

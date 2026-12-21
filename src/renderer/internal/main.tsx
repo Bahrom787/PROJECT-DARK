@@ -25,6 +25,8 @@ const pages: Record<InternalPage, ReturnType<typeof lazy>> = {
   performance: lazy(() => import('./pages/Performance')),
   extensions: lazy(() => import('./pages/Extensions')),
   reader: lazy(() => import('./pages/Reader')),
+  math: lazy(() => import('./pages/Math')),
+  code: lazy(() => import('./pages/Code')),
 };
 
 const Page = pages[page];

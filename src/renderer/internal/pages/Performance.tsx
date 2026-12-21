@@ -10,6 +10,7 @@ import { useCore } from '@common/store';
 import { Field, Section, Select, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { formatBytes } from './Downloads';
+import { AiPerformanceCenter } from './AiPerformance';
 import { formatNumber } from '@shared/i18n/format';
 
 const QUALITY_LABEL: Record<ResolvedEffects, string> = { high: msg('High'), medium: msg('Medium'), low: msg('Low'), off: msg('Effects off') };
@@ -131,7 +132,7 @@ export default function Performance() {
             onChange={(mode) => void update({ performance: { mode } })}
           />
         </Field>
-        <Field label={t('Sleep tabs after')} hint={t('Overrides the mode. Leave on Automatic to use the mode’s value.')}>
+        <Field label={t('Memory Saver: sleep inactive tabs after')} hint={t('Overrides the mode. Leave on Automatic to use the mode’s value.')}>
           <Select
             value={String(p.sleepAfterMinutes ?? 'auto')}
             options={[
@@ -143,6 +144,18 @@ export default function Performance() {
               { value: '0', label: t('Never') },
             ]}
             onChange={(v) => void update({ performance: { sleepAfterMinutes: v === 'auto' ? null : Number(v) } })}
+          />
+        </Field>
+        <Field label={t('Energy Saver')} hint={t('Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.')}>
+          <Select
+            value={p.energySaver}
+            label={t('Energy Saver')}
+            options={[
+              { value: 'off', label: t('Off') },
+              { value: 'battery', label: t('Battery Saver: on battery only') },
+              { value: 'always', label: t('Always on') },
+            ]}
+            onChange={(energySaver) => void update({ performance: { energySaver } })}
           />
         </Field>
         <Field
@@ -206,6 +219,8 @@ export default function Performance() {
           </div>
         ))}
       </Section>
+
+      <AiPerformanceCenter />
 
       <Section title={t('Processes')}>
         <table className="w-full text-sm">
