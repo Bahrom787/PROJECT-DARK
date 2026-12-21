@@ -47,6 +47,8 @@ export const ENERGY_SAVER_SLEEP_MINUTES = 10;
 
 export function resolveEffects(performance: Settings['performance'], env: EffectsEnvironment): EffectsDecision {
   const chosen = performance.effectsQuality ?? 'auto';
+  // Lite Mode: still backgrounds, simple glass, no WebGL effects, whatever else is chosen.
+  if (performance.lite && chosen !== 'off') return { quality: 'low', reason: msg('Lite Mode') };
   // Energy Saver wins over a chosen quality, except "off", which uses even less.
   if (energySaverActive(performance, env.onBattery) && chosen !== 'off') {
     return { quality: 'low', reason: performance.energySaver === 'battery' ? msg('Battery Saver') : msg('Energy Saver') };

@@ -5,12 +5,14 @@
 import type { AiActionId } from './ai-actions';
 import type { AiConnectionStatus, AiDetectedServer, AiErrorCode, AiMetrics, AiRequestStats, AiSystemInfo } from './ai';
 import type { BenchmarkCategory, BenchmarkRun } from './ai-benchmark';
+import type { BenchOptions, BenchProgress, BrowserBenchRun } from './browser-benchmark';
 import type { CodeProject } from './code';
 import type { WeatherPlace, WeatherReport } from './weather';
 import type { SyncResult, SyncStatus } from './sync';
 import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
+import type { BrowserMode } from './browser-modes';
 import type { ReaderArticle, ReaderArticleSummary } from './reader';
 import type { BackupPartId, BackupPreview, BackupRestoreResult } from './backup';
 import type { AiParams, Settings, SettingsPatch } from './settings';
@@ -37,6 +39,9 @@ import type {
   PerfOverview,
   ProcessMetric,
   Rect,
+  SystemLoad,
+  ShieldStatus,
+  ShieldTabInfo,
   SplitMode,
   SplitLayout,
   SuggestionItem,
@@ -181,6 +186,21 @@ export interface InvokeMap {
   'window:close': () => void;
   'window:setFullScreen': (value: boolean | 'toggle') => void;
   'window:showAppMenu': (x: number, y: number) => void;
+  /** Aether Shield's lists, rules and totals. */
+  'shield:status': () => ShieldStatus;
+  /** What Shield blocked on a tab (the sender's own tab for internal pages). */
+  'shield:tab': (tabId: TabId | null) => ShieldTabInfo;
+  /** Shield on a site: 'off' allows everything, 'trackers' blocks only trackers, 'default' as everywhere. */
+  'shield:setSite': (host: string, mode: 'default' | 'off' | 'trackers') => void;
+  /** Downloads the current EasyList and EasyPrivacy. */
+  'shield:update': () => ShieldStatus;
+  /** Goes back to the lists that came with Aether. */
+  'shield:useBundled': () => ShieldStatus;
+  'shield:resetTotals': () => void;
+  /** Opens a site pinned in Quick Access (how: its own choice when left out). */
+  'quick:open': (id: string, how?: 'tab' | 'newTab' | 'split' | 'workspace' | null) => void;
+  /** Shows the browser mode menu at a point of the UI window. */
+  'mode:menu': (x: number, y: number) => void;
   'window:tabMenu': (tabId: TabId) => void;
   /** Shows or hides the native window buttons and matches their colour to the theme. */
   'window:setChrome': (visible: boolean, dark: boolean) => void;
@@ -238,6 +258,8 @@ export interface InvokeMap {
   'sync:status': () => SyncStatus;
   /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
   'sync:chooseFolder': () => string | null;
+  /** Lets the user pick the download folder in the system dialog; returns it, or null. */
+  'downloads:chooseFolder': () => string | null;
   'sync:setup': (passphrase: string, deviceName: string) => SyncResult;
   'sync:now': () => SyncResult;
   'sync:setIncludeChats': (include: boolean) => void;
@@ -265,6 +287,11 @@ export interface InvokeMap {
   'ai:benchmarkCancel': () => void;
   'ai:benchmarkList': () => BenchmarkRun[];
   'ai:benchmarkDelete': (id: string) => void;
+  /** Starts the browser benchmark; progress arrives as 'bench:progress' events. */
+  'bench:run': (options: BenchOptions) => string;
+  'bench:cancel': () => void;
+  'bench:list': () => BrowserBenchRun[];
+  'bench:delete': (id: string) => void;
   /** AI Studio: reads a folder the user picks in the system dialog (text files only). */
   'code:openFolder': () => CodeProject | null;
   /** Writes one file back into a folder opened in this session; returns the old content. */
@@ -316,6 +343,16 @@ export interface InvokeMap {
   'reader:ask': (id: string, action: AiActionId) => void;
 
   'perf:metrics': () => ProcessMetric[];
+  /** The whole computer's memory and processor use (not only Aether's). */
+  'perf:system': () => SystemLoad;
+  /** Keeps a tab awake until it closes, or lets the Memory Manager put it to sleep again. */
+  'perf:keepAwake': (tabId: TabId, keep: boolean) => void;
+  /** Switches the browser mode (src/shared/browser-modes.ts). */
+  'mode:set': (mode: BrowserMode) => void;
+  /** Forgets a mode's own settings; the active mode loads its starting values again. */
+  'mode:reset': (mode: BrowserMode) => void;
+  /** Stops every AI answer being written by a server on this computer; returns how many. */
+  'ai:stopLocal': () => number;
   'perf:overview': () => PerfOverview;
   /** Puts every tab that can sleep safely to sleep now; returns their ids. */
   'perf:sleepInactive': () => TabId[];
@@ -347,7 +384,7 @@ export interface InvokeMap {
   'ext:closePanel': () => void;
 
   'media:pickWallpaper': () => { id: string; type: 'image' | 'video' } | null;
-  'app:info': () => { name: string; version: string; electron: string; chrome: string; node: string; platform: string; arch: string; userData: string };
+  'app:info': () => { name: string; version: string; electron: string; chrome: string; node: string; platform: string; arch: string; userData: string; portable: boolean; portableProblem: 'not-writable' | null };
   'update:status': () => UpdateStatus;
   'update:check': () => UpdateStatus;
   'update:download': () => void;
@@ -369,6 +406,7 @@ export interface EventMap {
   'ai:stream': AiStreamEvent;
   'ai:status': AiConnectionStatus;
   'ai:benchmark': { run: BenchmarkRun; done: number; total: number };
+  'bench:progress': BenchProgress;
   /** Saved chats or folders changed (in any window or page). */
   'chats:changed': true;
   'context:action': ContextAction;
@@ -384,6 +422,8 @@ export interface EventMap {
   'ext:open': { id: string; page: ExtensionPage };
   /** Sent to the browser UI: show the extensions panel (an extension's options page was asked for). */
   'ext:showPanel': true;
+  /** Requests Shield blocked on each tab's current page. */
+  'shield:counts': Record<TabId, number>;
 }
 
 export type EventChannel = keyof EventMap;
@@ -449,6 +489,11 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'window:close',
   'window:setFullScreen',
   'window:showAppMenu',
+  'mode:menu',
+  'quick:open',
+  'shield:status',
+  'shield:tab',
+  'shield:setSite',
   'window:tabMenu',
   'window:setChrome',
   'command:run',
@@ -520,6 +565,11 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'tabs:searchText',
   'media:control',
   'perf:metrics',
+  'perf:system',
+  'weather:get',
+  'perf:keepAwake',
+  'mode:set',
+  'ai:stopLocal',
   'ext:list',
   'ext:load',
   'ext:remove',
@@ -551,6 +601,7 @@ export const PANEL_CHANNELS: readonly InvokeChannel[] = [
 export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'sync:status',
   'sync:chooseFolder',
+  'downloads:chooseFolder',
   'sync:setup',
   'sync:now',
   'sync:setIncludeChats',
@@ -643,6 +694,10 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'ai:benchmarkCancel',
   'ai:benchmarkList',
   'ai:benchmarkDelete',
+  'bench:run',
+  'bench:cancel',
+  'bench:list',
+  'bench:delete',
   'code:openFolder',
   'code:save',
   'code:export',
@@ -666,6 +721,15 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'reader:delete',
   'reader:ask',
   'perf:metrics',
+  'perf:system',
+  'perf:keepAwake',
+  'mode:set',
+  'mode:reset',
+  'shield:status',
+  'shield:setSite',
+  'shield:update',
+  'shield:useBundled',
+  'shield:resetTotals',
   'perf:overview',
   'perf:sleepInactive',
   'perf:sleepTab',
@@ -703,9 +767,10 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'devmode:color',
   'ext:panelClosed',
   'ext:showPanel',
+  'shield:counts',
 ];
 
-export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'chats:changed'];
+export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'bench:progress', 'chats:changed'];
 
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
@@ -787,6 +852,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'weather:search': ['newtab'],
   'sync:status': ['settings'],
   'sync:chooseFolder': ['settings'],
+  'downloads:chooseFolder': ['settings'],
   'sync:setup': ['settings'],
   'sync:now': ['settings'],
   'sync:setIncludeChats': ['settings'],
@@ -837,7 +903,20 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'ai:benchmarkCancel': ['performance'],
   'ai:benchmarkList': ['performance'],
   'ai:benchmarkDelete': ['performance'],
+  'bench:run': ['performance'],
+  'bench:cancel': ['performance'],
+  'bench:list': ['performance'],
+  'bench:delete': ['performance'],
   'perf:metrics': ['newtab'],
+  'perf:system': ['newtab', 'performance'],
+  'perf:keepAwake': ['performance'],
+  'mode:set': ['settings', 'performance', 'studio'],
+  'mode:reset': ['settings', 'studio'],
+  'shield:status': ['settings'],
+  'shield:setSite': ['settings'],
+  'shield:update': ['settings'],
+  'shield:useBundled': ['settings'],
+  'shield:resetTotals': ['settings'],
   'ext:list': ['extensions'],
   'media:pickWallpaper': ['newtab', 'studio'],
   'app:info': ['about'],
@@ -848,7 +927,7 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
 };
 
 /** Events the extensions panel listens to. */
-export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
+export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'bench:progress' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

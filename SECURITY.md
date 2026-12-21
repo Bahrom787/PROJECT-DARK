@@ -27,5 +27,18 @@ need someone who already controls your computer or your user account.
 
 ## How Aether is protected
 
+Aether 2.1 notes:
+
+- **Aether Shield** only cancels requests to listed ad and tracker domains through Electron's
+  `webRequest`. It never blocks the page you open, never changes `sandbox`, `contextIsolation`,
+  `webSecurity` or certificate checks, and does not get around parental controls or company
+  policies. Filter updates are checked (size, header, rule count) before they replace the lists.
+- **Portable Edition:** API keys stay encrypted with Electron `safeStorage`, which on Windows is
+  tied to the Windows account. A key that cannot be decrypted on another computer counts as
+  missing and is asked for again; it is never stored in plain text to make the copy travel.
+  The portable build does not update itself and changes no Windows security setting.
+- **Benchmark Center** runs only fixed timing scripts of its own and opens only Aether's start
+  page.
+
 See [docs/SECURITY.md](docs/SECURITY.md) for the security model and
 [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the latest audit and what was fixed.

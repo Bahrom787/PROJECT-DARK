@@ -37,7 +37,9 @@ import {
   type ParsedBackup,
 } from '@shared/backup';
 import { UI_MODES, type UiMode } from '@shared/fullscreen';
+import { BROWSER_MODE_INFO, BROWSER_MODES, resetBrowserMode, switchBrowserMode, toggleGaming, type BrowserMode } from '@shared/browser-modes';
 import { NEW_TAB_URL, buildSearchUrl, hostOf, isAllowedTabUrl, normalizeInput } from '@shared/url';
+import { pinnableUrl, sameSite } from '@shared/quick-access';
 import { fuzzyMatch } from '@shared/fuzzy';
 import { AppDatabase } from './db/database';
 import { Broadcaster } from './broadcaster';
@@ -57,6 +59,7 @@ import { UpdateManager } from './managers/update-manager';
 import { ExtensionPanel } from './managers/extension-panel';
 import { applyNativeMaterial, applyTitleBarOverlay, createMainWindow } from './managers/window-manager';
 import { AiManager } from './ai/ai-manager';
+import { ShieldManager } from './shield/shield-manager';
 import { ChatStore } from './ai/chat-store';
 import { chatToMarkdown, chatToText, exportFileName, type ChatMessage } from '@shared/ai-chat';
 import { PageTools } from './page-tools';
@@ -71,6 +74,8 @@ import { TabSetStore } from './tab-set-store';
 import { parseSpacesExport, type ImportedSpace } from '@shared/spaces';
 import { TAB_TEXT_LIMITS, findInText } from '@shared/tab-search';
 import { ReaderManager } from './reader-manager';
+import { BrowserBenchmark } from './benchmark';
+import { portableState } from './portable';
 import { mainTranslator } from './i18n';
 import type { Translator } from '@shared/i18n';
 import type { Locale } from '@shared/i18n';
@@ -136,6 +141,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'mode.immersive',
   'mode.pure',
   'mode.custom',
+  'mode.gaming',
   'ui.reveal',
 ]);
 
@@ -170,6 +176,8 @@ export class AetherController {
   readonly extensions: ExtensionManager;
   readonly extensionPanel: ExtensionPanel;
   readonly ai: AiManager;
+  readonly shield: ShieldManager;
+  readonly benchmark: BrowserBenchmark;
   readonly chats: ChatStore;
   readonly reader: ReaderManager;
   readonly tabSets: TabSetStore;
@@ -231,6 +239,32 @@ export class AetherController {
       translator: () => this.tr(),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
+    this.shield = new ShieldManager(this.db, this.settings, (counts) => {
+      const byTab: Record<string, number> = {};
+      for (const tab of this.model.tabs) {
+        const id = this.tabs.webContentsOf(tab.id)?.id;
+        if (id !== undefined && counts[id] !== undefined) byTab[tab.id] = counts[id];
+      }
+      this.broadcaster.toUi('shield:counts', byTab);
+    });
+    this.benchmark = new BrowserBenchmark({
+      db: this.db,
+      version: app.getVersion(),
+      settings: this.settings,
+      tabs: this.tabs,
+      activeTabId: () => this.model.activeTab()?.id ?? null,
+      workspacesWithTabs: () => {
+        const active = this.model.activeWorkspaceId;
+        return [active, ...this.model.workspaces.map((w) => w.id).filter((id) => id !== active)].filter((id) => this.model.tabsOf(id).length > 0);
+      },
+      activateWorkspace: (id) => this.activateWorkspace(id),
+      flushState: () => this.sendState(),
+      ui: () => (this.window && !this.window.isDestroyed() ? this.window.webContents : null),
+      memoryKb: () => this.performance.totalMemoryKb(),
+      startupMs: () => this.performance.startup(),
+    });
+    // Tabs writing an AI answer stay awake.
+    this.performance.aiBusy = () => this.ai.busyWebContentsIds();
     this.chats = new ChatStore(this.db);
     this.reader = new ReaderManager(this.db, () => this.tr());
     this.tabSets = new TabSetStore(this.db, () => this.tr());
@@ -248,6 +282,7 @@ export class AetherController {
     // The UI (default session) needs aether://media for custom wallpapers.
     installProtocol(session.defaultSession);
     this.sessions.whenCreated((ses) => void this.extensions.loadInto(ses));
+    this.sessions.whenCreated((ses) => this.shield.attach(ses));
     this.restoreSession();
     this.registerIpc();
     this.wireEvents();
@@ -702,6 +737,9 @@ export class AetherController {
       case 'ui.reveal':
         this.fullscreen.toggleReveal();
         break;
+      case 'mode.gaming':
+        this.setBrowserMode('toggle-gaming');
+        break;
       default: {
         const match = /^tab\.select(\d)$/.exec(id);
         if (match) {
@@ -709,6 +747,80 @@ export class AetherController {
           if (tab) this.tabs.activate(tab.id);
         }
       }
+    }
+  }
+
+  /**
+   * Switches the browser mode (Standard, Gaming...): the current look and performance settings
+   * are kept for the mode being left and the new mode's own are loaded. Entering Gaming offers
+   * to stop local AI answers being written; nothing is stopped without the user's click.
+   */
+  setBrowserMode(target: BrowserMode | 'toggle-gaming'): void {
+    const before = this.settings.get();
+    const next = target === 'toggle-gaming' ? toggleGaming(before) : switchBrowserMode(before, target);
+    if (next === before) return;
+    this.settings.replaceAll(next);
+    const { t } = this.tr();
+    const active = next.browserModes.active;
+    const running = active === 'gaming' && next.browserModes.offerStopAi ? this.ai.runningLocal().length : 0;
+    this.broadcaster.toUi(
+      'notice',
+      running > 0
+        ? {
+            id: randomUUID(),
+            kind: 'warning',
+            message: t('Gaming is on. A local AI model is still writing an answer and uses the processor and graphics memory.'),
+            action: { id: 'stop-local-ai', label: t('Stop the answer') },
+          }
+        : { id: randomUUID(), kind: 'info', message: t('{mode} mode is on', { mode: t(BROWSER_MODE_INFO[active].title) }) },
+    );
+    // Limits of the new mode apply now rather than at the next timer check.
+    setTimeout(() => void this.performance.tick(), 500);
+  }
+
+  /**
+   * Opens a site pinned in Quick Access. "tab" switches to a tab that already shows it, else
+   * opens one; "newTab" always opens one; "split" opens it beside the current tab; "workspace"
+   * opens it in the workspace chosen for it (made the first time, named after the site).
+   */
+  private openQuick(id: string, how: 'tab' | 'newTab' | 'split' | 'workspace' | null): void {
+    const settings = this.settings.get();
+    const item = settings.quickAccess.items.find((i) => i.id === id);
+    if (!item || pinnableUrl(item.url) === null) throw new Error('Unknown pinned site');
+    const mode = how ?? item.open;
+    if (mode === 'workspace') {
+      let ws = this.model.workspaces.find((w) => w.id === item.workspaceId);
+      if (!ws) {
+        ws = this.model.createWorkspace({ name: item.title.slice(0, 60), icon: 'globe', color: item.color ?? '#7c9cff', profileId: 'default' });
+        this.settings.replaceSection('quickAccess', {
+          ...settings.quickAccess,
+          items: settings.quickAccess.items.map((i) => (i.id === item.id ? { ...i, workspaceId: ws!.id } : i)),
+        });
+      }
+      this.activateWorkspace(ws.id);
+      const existing = this.model.tabsOf(ws.id).find((t) => sameSite(t.url, item.url));
+      if (existing) this.tabs.activate(existing.id);
+      else this.tabs.create({ url: item.url, workspaceId: ws.id });
+      this.scheduleState();
+      return;
+    }
+    const tabsHere = this.model.tabsOf(this.model.activeWorkspaceId);
+    if (mode === 'tab') {
+      const existing = tabsHere.find((t) => sameSite(t.url, item.url));
+      if (existing) {
+        this.tabs.activate(existing.id);
+        return;
+      }
+    }
+    const current = this.model.activeTab();
+    const created = this.tabs.create({ url: item.url, ...(mode === 'split' && current ? { afterTabId: current.id } : {}) });
+    if (mode === 'split' && current && current.id !== created.id && !this.model.splitOf(current.id)) {
+      const split = this.model.createSplit([current.id, created.id], 'horizontal');
+      if (split) for (const tabId of split.tabIds) {
+        const t = this.model.getTab(tabId);
+        if (t) this.tabs.ensureView(t);
+      }
+      this.scheduleState();
     }
   }
 
@@ -943,7 +1055,9 @@ export class AetherController {
   private activateWorkspace(id: string): void {
     if (!this.model.workspaces.some((w) => w.id === id)) return;
     this.model.activeWorkspaceId = id;
-    const tabId = this.model.activeTabs[id];
+    // A workspace whose tabs were all opened in the background has no active tab yet: show its
+    // first tab rather than adding an empty one.
+    const tabId = this.model.activeTabs[id] ?? this.model.tabsOf(id)[0]?.id;
     if (tabId) this.tabs.activate(tabId);
     else this.tabs.create({ workspaceId: id });
     this.scheduleState();
@@ -1216,6 +1330,7 @@ export class AetherController {
     });
     router.handle('spaces:import', (_s, json) => this.importSpaces(str(json, 5_000_000)));
     router.handle('workspace:activate', (_s, id) => this.activateWorkspace(str(id, 64)));
+    router.handle('quick:open', (_s, id, how) => this.openQuick(str(id, 64), how === undefined || how === null ? null : oneOf(how, ['tab', 'newTab', 'split', 'workspace'] as const)));
     router.handle('workspace:reorder', (_s, ids) => {
       this.model.reorderWorkspaces(strArray(ids));
       this.scheduleState();
@@ -1309,6 +1424,22 @@ export class AetherController {
     });
     router.handle('window:close', () => this.window?.close());
     router.handle('window:setFullScreen', (_s, value) => this.fullscreen.setWindowFullScreen(value === 'toggle' ? 'toggle' : bool(value)));
+    router.handle('mode:menu', (_s, x, y) => {
+      if (!this.window) return;
+      const { t } = this.tr();
+      const current = this.settings.get().browserModes.active;
+      Menu.buildFromTemplate([
+        ...BROWSER_MODES.map((mode) => ({
+          label: t(BROWSER_MODE_INFO[mode].title),
+          type: 'radio' as const,
+          checked: mode === current,
+          ...(mode === 'gaming' ? { accelerator: 'Ctrl+Shift+G', registerAccelerator: false } : {}),
+          click: () => this.setBrowserMode(mode),
+        })),
+        { type: 'separator' as const },
+        { label: t('Modes and Memory Manager…'), click: () => this.tabs.create({ url: 'aether://performance/' }) },
+      ]).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });
+    });
     router.handle('window:showAppMenu', (_s, x, y) => {
       if (!this.window) return;
       buildAppMenu((id) => this.runCommand(id), this.tr()).popup({ window: this.window, x: Math.round(num(x, 0, 20_000)), y: Math.round(num(y, 0, 20_000)) });
@@ -1503,6 +1634,16 @@ export class AetherController {
       });
     });
     router.handle('ai:benchmarkCancel', () => this.ai.cancelBenchmark());
+    router.handle('bench:run', (sender, options) => {
+      const o = (options ?? {}) as unknown as Record<string, unknown>;
+      const contents = sender.contents;
+      return this.benchmark.start({ compareModes: bool(o['compareModes']), endurance: bool(o['endurance']) }, (run, step, done, total) => {
+        if (!contents.isDestroyed()) contents.send('aether-event:bench:progress', { run, step, done, total });
+      });
+    });
+    router.handle('bench:cancel', () => this.benchmark.cancel());
+    router.handle('bench:list', () => this.benchmark.list());
+    router.handle('bench:delete', (_s, id) => this.benchmark.delete(str(id, 64)));
     router.handle('code:openFolder', async () => {
       const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Open a project folder'), properties: ['openDirectory'] });
       const folder = result.filePaths[0];
@@ -1589,6 +1730,13 @@ export class AetherController {
       if (this.chats.removeFolder(this.profileFor(sender), str(id, 64))) chatsChanged();
     });
     router.handle('sync:status', () => this.sync.status());
+    // The download folder is chosen in the system's own dialog, never typed by a page.
+    router.handle('downloads:chooseFolder', async () => {
+      const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Download folder'), properties: ['openDirectory', 'createDirectory'] });
+      const folder = result.canceled ? null : (result.filePaths[0] ?? null);
+      if (folder) this.settings.update({ downloads: { directory: folder } });
+      return folder;
+    });
     router.handle('sync:chooseFolder', async () => {
       const result = await dialog.showOpenDialog(this.window ?? undefined!, { title: t('Choose the sync folder'), properties: ['openDirectory', 'createDirectory'] });
       this.pickedSyncFolder = result.canceled ? null : (result.filePaths[0] ?? null);
@@ -1752,6 +1900,43 @@ export class AetherController {
     });
 
     router.handle('perf:metrics', () => this.performance.metrics());
+    router.handle('perf:system', () => this.performance.systemLoad());
+    router.handle('perf:keepAwake', (_s, id, keep) => this.tabs.setKeepAwake(tab(id), bool(keep)));
+    router.handle('mode:set', (_s, mode) => this.setBrowserMode(oneOf(mode, BROWSER_MODES)));
+    router.handle('mode:reset', (_s, mode) => {
+      this.settings.replaceAll(resetBrowserMode(this.settings.get(), oneOf(mode, BROWSER_MODES)));
+    });
+    router.handle('ai:stopLocal', () => this.ai.cancelLocal());
+
+    router.handle('shield:status', async () => {
+      await this.shield.load();
+      return this.shield.status();
+    });
+    router.handle('shield:tab', (sender, id) => {
+      const tabId = sender.kind === 'internal' ? this.tabIdOf(sender.contents) : id === null ? this.targetTab() : tab(id);
+      const t2 = tabId ? this.model.getTab(tabId) : undefined;
+      return this.shield.tabInfo(tabId ? (this.tabs.webContentsOf(tabId)?.id ?? null) : null, t2?.url ?? '');
+    });
+    router.handle('shield:setSite', (_s, host, mode) => {
+      const h = str(host, 253).toLowerCase();
+      if (!/^[a-z0-9.-]+$/.test(h)) throw new Error('Not a host name');
+      const value = oneOf(mode, ['default', 'off', 'trackers'] as const);
+      const shield = this.settings.get().shield;
+      const sites = { ...shield.sites };
+      // A site setting replaces any for the same site or its subdomains.
+      for (const key of Object.keys(sites)) if (key === h || key.endsWith(`.${h}`)) delete sites[key];
+      if (value !== 'default') sites[h] = value;
+      this.settings.replaceSection('shield', { ...shield, sites });
+    });
+    router.handle('shield:update', async () => {
+      try {
+        return await this.shield.updateLists();
+      } catch (error) {
+        throw new Error(t('The filter lists could not be updated: {error}', { error: error instanceof Error ? error.message : String(error) }), { cause: error });
+      }
+    });
+    router.handle('shield:useBundled', () => this.shield.useBundled());
+    router.handle('shield:resetTotals', () => this.shield.resetTotals());
     router.handle('perf:overview', () => this.performance.overview());
     router.handle('perf:sleepInactive', () => this.performance.sleepInactive());
     router.handle('perf:sleepTab', (_s, id) => this.tabs.sleep(tab(id)));
@@ -1829,6 +2014,8 @@ export class AetherController {
       platform: process.platform,
       arch: process.arch,
       userData: app.getPath('userData'),
+      portable: portableState().portable,
+      portableProblem: portableState().problem,
     }));
   }
 
@@ -2001,6 +2188,7 @@ export class AetherController {
   }
 
   async beforeQuit(): Promise<void> {
+    this.shield.flush();
     if (this.quitting) return;
     this.quitting = true;
     this.saveSession();

@@ -114,7 +114,7 @@ describe('backup format', () => {
     expect(ui['appearance']).not.toHaveProperty('customThemes');
     expect(ui['appearance']?.['accent']).toBe('#ff0000');
     expect(ui['fullscreen']).not.toHaveProperty('perSite');
-    expect(ui['downloads']).toEqual({ askWhereToSave: true });
+    expect(ui['downloads']).toEqual({ askWhereToSave: true, notify: true });
     expect(ui['ai']).not.toHaveProperty('providers');
     expect(ui['ai']).not.toHaveProperty('customModes');
     expect(ui).not.toHaveProperty('extensions');

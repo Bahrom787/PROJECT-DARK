@@ -75,7 +75,7 @@ test('the address bar navigates to internal pages', async () => {
   await address.press('Enter');
   const settings = await tabPage(ctx.app, 'aether://settings');
   await expect(settings.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await settings.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await settings.getByRole('button', { name: 'Mouse & keyboard' }).click();
   await expect(settings.getByText('Command palette', { exact: false }).first()).toBeVisible();
 });
 
@@ -88,7 +88,7 @@ test('Aether Studio changes apply to settings', async () => {
   await expect(studio.getByRole('heading', { name: 'Aether Studio' })).toBeVisible();
   // The gallery's own filter buttons also use aria-pressed, so count the cards in the gallery.
   const cards = studio.getByTestId('theme-gallery').locator('button[aria-pressed]');
-  await expect(cards).toHaveCount(20);
+  await expect(cards).toHaveCount(21);
   await cards.nth(3).click();
   await expect(cards.nth(3)).toHaveAttribute('aria-pressed', 'true');
   const themeId = await studio.evaluate(async () => {

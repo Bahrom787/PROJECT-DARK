@@ -41,6 +41,36 @@ interface TabItemProps {
   onDropTab: (dragged: string, target: TabState, after: boolean) => void;
 }
 
+/** What a mouse action on a tab does (Settings → Mouse & keyboard). */
+export function runTabAction(action: 'none' | 'close' | 'duplicate' | 'pin' | 'mute' | 'sleep', tab: TabState): void {
+  switch (action) {
+    case 'close':
+      void call('tab:close', tab.id);
+      break;
+    case 'duplicate':
+      void call('tab:duplicate', tab.id);
+      break;
+    case 'pin':
+      void call('tab:pin', tab.id, !tab.pinned);
+      break;
+    case 'mute':
+      void call('tab:mute', tab.id, !tab.muted);
+      break;
+    case 'sleep':
+      void call('tab:sleep', tab.id);
+      break;
+    default:
+  }
+}
+
+/** A double click on the empty part of the tab bar. */
+function emptyAreaAction(e: React.MouseEvent): void {
+  if (e.target !== e.currentTarget) return;
+  const action = useCore.getState().settings?.tabActions.emptyDoubleClick ?? 'newTab';
+  if (action === 'newTab') void call('tab:create', {});
+  else if (action === 'reopen') void call('tab:reopenClosed');
+}
+
 function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps) {
   const [dropSide, setDropSide] = useState<'before' | 'after' | null>(null);
   const { t } = useT();
@@ -70,12 +100,17 @@ function TabItem({ tab, active, inSplit, shape, group, onDropTab }: TabItemProps
         if (e.button === 0) void call('tab:activate', tab.id);
       }}
       onAuxClick={(e) => {
-        if (e.button === 1) void call('tab:close', tab.id);
+        if (e.button === 1) runTabAction(useCore.getState().settings?.tabActions.middleClick ?? 'close', tab);
+      }}
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        runTabAction(useCore.getState().settings?.tabActions.doubleClick ?? 'none', tab);
       }}
       onContextMenu={(e) => {
         e.preventDefault();
         void call('window:tabMenu', tab.id);
       }}
+      data-contour={active ? 'activeTab' : 'tab'}
       className={[
         'group relative flex items-center gap-2 no-drag cursor-default transition-colors',
         shape === 'horizontal' ? (compact ? 'px-2.5 justify-center' : 'px-3 min-w-[56px] max-w-[220px] flex-1') : 'px-2.5 w-full',
@@ -182,6 +217,7 @@ export function TabList({ shape }: { shape: 'horizontal' | 'vertical' | 'icon' }
   if (!snapshot) return null;
   const groups = snapshot.groups;
   const duration = motionDuration(settings, 0.18);
+  const emptyAction = settings?.tabActions.emptyDoubleClick ?? 'newTab';
 
   const items: React.ReactNode[] = [];
   let lastGroup: string | null = null;
@@ -222,14 +258,21 @@ export function TabList({ shape }: { shape: 'horizontal' | 'vertical' | 'icon' }
 
   if (shape === 'horizontal') {
     return (
-      <div role="tablist" className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto overflow-y-hidden px-1" style={{ scrollbarWidth: 'none' }}>
+      <div
+        role="tablist"
+        // With an action for the empty space, it cannot also move the window (the toolbar still can).
+        className={`flex items-center gap-1 min-w-0 flex-1 overflow-x-auto overflow-y-hidden px-1 ${emptyAction !== 'none' ? 'no-drag' : ''}`}
+        style={{ scrollbarWidth: 'none' }}
+        onDoubleClick={emptyAreaAction}
+        data-testid="tab-strip"
+      >
         <AnimatePresence initial={false}>{items}</AnimatePresence>
         {newTab}
       </div>
     );
   }
   return (
-    <div role="tablist" aria-orientation="vertical" className={`flex flex-col gap-0.5 ${shape === 'icon' ? 'items-center' : ''}`}>
+    <div role="tablist" aria-orientation="vertical" className={`flex flex-col gap-0.5 min-h-full ${shape === 'icon' ? 'items-center' : ''}`} onDoubleClick={emptyAreaAction}>
       {shape === 'vertical' ? (
         <button className="ae-btn no-drag justify-start w-full text-muted !px-2.5" onClick={() => void call('tab:create', {})}>
           <Plus /> {t('New tab')}

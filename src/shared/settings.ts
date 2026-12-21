@@ -5,6 +5,10 @@
 import { z } from 'zod';
 import { COMMAND_IDS, defaultKeybindings, type CommandId } from './commands';
 import { DEFAULT_PRESETS } from './fullscreen';
+import { contoursSchema } from './contours';
+import { clockSchema } from './clock';
+import { widgetPanelSchema } from './widget-panel';
+import { quickAccessSchema } from './quick-access';
 
 const hexOrRgba = z.string().min(3).max(64).regex(/^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/);
 
@@ -54,6 +58,8 @@ export const TOOLBAR_ITEMS = [
   'devmode',
   'extensions',
   'mode',
+  'browsermode',
+  'widgets',
   'palette',
   'menu',
 ] as const;
@@ -107,6 +113,9 @@ const presetSchema = z.object({
   hotkey: z.string().max(64).nullable(),
 });
 
+/** Kept here and in browser-modes.ts (which imports this file). */
+export const BROWSER_MODE_IDS = ['standard', 'gaming', 'productivity', 'study', 'coding', 'battery'] as const;
+
 const uiModeSchema = z.enum(['standard', 'compact', 'immersive', 'pure', 'custom']);
 
 export const appearanceSchema = z.object({
@@ -139,9 +148,11 @@ export const appearanceSchema = z.object({
   tabLayout: z.enum(TAB_LAYOUTS).default('left'),
   windowControls: z.enum(['native', 'left', 'right']).default('native'),
   nativeMaterial: z.enum(['auto', 'mica', 'acrylic', 'vibrancy', 'none']).default('auto'),
-  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'mode', 'menu']),
+  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'widgets', 'browsermode', 'mode', 'menu']),
   pageCornerRadius: z.number().int().min(0).max(24).default(10),
   customThemes: z.array(themeSchema).max(50).default([]),
+  /** Aether Contour Engine: outlines, glow and shadows of the interface (src/shared/contours.ts). */
+  contours: contoursSchema,
 });
 
 const keybindingShape = Object.fromEntries(COMMAND_IDS.map((id) => [id, z.string().max(64).nullable().optional()])) as Record<
@@ -192,6 +203,8 @@ const dashboardSchema = z
         units: z.enum(['celsius', 'fahrenheit']).default('celsius'),
       })
       .default({ place: null, units: 'celsius' }),
+    /** The new tab page's clock face and its settings (src/shared/clock.ts). */
+    clock: clockSchema,
   });
 
 /**
@@ -304,8 +317,52 @@ export const settingsSchema = z.object({
        * 10 minutes. 'battery' turns it on only while the computer runs on battery (Battery Saver).
        */
       energySaver: z.enum(['off', 'battery', 'always']).default('off'),
+      /**
+       * Memory Manager preset (src/shared/memory.ts). 'auto' keeps the older behaviour: tabs sleep
+       * after the Memory Saver time or the performance mode's, with no limit of awake tabs.
+       */
+      memoryMode: z.enum(['auto', 'disabled', 'balanced', 'aggressive', 'custom']).default('auto'),
+      /** Custom: the most background tabs kept awake (0 = no limit). */
+      maxLiveTabs: z.number().int().min(0).max(50).default(0),
+      /** Sites whose tabs never go to sleep by themselves (host names; subdomains included). */
+      sleepExceptions: z.array(z.string().min(1).max(253)).max(200).default([]),
+      /** When the computer is short of memory: put the oldest background tabs to sleep, or do nothing. */
+      lowMemory: z.enum(['sleep', 'nothing']).default('sleep'),
+      /** How often widgets that read live figures refresh. */
+      widgetUpdates: z.enum(['live', 'slow', 'paused']).default('live'),
+      /** Lite Mode for slower computers (src/shared/memory.ts, src/shared/performance.ts). */
+      lite: z.boolean().default(false),
     })
-    .default({ mode: 'balanced', sleepAfterMinutes: null, hardwareAcceleration: true, heavyEffects: true, effectsQuality: 'auto', pauseBackgroundAnimations: true, energySaver: 'off' }),
+    .default({
+      mode: 'balanced',
+      sleepAfterMinutes: null,
+      hardwareAcceleration: true,
+      heavyEffects: true,
+      effectsQuality: 'auto',
+      pauseBackgroundAnimations: true,
+      energySaver: 'off',
+      memoryMode: 'auto',
+      maxLiveTabs: 0,
+      sleepExceptions: [],
+      lowMemory: 'sleep',
+      widgetUpdates: 'live',
+      lite: false,
+    }),
+  /** Browser modes (src/shared/browser-modes.ts): which is on and what each one keeps. */
+  browserModes: z
+    .object({
+      active: z.enum(BROWSER_MODE_IDS).default('standard'),
+      /** The mode used before the current one, for Ctrl+Shift+G. */
+      previous: z.enum(BROWSER_MODE_IDS).default('standard'),
+      saved: z
+        .partialRecord(z.enum(BROWSER_MODE_IDS), z.object({ appearance: z.record(z.string(), z.unknown()).optional(), performance: z.record(z.string(), z.unknown()).optional() }))
+        .default({}),
+      /** Show Aether's memory and processor use in the toolbar while Gaming is on. */
+      gameHud: z.boolean().default(true),
+      /** Offer to stop a local AI answer that is being written when Gaming starts. */
+      offerStopAi: z.boolean().default(true),
+    })
+    .default({ active: 'standard', previous: 'standard', saved: {}, gameHud: true, offerStopAi: true }),
   privacy: z
     .object({
       sendGlobalPrivacyControl: z.boolean().default(true),
@@ -317,8 +374,10 @@ export const settingsSchema = z.object({
     .object({
       askWhereToSave: z.boolean().default(false),
       directory: z.string().max(4096).nullable().default(null),
+      /** A system notification when a download finishes while Aether is not in front. */
+      notify: z.boolean().default(true),
     })
-    .default({ askWhereToSave: false, directory: null }),
+    .default({ askWhereToSave: false, directory: null, notify: true }),
   ai: z
     .object({
       providers: z
@@ -380,6 +439,31 @@ export const settingsSchema = z.object({
     })
     .default({ enabled: false, projects: [] }),
   dashboard: dashboardSchema.default(() => dashboardSchema.parse({})),
+  /** The widget panel opened from the toolbar (src/shared/widget-panel.ts). */
+  widgetPanel: widgetPanelSchema,
+  /** Mouse actions on tabs (Settings → Mouse & keyboard). */
+  tabActions: z
+    .object({
+      doubleClick: z.enum(['none', 'close', 'duplicate', 'pin', 'mute', 'sleep']).default('none'),
+      middleClick: z.enum(['close', 'none', 'duplicate', 'sleep']).default('close'),
+      /** A double click on the empty part of the tab bar. */
+      emptyDoubleClick: z.enum(['newTab', 'reopen', 'none']).default('newTab'),
+    })
+    .default({ doubleClick: 'none', middleClick: 'close', emptyDoubleClick: 'newTab' }),
+  /** Aether Shield: blocking of advertising and tracking requests (src/main/shield). */
+  shield: z
+    .object({
+      enabled: z.boolean().default(true),
+      ads: z.boolean().default(true),
+      trackers: z.boolean().default(true),
+      /** Per site (host name): 'off' allows everything there, 'trackers' blocks only trackers. */
+      sites: z.record(z.string().min(1).max(253), z.enum(['off', 'trackers'])).default({}),
+      /** The user's own rules (src/shared/shield-rules.ts parseCustomRules). */
+      customRules: z.string().max(20_000).default(''),
+    })
+    .default({ enabled: true, ads: true, trackers: true, sites: {}, customRules: '' }),
+  /** Sites pinned in the sidebar (src/shared/quick-access.ts). */
+  quickAccess: quickAccessSchema,
   reader: z
     .object({
       theme: z.enum(['auto', 'light', 'dark', 'sepia']).default('auto'),

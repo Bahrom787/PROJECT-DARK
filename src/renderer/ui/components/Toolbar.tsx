@@ -19,9 +19,18 @@ import {
   Star,
   Wrench,
   X,
+  Sparkles,
+  Gamepad2,
+  Briefcase,
+  GraduationCap,
+  Code2,
+  BatteryLow,
+  LayoutGrid,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ToolbarItem } from '@shared/settings';
+import { BROWSER_MODE_INFO, type BrowserMode } from '@shared/browser-modes';
+import { formatNumber } from '@shared/i18n/format';
 import type { ExtensionInfo, TabState } from '@shared/types';
 import { call } from '@common/api';
 import { useT } from '@common/i18n';
@@ -71,6 +80,50 @@ function usePinnedExtensions(): ExtensionInfo[] {
     };
   }, [key]);
   return list;
+}
+
+const MODE_ICON = { standard: Sparkles, gaming: Gamepad2, productivity: Briefcase, study: GraduationCap, coding: Code2, battery: BatteryLow } as const;
+
+function ModeIcon({ mode }: { mode: BrowserMode }) {
+  const Icon = MODE_ICON[mode];
+  return <Icon />;
+}
+
+/**
+ * Aether's own memory and processor use (all its processes), and the computer's free memory,
+ * every 3 seconds while Gaming is on. These are the figures Electron and the system report.
+ */
+function GameHud() {
+  const tr = useT();
+  const { t } = tr;
+  const [figures, setFigures] = useState<{ memKb: number; cpu: number; freeKb: number; totalKb: number } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const load = async () => {
+      const [metrics, system] = await Promise.all([call('perf:metrics'), call('perf:system')]);
+      if (stop) return;
+      setFigures({ memKb: metrics.reduce((sum, m) => sum + m.memoryKb, 0), cpu: metrics.reduce((sum, m) => sum + m.cpu, 0), freeKb: system.freeKb, totalKb: system.totalKb });
+    };
+    void load().catch(() => undefined);
+    const timer = setInterval(() => void load().catch(() => undefined), 3000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, []);
+  if (!figures) return null;
+  const gb = (kb: number) => formatNumber(kb / 1024 / 1024, tr.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  return (
+    <span
+      className="no-drag text-[11px] tabular-nums px-2 h-6 rounded-full bg-ae-raised flex items-center gap-2 whitespace-nowrap"
+      data-testid="game-hud"
+      title={t('Memory and processor time used by all of Aether’s processes; free memory of the computer')}
+    >
+      <span>{t('Aether {size} GB', { size: gb(figures.memKb) })}</span>
+      <span>{t('CPU {percent}%', { percent: formatNumber(figures.cpu, tr.locale, { maximumFractionDigits: 0 }) })}</span>
+      {figures.totalKb > 0 ? <span className="text-muted">{t('{size} GB free', { size: gb(figures.freeKb) })}</span> : null}
+    </span>
+  );
 }
 
 export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boolean }) {
@@ -157,6 +210,27 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
         return button('extensions', t('Extensions'), <Puzzle />, () => ui.set({ extensionsOpen: !ui.extensionsOpen, paletteOpen: false }), { active: ui.extensionsOpen });
       case 'mode':
         return button('mode', t('Interface mode'), <Maximize2 />, () => ui.set({ paletteOpen: true, paletteQuery: 'mode ' }));
+      case 'widgets':
+        return button('widgets', t('Widgets'), <LayoutGrid />, () => ui.togglePanel('widgets'), { active: ui.sidePanel === 'widgets' });
+      case 'browsermode': {
+        const mode = settings.browserModes.active;
+        return (
+          <span key="browsermode" className="flex items-center gap-1">
+            {button(
+              'browsermode',
+              t('Browser mode: {mode}', { mode: t(BROWSER_MODE_INFO[mode].title) }),
+              <ModeIcon mode={mode} />,
+              () => {
+                const rect = document.querySelector('[data-browsermode-anchor]')?.getBoundingClientRect();
+                void call('mode:menu', rect ? rect.left : 0, rect ? rect.bottom + 4 : 48);
+              },
+              { active: mode !== 'standard' },
+            )}
+            <span data-browsermode-anchor />
+            {mode === 'gaming' && settings.browserModes.gameHud ? <GameHud /> : null}
+          </span>
+        );
+      }
       case 'palette':
         return button('palette', t('Command palette'), <Command />, () => ui.set({ paletteOpen: true, paletteQuery: '' }));
       case 'menu':

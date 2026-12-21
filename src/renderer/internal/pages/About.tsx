@@ -96,6 +96,16 @@ export default function About() {
           </span>
           <span className="text-muted">{t('Profile folder')}</span>
           <span className="select-text break-all">{info?.userData}</span>
+          {info?.portable ? (
+            <>
+              <span className="text-muted">{t('Edition')}</span>
+              <span data-testid="about-portable">
+                {info.portableProblem
+                  ? t('Portable, but the folder next to the program cannot be written, so the profile is kept in the usual place for this Windows account.')
+                  : t('Portable: the profile is kept in the "Aether Data" folder next to the program. Saved API keys are tied to this Windows account and are asked for again on another computer.')}
+              </span>
+            </>
+          ) : null}
         </div>
       </Section>
       <Updates />

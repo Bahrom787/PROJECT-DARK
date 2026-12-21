@@ -11,6 +11,8 @@ import { Field, Section, Select, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { formatBytes } from './Downloads';
 import { AiPerformanceCenter } from './AiPerformance';
+import { BenchmarkCenter } from './BenchmarkCenter';
+import { BrowserModesSection, MemoryManagerSection } from './Modes';
 import { formatNumber } from '@shared/i18n/format';
 
 const QUALITY_LABEL: Record<ResolvedEffects, string> = { high: msg('High'), medium: msg('Medium'), low: msg('Low'), off: msg('Effects off') };
@@ -119,6 +121,8 @@ export default function Performance() {
         </Section>
       ) : null}
 
+      <BrowserModesSection />
+
       <Section title={t('Mode')} description={t('Sleeping tabs free memory and keep their place and history. Tabs playing audio or video, downloading, or with DevTools open never sleep.')}>
         <Field label={t('Performance mode')} hint={t(MODE_HINT[p.mode])}>
           <Select
@@ -130,20 +134,6 @@ export default function Performance() {
               { value: 'eco', label: t('Eco') },
             ]}
             onChange={(mode) => void update({ performance: { mode } })}
-          />
-        </Field>
-        <Field label={t('Memory Saver: sleep inactive tabs after')} hint={t('Overrides the mode. Leave on Automatic to use the mode’s value.')}>
-          <Select
-            value={String(p.sleepAfterMinutes ?? 'auto')}
-            options={[
-              { value: 'auto', label: t('Automatic') },
-              { value: '5', label: tp(5, '{n} minute', '{n} minutes') },
-              { value: '15', label: tp(15, '{n} minute', '{n} minutes') },
-              { value: '60', label: tp(1, '{n} hour', '{n} hours') },
-              { value: '240', label: tp(4, '{n} hour', '{n} hours') },
-              { value: '0', label: t('Never') },
-            ]}
-            onChange={(v) => void update({ performance: { sleepAfterMinutes: v === 'auto' ? null : Number(v) } })}
           />
         </Field>
         <Field label={t('Energy Saver')} hint={t('Still background, less blur, no tab pictures for the palette, and inactive tabs sleep after 10 minutes at most. Battery Saver turns it on only while the computer runs on battery.')}>
@@ -219,6 +209,10 @@ export default function Performance() {
           </div>
         ))}
       </Section>
+
+      <MemoryManagerSection metrics={metrics} onMessage={setMessage} />
+
+      <BenchmarkCenter />
 
       <AiPerformanceCenter />
 

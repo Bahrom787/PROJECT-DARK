@@ -233,9 +233,21 @@ export function Notices() {
       {notices.map((n) => {
         const Icon = NOTICE_ICON[n.kind];
         return (
-          <div key={n.id} className="flex items-center gap-1.5 text-[12px] px-2.5 h-7 rounded-full glass max-w-[360px]" title={n.message}>
+          <div key={n.id} className={`flex items-center gap-1.5 text-[12px] px-2.5 h-7 rounded-full glass ${n.action ? "max-w-[560px]" : "max-w-[360px]"}`} title={n.message}>
             <Icon size={13} style={{ color: n.kind === 'error' ? 'var(--ae-danger)' : n.kind === 'warning' ? 'var(--ae-warning)' : n.kind === 'success' ? 'var(--ae-success)' : 'var(--ae-accent)' }} />
             <span className="truncate-1">{n.message}</span>
+            {n.action?.id === 'stop-local-ai' ? (
+              <button
+                className="ae-btn !h-5 !px-2 !text-[11px] shrink-0"
+                data-testid="notice-action"
+                onClick={() => {
+                  void call('ai:stopLocal');
+                  useUi.setState((st) => ({ notices: st.notices.filter((x) => x.id !== n.id) }));
+                }}
+              >
+                {n.action.label}
+              </button>
+            ) : null}
           </div>
         );
       })}

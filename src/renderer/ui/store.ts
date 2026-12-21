@@ -8,7 +8,7 @@ import { resolveLocale, translator, type Translator } from '@shared/i18n';
 import { call, on } from '@common/api';
 import { useCore } from '@common/store';
 
-export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | null;
+export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | 'widgets' | null;
 
 interface UiState {
   paletteOpen: boolean;
@@ -29,10 +29,12 @@ interface UiState {
   prompts: PermissionPrompt[];
   downloads: DownloadInfo[];
   notices: AppNotice[];
+  /** Requests Aether Shield blocked on each tab's page. */
+  shieldCounts: Record<string, number>;
   pendingAiText: ContextAction | null;
   set: (patch: Partial<Omit<UiState, 'set'>>) => void;
   togglePanel: (panel: Exclude<SidePanel, null>) => void;
-  notify: (kind: AppNotice['kind'], message: string) => void;
+  notify: (kind: AppNotice['kind'], message: string, action?: AppNotice['action']) => void;
 }
 
 export const useUi = create<UiState>((set, get) => ({
@@ -51,13 +53,15 @@ export const useUi = create<UiState>((set, get) => ({
   prompts: [],
   downloads: [],
   notices: [],
+  shieldCounts: {},
   pendingAiText: null,
   set: (patch) => set(patch),
   togglePanel: (panel) => set({ sidePanel: get().sidePanel === panel ? null : panel }),
-  notify: (kind, message) => {
+  notify: (kind, message, action) => {
     const id = Math.random().toString(36).slice(2);
-    set({ notices: [...get().notices, { id, kind, message }].slice(-3) });
-    setTimeout(() => set({ notices: get().notices.filter((n) => n.id !== id) }), 4500);
+    set({ notices: [...get().notices, { id, kind, message, ...(action ? { action } : {}) }].slice(-3) });
+    // A notice with a button stays long enough to be read and pressed.
+    setTimeout(() => set({ notices: get().notices.filter((n) => n.id !== id) }), action ? 15000 : 4500);
   },
 }));
 
@@ -102,7 +106,8 @@ export function startUiSync(): void {
   void call('downloads:list').then((downloads) => useUi.getState().set({ downloads }));
   on('ext:panelClosed', () => useUi.getState().set({ extensionsOpen: false }));
   on('ext:showPanel', () => useUi.getState().set({ extensionsOpen: true, paletteOpen: false }));
-  on('notice', (notice) => useUi.getState().notify(notice.kind, notice.message));
+  on('notice', (notice) => useUi.getState().notify(notice.kind, notice.message, notice.action));
+  on('shield:counts', (shieldCounts) => useUi.getState().set({ shieldCounts }));
   on('download:started', (d) => {
     const { t } = uiTranslator();
     useUi.getState().notify('info', t('Downloading {filename}', { filename: d.filename }));

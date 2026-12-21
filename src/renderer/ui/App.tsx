@@ -26,6 +26,8 @@ import { ContentArea, SplitBar } from './components/ContentArea';
 import { DevPanel } from './components/DevPanel';
 import { MediaPanel } from './components/MediaPanel';
 import { DownloadsPanel } from './components/DownloadsPanel';
+import { WidgetPanel } from './components/WidgetPanel';
+import { QuickAccess } from './components/QuickAccess';
 import { ExtensionsAnchor } from './components/ExtensionsAnchor';
 import { Omnibox } from './components/Omnibox';
 import { Sidebar, WorkspaceSwitcher } from './components/Sidebar';
@@ -134,6 +136,9 @@ function useCommands() {
           break;
         case 'media.panel':
           ui.togglePanel('media');
+          break;
+        case 'widgets.panel':
+          ui.togglePanel('widgets');
           break;
         case 'split.toggle':
           void toggleSplit(core.snapshot);
@@ -296,7 +301,8 @@ export function App() {
     </div>
   );
   const tabStrip = (
-    <div className="flex items-center gap-2 min-w-0 flex-1 drag" style={{ height: compact ? 30 : a.tabHeight + 6 }}>
+    <div className="relative flex items-center gap-2 min-w-0 flex-1 drag" style={{ height: compact ? 30 : a.tabHeight + 6 }}>
+      <QuickAccess horizontal />
       <TabList shape="horizontal" />
       <div className="no-drag pr-1">
         <WorkspaceSwitcher vertical={false} />
@@ -318,6 +324,7 @@ export function App() {
   const sidebar = showSidebar ? (
     <Reveal show from={sidebarSide} animation={animation} className="flex h-full shrink-0">
       <aside
+        data-contour="sidebar"
         className={`flex flex-col h-full shrink-0 ${floating ? 'glass liquid rim rounded-[var(--ae-radius)] my-2 ' + (sidebarSide === 'left' ? 'ml-2' : 'mr-2') : ''}`}
         style={{ width: a.tabLayout === 'icons' ? 56 : a.sidebarWidth, ...panelStyle }}
         onMouseEnter={cancelHide}
@@ -357,7 +364,7 @@ export function App() {
         reducedMotion={effects.reducedMotion}
         mediaUrl={(id) => `aether://media/${encodeURIComponent(id)}`}
       />
-      <div className="relative flex flex-col h-full">
+      <div className="relative flex flex-col h-full" data-contour="window">
         {needsTitleRow ? (
           <div className="drag shrink-0 flex items-center justify-end h-9 px-2" style={topPad}>
             {customControls}
@@ -403,8 +410,8 @@ export function App() {
           {sidePanel && !htmlFullscreen ? (
             <aside className="shrink-0 h-full py-2 pr-2 relative" style={{ width: a.sidePanelWidth }}>
               <SidePanelResizer width={a.sidePanelWidth} />
-              <div className="glass-solid rim rounded-[var(--ae-radius)] h-full overflow-hidden">
-                {sidePanel === 'ai' ? <AiPanel /> : sidePanel === 'devmode' ? <DevPanel /> : sidePanel === 'media' ? <MediaPanel /> : <DownloadsPanel />}
+              <div className="glass-solid rim rounded-[var(--ae-radius)] h-full overflow-hidden" data-contour={sidePanel === 'ai' ? 'aiPanel' : undefined}>
+                {sidePanel === 'ai' ? <AiPanel /> : sidePanel === 'devmode' ? <DevPanel /> : sidePanel === 'media' ? <MediaPanel /> : sidePanel === 'widgets' ? <WidgetPanel /> : <DownloadsPanel />}
               </div>
             </aside>
           ) : null}

@@ -4,6 +4,7 @@
 import { findTheme, resolveScheme, type Theme, type ThemeColors } from '@shared/themes';
 import type { Settings } from '@shared/settings';
 import { effectiveBlur, type ResolvedEffects } from '@shared/performance';
+import { allContourVarNames, CONTOUR_ELEMENTS, contourCss, contourFlag, contourVars, resolveContourStyles } from '@shared/contours';
 
 const FONTS: Record<Settings['appearance']['font'], string> = {
   inter: "'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
@@ -81,20 +82,50 @@ export function applyAppearance(settings: Settings, systemDark: boolean, themeOv
     '--ae-icon': `${a.iconSize}px`,
     '--ae-font': FONTS[a.font],
     '--ae-scale': String(a.uiScale),
-    '--ae-speed': String(a.reduceMotion ? 0 : a.animationSpeed),
+    '--ae-speed': String(a.reduceMotion || settings.performance.lite ? 0 : a.animationSpeed),
     '--ae-toolbar-h': `${a.toolbarHeight}px`,
     '--ae-tab-h': `${a.tabHeight}px`,
     '--ae-sidebar-w': `${a.sidebarWidth}px`,
     '--ae-page-radius': `${a.pageCornerRadius}px`,
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  applyContours(settings, colors);
   root.dataset['scheme'] = scheme;
   root.dataset['effects'] = quality;
   root.dataset['buttons'] = a.buttonStyle;
-  root.dataset['motion'] = a.reduceMotion || a.animationSpeed === 0 ? 'reduced' : 'full';
+  // Lite Mode stops the interface's animations too.
+  root.dataset['motion'] = a.reduceMotion || settings.performance.lite || a.animationSpeed === 0 ? 'reduced' : 'full';
   root.style.colorScheme = scheme;
   root.style.fontSize = `${14 * a.uiScale}px`;
   return resolved;
+}
+
+/** Writes the Contour Engine's custom properties and the flags that switch its rules on. */
+function applyContours(settings: Settings, colors: ThemeColors): void {
+  const root = document.documentElement;
+  if (!document.getElementById('ae-contours')) {
+    const style = document.createElement('style');
+    style.id = 'ae-contours';
+    style.textContent = contourCss();
+    document.head.appendChild(style);
+  }
+  for (const name of allContourVarNames()) root.style.removeProperty(name);
+  const styles = resolveContourStyles(settings.appearance.contours ?? { preset: 'default', all: undefined as never, elements: {} });
+  const colours = { border: colors.border, accent: colors.accent, gradientEnd: colors.gradient[1] };
+  for (const el of CONTOUR_ELEMENTS) {
+    const style = styles[el];
+    const vars = style ? contourVars(el, style, colours) : {};
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    const flags: [Parameters<typeof contourFlag>[1], boolean][] = [
+      ['', !!style],
+      ['r', !!style && style.radius !== null],
+      ['p', !!style && style.padding !== null],
+      ['m', !!style && style.margin !== null],
+      ['g', !!style && style.gradient.enabled && style.width > 0],
+    ];
+    for (const [part, on] of flags) root.toggleAttribute(contourFlag(el, part), on);
+  }
+  root.dataset['contours'] = settings.appearance.contours?.preset ?? 'default';
 }
 
 /** Motion duration helper honouring the user's animation speed (0 = no animation). */

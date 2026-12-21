@@ -7,11 +7,18 @@ import { AetherController } from './controller';
 import { AppDatabase } from './db/database';
 import { join } from 'node:path';
 import { CrashLog } from './crash-log';
+import { portableInfo, setPortableInfo } from './portable';
 
 // Must run before the app is ready.
 registerPrivilegedSchemes();
 app.setName('Aether Browser');
 if (process.platform === 'win32') app.setAppUserModelId('app.aether.browser');
+
+// Portable Edition: the profile lives next to the .exe. This must come before the single-instance
+// lock and the database, which both use the profile folder.
+const portable = portableInfo(process.env, process.platform, app.isPackaged);
+setPortableInfo(portable);
+if (portable.dataDir) app.setPath('userData', portable.dataDir);
 
 // The lock comes first: a second instance must exit before it opens (and migrates) the database
 // that the running instance is using.

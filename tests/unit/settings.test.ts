@@ -36,12 +36,12 @@ describe('settings', () => {
 });
 
 describe('themes', () => {
-  it('ship 20 built-in themes with unique ids, keeping the original twelve', () => {
-    expect(BUILT_IN_THEMES).toHaveLength(20);
-    expect(new Set(BUILT_IN_THEMES.map((t) => t.id)).size).toBe(20);
+  it('ship 21 built-in themes with unique ids, keeping the original twelve', () => {
+    expect(BUILT_IN_THEMES).toHaveLength(21);
+    expect(new Set(BUILT_IN_THEMES.map((t) => t.id)).size).toBe(21);
     const ids = BUILT_IN_THEMES.map((t) => t.id);
     for (const id of ['liquid-glass', 'midnight-black', 'pure-white', 'aurora', 'cyberpunk', 'oled-black', 'macos', 'windows-fluent', 'tokyo-night', 'nord', 'minimal', 'system']) expect(ids).toContain(id);
-    for (const id of ['ocean', 'graphite', 'emerald', 'frost', 'sunset', 'monochrome', 'paper', 'liquid-crystal']) expect(ids).toContain(id);
+    for (const id of ['ocean', 'graphite', 'emerald', 'frost', 'sunset', 'monochrome', 'paper', 'liquid-crystal', 'arena']) expect(ids).toContain(id);
   });
   // Body text meets WCAG AAA (7:1) on the base; accent buttons meet the 3:1 for UI components.
   it('keep text readable on the base colour and on the accent', () => {

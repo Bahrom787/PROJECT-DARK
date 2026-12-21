@@ -190,6 +190,7 @@ export function showTabMenu(deps: ContextMenuDeps, tabId: string, actions: { new
       submenu: otherWorkspaces.map((w) => ({ label: w.name, click: () => { tabs.move(tabId, Number.MAX_SAFE_INTEGER, w.id); } })),
     },
     { label: t('Put to sleep'), enabled: !tab.sleeping, click: () => void tabs.sleep(tabId) },
+    { label: t('Keep awake until closed'), type: 'checkbox', checked: Boolean(tab.keepAwake), click: () => tabs.setKeepAwake(tabId, !tab.keepAwake) },
     { type: 'separator' },
     { label: t('Close'), click: () => tabs.close(tabId) },
     { label: t('Close other tabs'), click: () => tabs.closeOthers(tabId) },

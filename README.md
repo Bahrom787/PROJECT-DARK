@@ -1,4 +1,4 @@
-# Aether Browser 2.0
+# Aether Browser 2.1
 
 A desktop browser for Windows and macOS built on Electron and Chromium, with a Liquid Glass
 interface you can reshape and a built-in AI that works with models on your own computer
@@ -15,21 +15,28 @@ work, and sync between your computers through a folder you already share.
 > Как подключить LM Studio: [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md), Magnitude:
 > [docs/MAGNITUDE_SETUP.md](docs/MAGNITUDE_SETUP.md), синхронизация: [docs/SYNC.md](docs/SYNC.md).
 > Что проверено, а что нет, — в разделе «Status».
+>
+> **Что нового в 2.1:** режимы браузера (Стандартный, Игровой по Ctrl+Shift+G, Продуктивность,
+> Учёба, Код, Экономия батареи) и Lite Mode; менеджер памяти; контуры интерфейса; восемь
+> циферблатов и панель виджетов; закреплённые сайты; блокировщик рекламы и трекеров Aether
+> Shield на списках EasyList; категории загрузок; действия мыши для вкладок; Benchmark Center;
+> портативная версия для Windows. Изучен Klever Browser: у его кода нет лицензии, поэтому взяты
+> только идеи ([docs/AUDIT_2.1.md](docs/AUDIT_2.1.md)).
 
 ![Start page](docs/images/new-tab-en.png)
 
 ## Status
 
-Version 2.0.0, not released yet. What has been verified, and how:
+Version 2.1.0, not released yet. What has been verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
 | --- | --- | --- |
-| Typecheck, ESLint, unit tests (Vitest) | Passing: 334 tests in 35 files | CI runs the unit tests on Windows and macOS too; not run for 2.0 (CI is started only by the maintainer) |
-| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 58 tests; on a loaded machine a test can time out now and then | Not run |
+| Typecheck, ESLint, unit tests (Vitest) | Passing: 385 tests in 40 files | CI runs the unit tests on Windows and macOS too; not run for 2.0 (CI is started only by the maintainer) |
+| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 74 tests; on a loaded machine a test can time out now and then | Not run |
 | AI features (providers, Magnitude, modes, benchmark, Math Tutor, AI Studio) | Tested against stand-in servers (Mock API) that speak each provider's protocol | **No real model was run.** Steps to check with your own LM Studio and Magnitude are in [docs/AI_SETUP.md](docs/AI_SETUP.md#checking-with-your-own-models) |
 | Sync between computers | Two simulated computers on a real folder (unit tests); the refusal without a system keyring in the app | Not run on real computers; steps in [docs/SYNC.md](docs/SYNC.md#checking-it-on-your-computers) |
 | Packaged app starts (`electron-builder --dir`), Electron fuses checked | Yes, for 2.0 (run as a normal user: Electron refuses to start as root without turning off the sandbox, which Aether never does) | Not run on a real machine |
-| NSIS / portable EXE (x64, ARM64), DMG (x64, ARM64, Universal) | — | Built in GitHub Actions for an earlier version (2026-12-16), unsigned; not built for 2.0 |
+| NSIS / portable EXE (x64, ARM64), DMG (x64, ARM64, Universal) | — | Built in GitHub Actions for an earlier version (2026-12-16), unsigned; not built for 2.0 or 2.1. The 2.1 portable profile folder is covered by unit tests only |
 | Code signing, notarisation, update feed | Not configured on purpose | Needs certificates and a feed from the maintainers |
 
 Electron 45.8 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
@@ -110,6 +117,25 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
   Performance Center (`aether://performance`). Measurements are in
   [docs/PERFORMANCE.md](docs/PERFORMANCE.md); no claim is made that Aether is faster than other
   browsers.
+- **Browser modes (2.1):** Standard, Gaming (`Ctrl+Shift+G`), Productivity, Study, Coding and
+  Battery Saver, each keeping its own look and performance settings, plus a Lite Mode switch.
+  Gaming lowers Aether's own load and shows its RAM and CPU; it never closes other programs.
+- **Memory Manager (2.1):** Balanced, Aggressive or Custom sleeping, a live-tab limit, site
+  exceptions and "keep awake". Tabs in a call, playing, downloading, writing an AI answer or
+  holding typed text never sleep.
+- **Look (2.1):** a Contour Engine in Aether Studio (presets and per-element outlines), eight
+  clock faces, a widget panel (`Ctrl+Alt+W`) and Quick Access, sites pinned in the sidebar.
+- **Aether Shield (2.1):** blocks ad and tracker domains from EasyList and EasyPrivacy, with
+  per-site modes and your own rules. It never blocks the page you open or weakens Chromium's
+  protections, and it does not catch every ad.
+- **Downloads and tabs (2.1):** download categories and a notice that shows the finished file in
+  its folder; double, middle and empty-space clicks on tabs, with warnings for system shortcuts.
+- **Benchmark Center (2.1):** start-up, tab open, memory with 5/10/20 tabs, workspace switch,
+  frame smoothness, theme apply and a long run, measured in the app and compared across
+  Standard, Gaming and Lite Mode.
+- **Portable Edition for Windows (2.1):** the portable `.exe` keeps its profile in
+  `Aether Data` beside it. API keys are tied to the Windows account and are asked for again on
+  another computer; no keys or models are included.
 - **Updates:** built on electron-updater, and only when you press *Check for updates* in
   `aether://about`. Nothing downloads or installs on its own.
 
@@ -119,6 +145,8 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
 | The AI assistant, here talking to a local test server (not a real model) | Aether Studio |
 | ![Performance Center](docs/images/performance-en.png) | ![Settings in Russian](docs/images/settings-language-ru.png) |
 | Performance Center | Settings in Russian |
+| ![Gaming mode with the widget panel](docs/images/gaming-widgets-en.png) | ![Benchmark Center](docs/images/benchmark-en.png) |
+| Gaming mode with the widget panel (2.1) | Benchmark Center with figures from this Linux test machine (2.1) |
 
 The screenshots were taken on Linux under Xvfb from the current code, with a fresh profile.
 More, in Russian, in [docs/images/studio-ru.png](docs/images/studio-ru.png).
@@ -190,6 +218,12 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 - Nothing has been run on a real Windows or Mac yet (see Status).
 - Installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn.
 - Sync goes through a folder you share; deleting something is not synced (see docs/SYNC.md).
+- Aether Shield blocks whole domains only: no element hiding, no rules for parts of a page, and
+  third-party detection does not use the Public Suffix List, so some ads and trackers get through.
+- The lists of Windows, macOS and Linux shortcuts used for conflict warnings are the systems'
+  defaults; shortcuts added by other programs are not known.
+- A page put to sleep loads again when opened, and some sites lose what was on the page.
+- The portable edition has not been run on Windows.
 - No real AI model was run while building 2.0: everything AI was tested against stand-in
   servers. Check it with your own models as docs/AI_SETUP.md describes.
 

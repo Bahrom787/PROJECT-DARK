@@ -120,6 +120,26 @@ export const BUILT_IN_THEMES: Theme[] = [
     },
     { opacity: 0.82, blur: 20, saturation: 1.2 },
   ),
+  // Gaming mode's own colours: near-black panels that stay out of the way, one bright accent.
+  theme(
+    'arena',
+    msg('Arena (Gaming)'),
+    'dark',
+    {
+      base: '#06080b',
+      gradient: ['#0b1f17', '#150a1f', '#07141c'],
+      surface: 'rgba(9, 12, 16, 0.86)',
+      surfaceRaised: 'rgba(57, 255, 136, 0.08)',
+      border: 'rgba(57, 255, 136, 0.22)',
+      text: '#e9fff2',
+      textMuted: 'rgba(233, 255, 242, 0.56)',
+      accent: '#39ff88',
+      accentText: '#04110a',
+    },
+    {},
+    { opacity: 0.86, blur: 8, saturation: 1.1 },
+    10,
+  ),
   theme('aurora', msg('Aurora'), 'dark', {
     base: '#06121a',
     gradient: ['#00c9a7', '#845ec2', '#0081cf'],

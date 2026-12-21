@@ -614,6 +614,39 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     }
   }
 
+  /**
+   * Whether the page shows or plays a live camera, microphone or screen stream: a video call.
+   * Asked in an isolated world; only true or false leaves the page.
+   */
+  async inCall(tabId: string): Promise<boolean> {
+    const wc = this.views.get(tabId)?.webContents;
+    if (!wc || wc.isDestroyed()) return false;
+    const code = `(() => {
+      for (const el of document.querySelectorAll('video, audio')) {
+        const stream = el.srcObject;
+        if (stream && typeof stream.getTracks === 'function' && stream.getTracks().some((t) => t.readyState === 'live')) return true;
+      }
+      return false;
+    })()`;
+    try {
+      const result: unknown = await Promise.race([
+        wc.executeJavaScriptInIsolatedWorld(1999, [{ code }]),
+        new Promise((resolve) => setTimeout(() => resolve(false), 800)),
+      ]);
+      return result === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Keeps a tab awake (or lets it sleep again) until it closes. */
+  setKeepAwake(tabId: string, keep: boolean): void {
+    const tab = this.model.getTab(tabId);
+    if (!tab) return;
+    tab.keepAwake = keep || undefined;
+    this.changed();
+  }
+
   /** Marks, in the isolated world, that the user typed into an editable area of the page. */
   private watchTyping(wc: WebContents): void {
     const code = `(() => {
@@ -643,12 +676,13 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
 
   /**
    * Puts a tab to sleep. Refuses when the page is playing audio or video, downloading, visible,
-   * holds text the user typed, or its own beforeunload handler asks to stay. Resolves to true
+   * holds text the user typed, shows a live camera or microphone stream (a call), or its own beforeunload handler asks to stay. Resolves to true
    * only once the page has really closed.
    */
   async sleep(tabId: string): Promise<boolean> {
     if (this.sleepBlocker(tabId)) return false;
     if (await this.unsavedInput(tabId)) return false;
+    if (await this.inCall(tabId)) return false;
     const view = this.views.get(tabId);
     if (!view || view.webContents.isDestroyed() || this.sleepBlocker(tabId)) return false;
     const history = this.snapshotHistory(tabId);

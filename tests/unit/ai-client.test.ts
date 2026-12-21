@@ -3,6 +3,7 @@
  * OpenAI-compatible API. It is a test double for the server only: the app never fakes answers.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { BENCHMARK_PARAMS, BENCHMARK_SYSTEM_PROMPT } from '@shared/ai-benchmark';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newProviderConfig } from '@shared/ai';
@@ -233,6 +234,14 @@ describe('chat', () => {
     const plain = setup();
     await plain.client.chat({ requestId: 'p', providerId: 'lm', messages: user('Hi') });
     expect(Object.keys(bodies[0]!).sort()).toEqual(['messages', 'model', 'stream', 'stream_options']);
+  });
+  it('sends benchmark requests with the same settings whatever the connection set', async () => {
+    const { client, provider } = setup();
+    provider.params = { ...provider.params, temperature: 0.3, maxTokens: 512, topP: 0.9, topK: 40, seed: 7, repeatPenalty: 1.1, stop: ['###'], systemPrompt: 'Answer in Russian.', reasoningEffort: 'high' };
+    await client.chat({ requestId: 'b', providerId: 'lm', messages: [{ role: 'system', content: BENCHMARK_SYSTEM_PROMPT }, ...user('Hi')], params: { ...BENCHMARK_PARAMS, stop: [], stream: null } });
+    expect(Object.keys(bodies[0]!).sort()).toEqual(['max_tokens', 'messages', 'model', 'stream', 'stream_options', 'temperature']);
+    expect(bodies[0]).toMatchObject({ temperature: 0, max_tokens: 1024 });
+    expect((bodies[0]!['messages'] as { content: string }[])[0]!.content).toBe(BENCHMARK_SYSTEM_PROMPT);
   });
   it('keeps reasoning apart from the answer', async () => {
     const { client, of, textOf } = setup({ model: 'think' });

@@ -73,7 +73,7 @@ test('the theme gallery filters themes and applies a new preset at once', async 
   await call('tab:create', { url: 'aether://studio/', activate: true });
   const page = await tabPage(ctx.app, 'aether://studio/');
   const gallery = page.getByTestId('theme-gallery');
-  await expect(gallery.getByRole('button')).toHaveCount(20);
+  await expect(gallery.getByRole('button')).toHaveCount(21);
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(gallery.getByRole('button', { name: /Paper/ })).toBeVisible();
   await expect(gallery.getByRole('button', { name: /Sunset/ })).toHaveCount(0);

@@ -4,7 +4,7 @@
  * schematic on the right shows the layout at a glance.
  */
 import { motion } from 'motion/react';
-import { Copy, Download, GripVertical, Image, LayoutPanelLeft, Palette, RotateCcw, Save, Sparkles, SwatchBook, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, GripVertical, Image, LayoutPanelLeft, Palette, RotateCcw, Save, Sparkles, SquareDashed, SwatchBook, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TAB_LAYOUTS, TOOLBAR_ITEMS, type Appearance, type Settings, type ToolbarItem } from '@shared/settings';
 import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind, themeAppearance } from '@shared/themes';
@@ -15,11 +15,14 @@ import { useCore } from '@common/store';
 import { resolveTheme } from '@common/theme';
 import { Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
+import { ContoursTab } from './Contours';
+import { BROWSER_MODE_INFO } from '@shared/browser-modes';
 
 const TABS = [
   { id: 'themes', title: msg('Themes'), icon: SwatchBook },
   { id: 'style', title: msg('Colour & glass'), icon: Palette },
   { id: 'layout', title: msg('Layout'), icon: LayoutPanelLeft },
+  { id: 'contours', title: msg('Contours'), icon: SquareDashed },
   { id: 'background', title: msg('Background'), icon: Image },
   { id: 'library', title: msg('Saved & sharing'), icon: Save },
 ] as const;
@@ -40,6 +43,8 @@ const TOOLBAR_LABELS: Record<ToolbarItem, string> = {
   devmode: 'Dev Studio',
   extensions: msg('Extensions'),
   mode: msg('Interface mode'),
+  browsermode: msg('Browser mode (Gaming, Study…)'),
+  widgets: msg('Widget panel'),
   palette: msg('Command palette'),
   menu: msg('Menu'),
 };
@@ -732,12 +737,18 @@ export default function Studio() {
     themes: <Themes />,
     style: <Style />,
     layout: <LayoutTab />,
+    contours: <ContoursTab />,
     background: <Background />,
     library: <Library />,
   };
   return (
     <div className="max-w-7xl mx-auto px-8 py-10">
       <PageHeader title="Aether Studio" subtitle={t('Shape the browser around you. Changes apply instantly.')} icon={<Sparkles />} />
+      {settings.browserModes.active !== 'standard' ? (
+        <div className="mb-4 text-sm px-3 py-2 rounded-[var(--ae-radius-sm)] bg-[var(--ae-accent-soft)]" data-testid="studio-mode">
+          {t('You are changing the look of the {mode} mode. The other modes keep their own.', { mode: t(BROWSER_MODE_INFO[settings.browserModes.active].title) })}
+        </div>
+      ) : null}
       <div className="flex gap-2 mb-6 flex-wrap">
         {TABS.map((item) => (
           <button key={item.id} className={`ae-btn ${tab === item.id ? 'primary' : 'subtle'}`} onClick={() => setTab(item.id)}>
