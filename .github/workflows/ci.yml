@@ -3,7 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+    # A change to text only (Markdown, docs) builds nothing.
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   workflow_dispatch:
 
 permissions:
@@ -94,7 +97,11 @@ jobs:
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - name: Check the Electron fuses of the built apps
         run: npm run check:fuses
+      # Pull requests still build and check the apps, but only main and manual runs keep the
+      # files: the same code is built again on main after the merge, and each upload takes
+      # about 700 MB of the Actions storage quota.
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: aether-${{ matrix.name }}
           path: |
@@ -102,4 +109,4 @@ jobs:
             release/*/*.dmg
             release/*/*.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7

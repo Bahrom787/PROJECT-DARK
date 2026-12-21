@@ -83,6 +83,11 @@ test('AI Studio edits with Monaco, previews in a sandbox and applies a proposed 
   await page.getByRole('button', { name: 'Preview' }).click();
   const frame = page.frameLocator('[data-testid="code-preview"]');
   await expect(frame.locator('h1')).toHaveText('Hello from AI Studio', { timeout: 20_000 });
+  // The heading shows before app.js has run. Click only once the frame has finished loading,
+  // so that the button's listener is attached.
+  const readyState = () =>
+    frame.locator('html').evaluate(() => (globalThis as unknown as { document: { readyState: string } }).document.readyState);
+  await expect.poll(readyState, { timeout: 20_000 }).toBe('complete');
   await frame.locator('#b').click();
   await expect(frame.locator('h1')).toHaveText('Clicked');
   // The frame has no access to Aether: it is an opaque origin with no bridge.
