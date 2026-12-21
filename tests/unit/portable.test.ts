@@ -6,9 +6,9 @@ const okFs = (made: string[] = []) => ({ mkdir: (p: string) => void made.push(p)
 describe('portable edition', () => {
   it('keeps the profile next to the portable .exe on Windows', () => {
     const made: string[] = [];
-    const info = portableInfo({ PORTABLE_EXECUTABLE_DIR: '/usb/Aether' }, 'win32', true, okFs(made));
-    expect(info).toEqual({ portable: true, dataDir: '/usb/Aether/Aether Data', problem: null });
-    expect(made).toEqual(['/usb/Aether/Aether Data']);
+    const info = portableInfo({ PORTABLE_EXECUTABLE_DIR: 'E:\\Aether' }, 'win32', true, okFs(made));
+    expect(info).toEqual({ portable: true, dataDir: 'E:\\Aether\\Aether Data', problem: null });
+    expect(made).toEqual(['E:\\Aether\\Aether Data']);
   });
   it('ignores the variable outside the packaged Windows build', () => {
     expect(portableInfo({ PORTABLE_EXECUTABLE_DIR: '/x' }, 'linux', true, okFs()).portable).toBe(false);

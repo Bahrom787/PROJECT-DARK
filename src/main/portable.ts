@@ -9,7 +9,7 @@
  * they cannot be read, and Aether asks for them again. Nothing is built in: no keys and no models.
  */
 import { accessSync, constants, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { win32 } from 'node:path';
 
 export const PORTABLE_DATA_FOLDER = 'Aether Data';
 
@@ -40,7 +40,8 @@ export function portableInfo(
   const exeDir = env['PORTABLE_EXECUTABLE_DIR'];
   // Only the packaged Windows portable build sets this; a variable set by hand elsewhere is ignored.
   if (!exeDir || platform !== 'win32' || !packaged) return { portable: false, dataDir: null, problem: null };
-  const dataDir = join(exeDir, PORTABLE_DATA_FOLDER);
+  // Windows-only build, so join with Windows rules (same result on Windows, stable in tests elsewhere).
+  const dataDir = win32.join(exeDir, PORTABLE_DATA_FOLDER);
   try {
     fs.mkdir(dataDir);
     if (!fs.writable(dataDir)) return { portable: true, dataDir: null, problem: 'not-writable' };
