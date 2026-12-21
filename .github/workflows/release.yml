@@ -2,7 +2,9 @@ name: Release
 
 # Runs only when a maintainer starts it by hand (Actions → Release → Run workflow).
 # It builds installers and attaches them to a DRAFT GitHub release, which stays
-# invisible until someone publishes it on GitHub. Protect the "release"
+# invisible until someone publishes it on GitHub. The files go straight to the draft
+# release, not to Actions artifacts, so they do not use the Actions storage quota. A draft
+# creates no Git tag until it is published. Protect the "release"
 # environment with required reviewers in the repository settings so every run
 # needs an explicit approval.
 on:
@@ -16,9 +18,35 @@ permissions:
   contents: read
 
 jobs:
+  draft:
+    name: Create the draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create an empty draft release (or reuse the draft with this tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
+            echo "A published release $TAG already exists; nothing is changed." >&2
+            exit 1
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --draft --prerelease \
+              --title "Aether Browser $TAG" \
+              --notes "Draft pre-release built by the Release workflow from $GITHUB_SHA. Check the files and SHA256SUMS.txt, then publish by hand."
+
   build:
     name: Build (${{ matrix.name }})
+    needs: draft
     environment: release
+    permissions:
+      contents: write
     strategy:
       fail-fast: true
       matrix:
@@ -55,37 +83,47 @@ jobs:
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - name: Check the Electron fuses of the built apps
         run: npm run check:fuses
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.name }}
-          path: |
-            release/*/*.exe
-            release/*/*.dmg
-            release/*/*.zip
-            release/*/*.yml
-            release/*/*.blockmap
-          if-no-files-found: error
-
-  draft:
-    name: Draft GitHub release
-    needs: build
-    environment: release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Create the draft release
+      - name: Write SHA-256 checksums
+        shell: bash
+        run: |
+          cd release
+          shopt -s nullglob
+          files=(*/*.exe */*.dmg */*.zip)
+          [ ${#files[@]} -gt 0 ] || { echo "No installers were built." >&2; exit 1; }
+          # One line per file, with the file name only, as it is named on the release.
+          for f in "${files[@]}"; do
+            if command -v sha256sum >/dev/null; then h=$(sha256sum "$f" | cut -d' ' -f1); else h=$(shasum -a 256 "$f" | cut -d' ' -f1); fi
+            echo "$h  $(basename "$f")"
+          done > "SHA256SUMS-${{ matrix.name }}.txt"
+          cat "SHA256SUMS-${{ matrix.name }}.txt"
+      - name: Check the disk images open
+        if: matrix.name == 'macos'
+        run: for f in release/*/*.dmg; do hdiutil verify "$f"; done
+      - name: Attach the files to the draft release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          gh release create "$TAG" dist/*/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --draft \
-            --title "Aether Browser $TAG" \
-            --notes "Draft built by the Release workflow. Check the files, then publish by hand."
+          shopt -s nullglob
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            release/*/*.exe release/*/*.dmg release/*/*.zip release/*/latest*.yml release/*/*.blockmap \
+            "release/SHA256SUMS-${{ matrix.name }}.txt"
+
+  verify:
+    name: Check the files on the draft release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download every file again and compare its SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir dl && cd dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.exe' --pattern '*.dmg' --pattern '*.zip' --pattern 'SHA256SUMS-*.txt'
+          cat SHA256SUMS-*.txt | sort -k2 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS.txt

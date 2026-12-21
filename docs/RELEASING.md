@@ -20,11 +20,22 @@ In GitHub: **Actions → Release → Run workflow**, with a tag such as `v0.2.0`
 
 The workflow (`.github/workflows/release.yml`):
 
-1. runs typecheck, lint and unit tests on Windows and macOS;
-2. builds NSIS and portable installers (x64, ARM64) on Windows and DMG (x64, ARM64,
+1. creates an empty **draft** pre-release for the tag (a draft creates no Git tag until it is
+   published, and nobody outside the repository can see it);
+2. runs typecheck, lint and unit tests on Windows and macOS;
+3. builds NSIS and portable installers (x64, ARM64) on Windows and DMG (x64, ARM64,
    Universal; ZIP Universal) on macOS, with `--publish never`;
-3. checks the Electron fuses of the built apps (`npm run check:fuses`);
-4. attaches the files to a **draft** release, which nobody outside the repository can see.
+4. checks the Electron fuses of the built apps (`npm run check:fuses`) and, on macOS, that each
+   DMG opens (`hdiutil verify`);
+5. writes the SHA-256 of every installer and attaches the files straight to the draft release.
+   They do not go through Actions artifacts, so the Actions storage quota does not matter;
+6. downloads every file from the draft again, checks it against the SHA-256 list and adds
+   `SHA256SUMS.txt` to the release.
+
+Without signing secrets the macOS app is not signed at all, and Apple Silicon Macs refuse to
+open an unsigned app. Sign it before publishing ([CODE_SIGNING.ru.md](CODE_SIGNING.ru.md)).
+Before publishing, go through [MANUAL_TEST_CHECKLIST.ru.md](MANUAL_TEST_CHECKLIST.ru.md) on a
+real Windows PC and Mac.
 
 ## 3. Signing and notarization (optional)
 
