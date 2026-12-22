@@ -121,11 +121,18 @@ export default function Hud() {
   useEffect(() => {
     startCoreSync();
     void call('hud:state').then(setState);
-    return on('hud:state', (next) => {
+    // A press in the HUD is the user's choice to use it, so it may keep the keyboard then.
+    const press = () => void call('hud:interacted');
+    document.addEventListener('pointerdown', press, true);
+    const off = on('hud:state', (next) => {
       setState({ visible: next.visible, fullscreen: next.fullscreen });
       // The HUD's shortcut is an explicit request to type here; nothing else moves the keyboard.
       if (next.focusInput) requestAnimationFrame(() => inputRef.current?.focus());
     });
+    return () => {
+      off();
+      document.removeEventListener('pointerdown', press, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -242,7 +249,11 @@ export default function Hud() {
     setSentAt(Date.now());
     setFirstAt(null);
     stick.current = true;
-    await chat.send(text, contexts.map(({ kind, label, content }) => ({ kind, label, content })), provider.id, pictures);
+    const hadFocus = document.hasFocus();
+    const sent = chat.send(text, contexts.map(({ kind, label, content }) => ({ kind, label, content })), provider.id, pictures);
+    // The answer streams in by itself; the keyboard goes back to the page the user came from.
+    if (hadFocus) void call('hud:focusPage');
+    await sent;
   };
 
   /** A quick action: sends at once to a model on this computer, asks first for one elsewhere. */
@@ -302,11 +313,7 @@ export default function Hud() {
     setInput('');
     setPending([]);
     setImages([]);
-    const hadFocus = document.hasFocus();
-    const sent = sendNow(text, contexts, pictures);
-    // The answer streams in by itself; the keyboard goes back to the page the user came from.
-    if (hadFocus) void call('hud:focusPage');
-    await sent;
+    await sendNow(text, contexts, pictures);
   };
 
   const addPicture = (url: string | null) => {

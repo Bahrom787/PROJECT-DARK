@@ -18,7 +18,7 @@ import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
 import { hudSelfPatchSchema } from '@shared/hud';
-import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
+import { appearanceExportSchema, parseParamsPatch, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
   BACKUP_LIMITS,
@@ -1623,8 +1623,9 @@ export class AetherController {
       if (!Array.isArray(request.messages) || request.messages.length > 200) throw new TypeError('Bad request');
       const temperature = request.temperature === undefined || request.temperature === null ? null : num(request.temperature, 0, 2);
       // A mode's values are checked against the same limits as a connection's.
-      const params = request.params === undefined ? null : aiParamsSchema.partial().strict().safeParse(request.params);
-      if (params && !params.success) throw new TypeError('Bad parameters');
+      // Only the values the request sets; the connection's own values stay for the rest.
+      const params = request.params === undefined ? null : parseParamsPatch(request.params);
+      if (request.params !== undefined && !params) throw new TypeError('Bad parameters');
       let images = 0;
       const messages = request.messages.map((m) => {
         const message: AiChatMessage = { role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) };
@@ -1643,7 +1644,7 @@ export class AetherController {
           messages,
           ...(temperature !== null ? { temperature } : {}),
           ...(request.model ? { model: str(request.model, 200) } : {}),
-          ...(params?.data ? { params: params.data } : {}),
+          ...(params && Object.keys(params).length ? { params } : {}),
         },
         sender.contents,
       );
@@ -1733,6 +1734,7 @@ export class AetherController {
       return this.tools.backdrop(tabId, { x, y, width, height }).catch(() => null);
     });
     router.handle('hud:take', () => this.hud.take());
+    router.handle('hud:interacted', () => this.hud.interacted());
     router.handle('ai:history', () => this.ai.history());
     router.handle('ai:clearHistory', () => this.ai.clearHistory());
     router.handle('ai:system', () => this.ai.systemInfo());

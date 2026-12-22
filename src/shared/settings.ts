@@ -231,6 +231,20 @@ export const aiParamsSchema = z.object({
   stream: z.boolean().nullable().default(null),
 });
 
+/**
+ * The values a request sets for itself, checked against the same limits as a connection's.
+ * Only the fields that were sent are kept: zod fills a missing field of a partial schema with
+ * its default, which would replace the connection's own values (its system prompt, token
+ * limit, reasoning effort) with empty ones. Returns null when a value is not valid.
+ */
+export function parseParamsPatch(raw: unknown): Partial<AiParams> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const parsed = aiParamsSchema.partial().strict().safeParse(raw);
+  if (!parsed.success) return null;
+  const sent = new Set(Object.keys(raw));
+  return Object.fromEntries(Object.entries(parsed.data).filter(([key]) => sent.has(key))) as Partial<AiParams>;
+}
+
 /** What a mode changes for its requests (see ai.modeSettings). */
 export const aiModeSettingsSchema = z.object({
   /** Connection used for this mode; null means the chat's current connection. */

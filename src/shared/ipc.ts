@@ -316,6 +316,8 @@ export interface InvokeMap {
   'hud:fullscreen': (on: boolean) => void;
   /** Gives the keyboard back to the page under the HUD. */
   'hud:focusPage': () => void;
+  /** The user pressed the mouse in the HUD, so it may keep the keyboard. */
+  'hud:interacted': () => void;
   /** The selected text or the text of the page under the HUD, read when the user asks. */
   'hud:context': (source: 'selection' | 'page') => HudPageContext;
   /** A picture of the page under the HUD (a region in page pixels, or what is visible). */
@@ -1044,6 +1046,7 @@ export const HUD_CHANNELS: readonly InvokeChannel[] = [
   'hud:drag',
   'hud:fullscreen',
   'hud:focusPage',
+  'hud:interacted',
   'hud:context',
   'hud:capture',
   'hud:backdrop',

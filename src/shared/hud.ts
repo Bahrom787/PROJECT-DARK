@@ -64,8 +64,22 @@ export const hudSchema = z.object({
 });
 export type HudSettings = z.infer<typeof hudSchema>;
 
-/** What the HUD page may change about itself (pin, effort, its place and size). */
-export const hudSelfPatchSchema = hudSchema.pick({ pinned: true, shortAnswers: true, reasoningEffort: true, offsetX: true, offsetY: true, width: true, height: true }).partial().strict();
+/**
+ * What the HUD page may change about itself (pin, effort, its place and size). Written out
+ * without defaults: a patch must hold only what it changes, or it would reset the rest.
+ */
+export const hudSelfPatchSchema = z
+  .object({
+    pinned: z.boolean(),
+    shortAnswers: z.boolean(),
+    reasoningEffort: z.enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh']).nullable(),
+    offsetX: z.number().int().min(0).max(8000),
+    offsetY: z.number().int().min(0).max(8000),
+    width: z.number().int().min(HUD_MIN.width).max(HUD_MAX.width),
+    height: z.number().int().min(HUD_MIN.height).max(HUD_MAX.height),
+  })
+  .partial()
+  .strict();
 
 /** The look of each preset; "custom" uses the user's own values. */
 export function hudLook(s: HudSettings): Pick<HudSettings, 'opacity' | 'blur' | 'radius'> & { border: boolean } {

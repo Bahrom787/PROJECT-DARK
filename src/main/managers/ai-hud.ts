@@ -15,7 +15,7 @@ import { draggedOffsets, hudBounds, hudLook, resizedSize, type HudSettings } fro
 import type { HudRequest, HudState } from '@shared/ipc';
 import type { Rect } from '@shared/types';
 import { HUD_URL } from '@shared/url';
-import { PRELOAD_INTERNAL } from '../paths';
+import { PRELOAD_INTERNAL, debugLog } from '../paths';
 
 export interface AiHudDeps {
   window: () => BrowserWindow | null;
@@ -55,6 +55,10 @@ export class AiHud {
   private live: Partial<HudSettings> | null = null;
   private pending: HudRequest | null = null;
   private ready = false;
+  /** The HUD may have the keyboard: the user clicked it or used its shortcut. */
+  private focusAllowed = false;
+  /** A click or the shortcut just happened, so the focus that follows is the user's. */
+  private focusOkUntil = 0;
 
   constructor(private readonly deps: AiHudDeps) {}
 
@@ -94,6 +98,7 @@ export class AiHud {
     this.visible = false;
     this.fullscreen = false;
     this.drag = null;
+    this.focusAllowed = false;
     this.apply();
     // A hidden view would keep the keyboard; give it back to the page the user is on.
     if (hadFocus) this.deps.focusPage();
@@ -105,6 +110,12 @@ export class AiHud {
     if (this.visible && focus && !this.hasFocus()) return this.focusInput();
     if (this.visible) this.hide();
     else this.show(focus);
+  }
+
+  /** The user pressed the mouse in the HUD: the keyboard may go there now. */
+  interacted(): void {
+    this.focusOkUntil = Date.now() + 1500;
+    if (this.hasFocus()) this.focusAllowed = true;
   }
 
   /** Work for the HUD (a context menu action, a moved chat). It opens without taking focus. */
@@ -190,6 +201,7 @@ export class AiHud {
   private focusInput(): void {
     const wc = this.webContents;
     if (!wc) return;
+    this.focusOkUntil = Date.now() + 1500;
     wc.focus();
     wc.send('aether-event:hud:state', { ...this.state(), focusInput: true } satisfies HudState);
   }
@@ -234,6 +246,29 @@ export class AiHud {
         return;
       }
       this.deps.input(input, event);
+    });
+    // Chromium can give a newly shown view the keyboard by itself (when it loads, for example),
+    // and a page could try to focus itself. The HUD keeps it only after the user's click or its
+    // shortcut; otherwise the keyboard goes straight back to the page the user was on.
+    wc.on('before-mouse-event', (_event, mouse) => {
+      if (mouse.type === 'mouseDown') this.focusOkUntil = Date.now() + 1500;
+    });
+    wc.on('focus', () => {
+      if (this.focusAllowed) return;
+      if (Date.now() <= this.focusOkUntil) {
+        this.focusAllowed = true;
+        return;
+      }
+      debugLog('hud took focus without a click; giving it back to the page unless one follows');
+      // The HUD page reports a click (interacted) right after it; moving focus inside Chromium's
+      // own focus change would be undone anyway, so this waits a moment.
+      setTimeout(() => {
+        if (!this.focusAllowed && Date.now() > this.focusOkUntil && this.hasFocus()) this.deps.focusPage();
+      }, 150);
+    });
+    wc.on('blur', () => {
+      // Another view of the window took the keyboard (not another app): the next focus is new.
+      if (this.deps.window()?.isFocused()) this.focusAllowed = false;
     });
     wc.on('render-process-gone', () => {
       this.destroy();

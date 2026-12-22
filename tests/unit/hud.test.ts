@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { effortToSend, listedEfforts } from '@shared/ai';
 import { HUD_ACTIONS, draggedOffsets, hudBounds, hudLook, hudSchema, hudSelfPatchSchema, normalizeRegion, resizedSize, translationTarget } from '@shared/hud';
 import { HUD_CHANNELS, HUD_EVENTS, INTERNAL_CHANNELS, PAGE_ONLY_CHANNELS, UI_CHANNELS } from '@shared/ipc';
-import { defaultSettings, settingsSchema } from '@shared/settings';
+import { defaultSettings, parseParamsPatch, settingsSchema } from '@shared/settings';
 import { bridgeKindFor, HUD_URL, SERVED_PAGES } from '@shared/url';
 import { COMMANDS } from '@shared/commands';
 import { classifySender, isChannelAllowed } from '../../src/main/ipc';
@@ -62,6 +62,8 @@ describe('HUD settings', () => {
   });
   it('lets the HUD change only its pin, effort, short answers, place and size', () => {
     expect(hudSelfPatchSchema.safeParse({ pinned: true, offsetX: 40, reasoningEffort: 'xhigh' }).success).toBe(true);
+    // A patch keeps only what it changes; it must not bring back defaults for the rest.
+    expect(hudSelfPatchSchema.parse({ pinned: true })).toEqual({ pinned: true });
     expect(hudSelfPatchSchema.safeParse({ templates: [] }).success).toBe(false);
     expect(hudSelfPatchSchema.safeParse({ width: 10 }).success).toBe(false);
   });
@@ -140,5 +142,15 @@ describe('HUD IPC', () => {
     expect(receivesEvent(HUD_URL, 'downloads')).toBe(false);
     expect(receivesEvent('https://example.com/', 'hud:request')).toBe(false);
     expect(HUD_EVENTS).not.toContain('downloads');
+  });
+});
+
+describe('request values', () => {
+  it('keep only what the request sets, so the connection keeps its system prompt and limits', () => {
+    expect(parseParamsPatch({ reasoningEffort: 'high' })).toEqual({ reasoningEffort: 'high' });
+    expect(parseParamsPatch({ temperature: 0.2, maxTokens: 400 })).toEqual({ temperature: 0.2, maxTokens: 400 });
+    expect(parseParamsPatch({ temperature: 9 })).toBeNull();
+    expect(parseParamsPatch({ unknown: 1 })).toBeNull();
+    expect(parseParamsPatch(null)).toBeNull();
   });
 });
