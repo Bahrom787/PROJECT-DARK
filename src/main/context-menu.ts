@@ -4,6 +4,7 @@
 import { GROUP_COLORS } from '@shared/groups';
 import { type BrowserWindow, clipboard, Menu, type MenuItemConstructorOptions, type WebContents } from 'electron';
 import { AI_ACTIONS, type AiAction } from '@shared/ai-actions';
+import { HUD_ACTIONS, type HudActionId } from '@shared/hud';
 import { buildSearchUrl, openableFromPage, SEARCH_ENGINES } from '@shared/url';
 import { mainTranslator } from './i18n';
 import type { Broadcaster } from './broadcaster';
@@ -19,6 +20,8 @@ export interface ContextMenuDeps {
   window: () => BrowserWindow | null;
   bookmarkToggle: (url: string, title: string, tabId: string) => boolean;
   openReader: (tabId: string) => void;
+  /** Opens the AI HUD over the page with this action and the selected text (nothing is typed for the user). */
+  hud?: (action: HudActionId, text: string, tabId: string) => void;
 }
 
 function truncate(text: string, max = 28): string {
@@ -35,6 +38,19 @@ export function buildPageMenu(deps: ContextMenuDeps, tabId: string, wc: WebConte
     label: 'AETHER Intelligence',
     submenu: actions.map((a) => ({ label: t(a.label), click: () => broadcaster.toUi('context:action', { kind: 'ai', action: a.id, text, tabId }) })),
   });
+  // The HUD answers over the page; the page keeps the keyboard.
+  const hudMenu = (source: 'selection' | 'page', text: string): MenuItemConstructorOptions[] =>
+    deps.hud
+      ? [
+          {
+            label: t('AI HUD'),
+            submenu: HUD_ACTIONS.filter((a) => (source === 'page' ? a.source !== 'selection' : a.source !== 'page')).map((a) => ({
+              label: t(a.label),
+              click: () => deps.hud?.(a.id, text, tabId),
+            })),
+          },
+        ]
+      : [];
   const sep = (): void => {
     if (items.length && items[items.length - 1]?.type !== 'separator') items.push({ type: 'separator' });
   };
@@ -103,6 +119,7 @@ export function buildPageMenu(deps: ContextMenuDeps, tabId: string, wc: WebConte
       { label: engine ? t('Search {engine} for "{text}"', { engine, text: quoted }) : t('Search the web for "{text}"', { text: quoted }), click: () => openInNewTab(buildSearchUrl(text, s.engine, s.customTemplate), true) },
       { type: 'separator' },
       aiMenu(AI_ACTIONS.filter((a) => !a.page && a.menu !== false), text),
+      ...hudMenu('selection', text),
     );
   }
 
@@ -121,7 +138,7 @@ export function buildPageMenu(deps: ContextMenuDeps, tabId: string, wc: WebConte
       { type: 'separator' },
       { label: t('View page source'), enabled: /^https?:/.test(url), click: () => openInNewTab(`view-source:${url}`, true) },
     );
-    if (/^(https?|file):/.test(url)) items.push({ type: 'separator' }, aiMenu(AI_ACTIONS.filter((a) => a.page), ''));
+    if (/^(https?|file):/.test(url)) items.push({ type: 'separator' }, aiMenu(AI_ACTIONS.filter((a) => a.page), ''), ...hudMenu('page', ''));
   }
   sep();
   items.push({

@@ -8,7 +8,8 @@ import { splitThinking } from '@shared/ai';
 import type { ChatMessage } from '@shared/ai-chat';
 import { findMode, resolveModeRequest, systemPromptFor } from '@shared/ai-modes';
 import { msg } from '@shared/i18n';
-import type { AiChatMessage } from '@shared/ipc';
+import type { AiChatMessage, AiHandoff, AiStreamEvent } from '@shared/ipc';
+import type { AiParams } from '@shared/settings';
 import { call, on } from '../api';
 import { useT } from '../i18n';
 import { useCore, useOwnWorkspace } from '../store';
@@ -36,9 +37,21 @@ export interface ChatState {
   editAndResend: (messageId: string, text: string, providerId: string) => Promise<void>;
   remove: (messageId: string) => void;
   stop: () => void;
+  /** The chat as it stands, for another surface; this one stops showing the answer being written. */
+  handOff: (target: AiHandoff['target']) => AiHandoff;
+  /** Takes over a chat from another surface, with the answer being written, if any. */
+  adopt: (handoff: AiHandoff) => Promise<void>;
 }
 
-export function useChat(initialChatId: string | null = null, onSaved?: (id: string) => void): ChatState {
+/** What a surface adds to every request it sends (the HUD's short answers and effort). */
+export interface ChatOptions {
+  /** Added to the mode's system prompt. */
+  extraSystem?: () => string | null;
+  /** Replace the mode's values for this surface's requests. */
+  params?: () => Partial<AiParams>;
+}
+
+export function useChat(initialChatId: string | null = null, onSaved?: (id: string) => void, options?: ChatOptions): ChatState {
   const settings = useCore((s) => s.settings);
   const workspaceMode = useOwnWorkspace()?.aiMode ?? null;
   const [chatId, setChatId] = useState<string | null>(initialChatId);
@@ -53,6 +66,11 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
   const streamTarget = useRef<string | null>(null);
   const savedRef = useRef(onSaved);
   savedRef.current = onSaved;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  /** While a moved answer is being taken over, its events wait here (see adopt). */
+  const adopting = useRef<{ id: string; events: AiStreamEvent[] } | null>(null);
+  const handleRef = useRef<(event: AiStreamEvent) => void>(() => undefined);
   const tr = useT();
   const trRef = useRef(tr);
   trRef.current = tr;
@@ -78,57 +96,66 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     }
   }, []);
 
+  /** Applies one event of the answer being written. */
+  handleRef.current = (event: AiStreamEvent) => {
+    const id = event.requestId;
+    switch (event.type) {
+      case 'queued':
+        // Notes are stored in English and translated where they are shown.
+        update(id, (m) => ({ ...m, note: msg('Waiting for the previous answer to finish…') }));
+        break;
+      case 'started': {
+        const { tp } = trRef.current;
+        update(id, (m) => {
+          const { note: _drop, ...rest } = m;
+          return {
+            ...rest,
+            model: event.model,
+            ...(event.trimmed
+              ? { note: tp(event.trimmed, '{n} older message was left out to fit the model’s context.', '{n} older messages were left out to fit the model’s context.') }
+              : {}),
+          };
+        });
+        break;
+      }
+      case 'delta':
+        update(id, (m) => ({ ...m, content: m.content + event.text }));
+        break;
+      case 'reasoning':
+        update(id, (m) => ({ ...m, reasoning: (m.reasoning ?? '') + event.text }));
+        break;
+      case 'error':
+        update(id, (m) => ({
+          ...m,
+          content: m.content || event.message,
+          error: !m.content,
+          ...(m.content ? { note: event.message } : {}),
+          ...(event.stats ? { stats: event.stats } : {}),
+        }));
+        streamTarget.current = null;
+        setStreaming(null);
+        void persist();
+        break;
+      case 'done':
+        update(id, (m) => ({ ...m, ...(event.stats ? { stats: event.stats } : {}), ...(event.cancelled ? { note: msg('Stopped.') } : {}) }));
+        streamTarget.current = null;
+        setStreaming(null);
+        void persist();
+        break;
+    }
+  };
+
   useEffect(
     () =>
       on('ai:stream', (event) => {
-        if (event.requestId !== streamTarget.current) return;
-        const id = event.requestId;
-        switch (event.type) {
-          case 'queued':
-            // Notes are stored in English and translated where they are shown.
-            update(id, (m) => ({ ...m, note: msg('Waiting for the previous answer to finish…') }));
-            break;
-          case 'started': {
-            const { tp } = trRef.current;
-            update(id, (m) => {
-              const { note: _drop, ...rest } = m;
-              return {
-                ...rest,
-                model: event.model,
-                ...(event.trimmed
-                  ? { note: tp(event.trimmed, '{n} older message was left out to fit the model’s context.', '{n} older messages were left out to fit the model’s context.') }
-                  : {}),
-              };
-            });
-            break;
-          }
-          case 'delta':
-            update(id, (m) => ({ ...m, content: m.content + event.text }));
-            break;
-          case 'reasoning':
-            update(id, (m) => ({ ...m, reasoning: (m.reasoning ?? '') + event.text }));
-            break;
-          case 'error':
-            update(id, (m) => ({
-              ...m,
-              content: m.content || event.message,
-              error: !m.content,
-              ...(m.content ? { note: event.message } : {}),
-              ...(event.stats ? { stats: event.stats } : {}),
-            }));
-            streamTarget.current = null;
-            setStreaming(null);
-            void persist();
-            break;
-          case 'done':
-            update(id, (m) => ({ ...m, ...(event.stats ? { stats: event.stats } : {}), ...(event.cancelled ? { note: msg('Stopped.') } : {}) }));
-            streamTarget.current = null;
-            setStreaming(null);
-            void persist();
-            break;
+        if (adopting.current?.id === event.requestId) {
+          adopting.current.events.push(event);
+          return;
         }
+        if (event.requestId !== streamTarget.current) return;
+        handleRef.current(event);
       }),
-    [persist], // eslint-disable-line react-hooks/exhaustive-deps -- update only uses refs
+    [],
   );
 
   const open = useCallback(async (id: string | null) => {
@@ -168,21 +195,24 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     setMessages([...history, answer]);
     streamTarget.current = answer.id;
     setStreaming(answer.id);
+    const extra = optionsRef.current?.extraSystem?.() ?? null;
     const wire: AiChatMessage[] = [
-      { role: 'system', content: systemPromptFor(m) },
+      { role: 'system', content: extra ? `${systemPromptFor(m)}\n\n${extra}` : systemPromptFor(m) },
       ...history
         .filter((x) => !x.error && (historyText(x) || x.images?.length))
         .map((x) => ({ role: x.role, content: historyText(x), ...(x.role === 'user' && x.images?.length ? { images: x.images } : {}) })),
     ];
     // The mode may have its own connection, model and values (Settings → AI assistant → Modes).
     const target = resolveModeRequest(m, providerId, s?.ai.providers ?? [], s?.ai.modeSettings[m.id]);
+    const surface = optionsRef.current?.params?.() ?? {};
+    const params = { ...target.params, ...surface };
     try {
       await call('ai:chat', {
         requestId: answer.id,
         providerId: target.providerId,
         messages: wire,
         ...(target.model ? { model: target.model } : {}),
-        ...(Object.keys(target.params).length ? { params: target.params } : {}),
+        ...(Object.keys(params).length ? { params } : {}),
       });
     } catch (e) {
       streamTarget.current = null;
@@ -235,6 +265,48 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     },
     stop: () => {
       if (streamTarget.current) void call('ai:cancel', streamTarget.current);
+    },
+    handOff: (target) => {
+      const handoff: AiHandoff = { target, chatId: chatIdRef.current, mode: modeRef.current, messages: messagesRef.current, streamingId: streamTarget.current };
+      // The answer keeps streaming; from now on it is the other surface's to show and save.
+      streamTarget.current = null;
+      setStreaming(null);
+      return handoff;
+    },
+    adopt: async (handoff) => {
+      if (streamTarget.current) void call('ai:cancel', streamTarget.current);
+      streamTarget.current = null;
+      setStreaming(null);
+      chatIdRef.current = handoff.chatId;
+      setChatId(handoff.chatId);
+      modeRef.current = handoff.mode;
+      setModeState(handoff.mode);
+      setMessages(handoff.messages);
+      const id = handoff.streamingId;
+      if (!id) return;
+      adopting.current = { id, events: [] };
+      let taken: Awaited<ReturnType<typeof call<'ai:follow'>>> = null;
+      try {
+        taken = await call('ai:follow', id);
+      } catch {
+        taken = null;
+      }
+      const waiting = adopting.current?.events ?? [];
+      adopting.current = null;
+      if (!taken) {
+        // The answer is gone (the app restarted, or it ended long ago): keep what was written.
+        update(id, (m) => ({ ...m, note: msg('Stopped.') }));
+        void persist();
+        return;
+      }
+      update(id, (m) => ({ ...m, content: taken.text, ...(taken.reasoning ? { reasoning: taken.reasoning } : {}), ...(taken.model ? { model: taken.model } : {}) }));
+      streamTarget.current = id;
+      setStreaming(id);
+      if (taken.final) {
+        handleRef.current(taken.final);
+        return;
+      }
+      for (const event of waiting) if ((event.seq ?? 0) > taken.seq && streamTarget.current === id) handleRef.current(event);
     },
   };
 }

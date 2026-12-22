@@ -40,6 +40,7 @@ const TOOLBAR_LABELS: Record<ToolbarItem, string> = {
   downloads: msg('Downloads'),
   split: msg('Split View'),
   ai: msg('AI assistant'),
+  hud: msg('AI HUD over the page'),
   devmode: 'Dev Studio',
   extensions: msg('Extensions'),
   mode: msg('Interface mode'),

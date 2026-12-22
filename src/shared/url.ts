@@ -65,8 +65,11 @@ export type InternalPage = (typeof INTERNAL_PAGES)[number];
  */
 export const PANEL_PAGE = 'extpanel';
 export const PANEL_URL = `aether://${PANEL_PAGE}/`;
+/** The AI HUD: like the panel, its own view over the page with its own channels (src/shared/hud.ts). */
+export const HUD_PAGE = 'hud';
+export const HUD_URL = `aether://${HUD_PAGE}/`;
 /** Hosts the aether:// protocol serves documents for. */
-export const SERVED_PAGES: readonly string[] = [...INTERNAL_PAGES, PANEL_PAGE];
+export const SERVED_PAGES: readonly string[] = [...INTERNAL_PAGES, PANEL_PAGE, HUD_PAGE];
 
 export const NEW_TAB_URL = 'aether://newtab/';
 
@@ -80,7 +83,7 @@ export const PAGES_WITHOUT_BRIDGE: readonly string[] = ['error', 'json'];
  * Which bridge a top-level document at this URL gets: the internal one, the smaller panel one,
  * or none. The preload, the main-process sender check and the event broadcaster all use this.
  */
-export function bridgeKindFor(url: string): 'internal' | 'panel' | null {
+export function bridgeKindFor(url: string): 'internal' | 'panel' | 'hud' | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -89,6 +92,7 @@ export function bridgeKindFor(url: string): 'internal' | 'panel' | null {
   }
   if (parsed.protocol !== 'aether:') return null;
   if (parsed.hostname === PANEL_PAGE) return 'panel';
+  if (parsed.hostname === HUD_PAGE) return 'hud';
   if (!(INTERNAL_PAGES as readonly string[]).includes(parsed.hostname)) return null;
   return PAGES_WITHOUT_BRIDGE.includes(parsed.hostname) ? null : 'internal';
 }

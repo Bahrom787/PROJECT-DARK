@@ -4,6 +4,7 @@
  */
 import { systemShortcutConflict } from '@shared/system-shortcuts';
 import { ShieldSettings } from './ShieldSettings';
+import { HudSettingsSection } from './HudSettings';
 import { ProviderIcon } from '@common/chat/ProviderIcon';
 import {
   Archive,
@@ -22,6 +23,7 @@ import {
   Settings as SettingsIcon,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   Wrench,
@@ -57,6 +59,7 @@ const SECTIONS = [
   { id: 'shield', title: msg('Aether Shield'), icon: ShieldCheck },
   { id: 'downloads', title: msg('Downloads'), icon: Download },
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
+  { id: 'hud', title: msg('AI HUD'), icon: Sparkles },
   { id: 'shortcuts', title: msg('Mouse & keyboard'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
   { id: 'sync', title: msg('Sync'), icon: RefreshCw },
@@ -1384,6 +1387,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   shield: ShieldSettings,
   downloads: Downloads,
   ai: AiSettings,
+  hud: HudSettingsSection,
   shortcuts: Shortcuts,
   developer: Developer,
   sync: SyncSettings,

@@ -5,7 +5,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@common/styles.css';
-import { INTERNAL_PAGES, PANEL_PAGE, type InternalPage } from '@shared/url';
+import { HUD_PAGE, INTERNAL_PAGES, PANEL_PAGE, type InternalPage } from '@shared/url';
 import { BridgeShell, PlainShell } from './Shell';
 
 const host = location.hostname as InternalPage;
@@ -34,12 +34,19 @@ const withoutBridge = page === 'error' || page === 'json';
 // The extensions panel has its own view and its own small shell (see ExtPanel).
 const ExtPanel = lazy(() => import('./pages/ExtPanel'));
 const isPanel = location.hostname === PANEL_PAGE;
+// The AI HUD, too, has its own view over the page and its own shell (see Hud).
+const HudPage = lazy(() => import('./pages/Hud'));
+const isHud = location.hostname === HUD_PAGE;
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     {isPanel ? (
       <Suspense fallback={null}>
         <ExtPanel />
+      </Suspense>
+    ) : isHud ? (
+      <Suspense fallback={null}>
+        <HudPage />
       </Suspense>
     ) : withoutBridge ? (
       <PlainShell>

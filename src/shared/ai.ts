@@ -286,3 +286,30 @@ export const AI_CONNECTION_TEMPLATES: readonly AiConnectionTemplate[] = [
 export function isPaidService(provider: Pick<AiProviderConfig, 'kind'>): boolean {
   return provider.kind === 'openai' || provider.kind === 'anthropic' || provider.kind === 'gemini' || provider.kind === 'openrouter' || provider.kind === 'deepseek';
 }
+
+/** Reasoning efforts in order. Which of them a model accepts is the server's to say. */
+export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+/**
+ * The efforts the server lists for this model (Magnitude's /models gives
+ * reasoning.supported_efforts), in the usual order. null when the server lists none, so
+ * nothing is offered that was not confirmed.
+ */
+export function listedEfforts(model: AiModelInfo | undefined): ReasoningEffort[] | null {
+  const listed = model?.reasoningEfforts;
+  if (!listed?.length) return null;
+  const known = REASONING_EFFORTS.filter((e) => listed.includes(e));
+  return known.length ? known : null;
+}
+
+/**
+ * The effort to send: unchanged when the server lists nothing for the model (the connection's
+ * own setting, as before), dropped when the server lists efforts and this one is not among them.
+ */
+export function effortToSend<E extends string>(effort: E | null | undefined, model: AiModelInfo | undefined): E | null {
+  if (!effort) return null;
+  const listed = model?.reasoningEfforts;
+  if (!listed?.length) return effort;
+  return listed.includes(effort) ? effort : null;
+}

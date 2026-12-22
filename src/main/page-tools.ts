@@ -433,6 +433,53 @@ export class PageTools {
   }
 
   /**
+   * The text the user selected on the page, read in an isolated world when the user asks the
+   * HUD to use it. A selection inside a text field counts too, except in password fields. The
+   * selection, the focused element and the scroll position are left as they are.
+   */
+  async selectionText(tabId: string, maxChars: number): Promise<{ title: string; url: string; text: string; truncated: boolean }> {
+    const wc = this.wc(tabId);
+    const url = wc.getURL();
+    if (!/^https?:|^file:/.test(url)) return { title: wc.getTitle(), url, text: '', truncated: false };
+    const text = await runIsolated<string>(
+      wc,
+      `(() => {
+        const el = document.activeElement;
+        if (el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|url|email|tel)$/i.test(el.type || 'text')))) {
+          const a = el.selectionStart, b = el.selectionEnd;
+          if (typeof a === 'number' && typeof b === 'number' && b > a) return String(el.value).slice(a, b);
+        }
+        const sel = window.getSelection();
+        return sel ? String(sel) : '';
+      })()`,
+    ).catch(() => '');
+    const clean = String(text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+    return { title: wc.getTitle(), url, text: clean.slice(0, maxChars), truncated: clean.length > maxChars };
+  }
+
+  /**
+   * A PNG of part of the visible page (view pixels), or of all of it, for a model that accepts
+   * pictures. Only on the user's request in the HUD; nothing is captured in the background.
+   */
+  async captureRegion(tabId: string, region: { x: number; y: number; width: number; height: number } | null): Promise<string | null> {
+    const wc = this.wc(tabId);
+    const image = region ? await wc.capturePage(region) : await wc.capturePage();
+    if (image.isEmpty()) return null;
+    const size = image.getSize();
+    // Large pictures cost the model many tokens; 1600 pixels keeps formulas and tables readable.
+    const scaled = size.width > 1600 ? image.resize({ width: 1600, quality: 'best' }) : image;
+    return scaled.toDataURL();
+  }
+
+  /** A small, low-quality JPEG of a part of the page, used only as the HUD's blurred backdrop. */
+  async backdrop(tabId: string, region: { x: number; y: number; width: number; height: number }): Promise<string | null> {
+    const wc = this.wc(tabId);
+    const image = await wc.capturePage(region);
+    if (image.isEmpty()) return null;
+    return image.resize({ width: Math.max(16, Math.round(region.width / 4)), quality: 'good' }).toDataURL();
+  }
+
+  /**
    * A small JPEG of the visible part of a tab, for the hover preview. Kept in memory only.
    * Chromium may return an empty image for a page that is not on screen; that gives null.
    */

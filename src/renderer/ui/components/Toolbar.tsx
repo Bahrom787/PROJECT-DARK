@@ -204,6 +204,8 @@ export function Toolbar({ tab, compact }: { tab: TabState | null; compact: boole
         return button('split', inSplit ? t('Split view settings') : t('Split view'), <Columns2 />, () => window.dispatchEvent(new CustomEvent('aether:split-toggle')), { active: inSplit });
       case 'ai':
         return button('ai', t('AI assistant'), <Bot />, () => ui.togglePanel('ai'), { active: ui.sidePanel === 'ai' });
+      case 'hud':
+        return button('hud', t('AI HUD over the page'), <Sparkles />, () => void call('hud:toggle', true), { active: ui.hudVisible });
       case 'devmode':
         return button('devmode', 'Dev Studio', <Wrench />, () => ui.togglePanel('devmode'), { active: ui.sidePanel === 'devmode' });
       case 'extensions':

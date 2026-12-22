@@ -156,6 +156,22 @@ describe('Magnitude chat', () => {
   });
 });
 
+describe('reasoning effort the model lists (Aether 2.2)', () => {
+  it('sends an effort the model lists and leaves out one it does not', async () => {
+    const { client, provider } = setup(origin);
+    await client.check('mag');
+    bodies.length = 0;
+    await client.chat({ requestId: 'e1', providerId: 'mag', messages: [{ role: 'user', content: 'x' }], params: { reasoningEffort: 'high' } });
+    await client.chat({ requestId: 'e2', providerId: 'mag', messages: [{ role: 'user', content: 'x' }], params: { reasoningEffort: 'xhigh' } });
+    expect(bodies[0]).toMatchObject({ reasoning_effort: 'high' });
+    expect(bodies[1]?.['reasoning_effort']).toBeUndefined();
+    // A model the server lists no efforts for keeps the connection's own setting, as before.
+    provider.model = 'qwen3.5-9b-vl';
+    await client.chat({ requestId: 'e3', providerId: 'mag', messages: [{ role: 'user', content: 'x' }], params: { reasoningEffort: 'low' } });
+    expect(bodies[2]).toMatchObject({ reasoning_effort: 'low' });
+  });
+});
+
 describe('server timings and error codes', () => {
   it('keeps only real numbers from timings', () => {
     expect(parseTimings({ prompt_per_second: 123.456, predicted_per_second: 'fast', predicted_n: -1 })).toEqual({ promptPerSecond: 123.5 });

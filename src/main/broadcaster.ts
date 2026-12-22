@@ -1,6 +1,6 @@
 import { webContents, type WebContents } from 'electron';
 import type { EventChannel, EventMap } from '@shared/ipc';
-import { INTERNAL_EVENTS, PANEL_EVENTS } from '@shared/ipc';
+import { HUD_EVENTS, INTERNAL_EVENTS, PANEL_EVENTS } from '@shared/ipc';
 import { bridgeKindFor } from '@shared/url';
 
 /**
@@ -12,6 +12,7 @@ export function receivesEvent(url: string, event: EventChannel): boolean {
   const kind = bridgeKindFor(url);
   if (kind === 'internal') return INTERNAL_EVENTS.includes(event);
   if (kind === 'panel') return PANEL_EVENTS.includes(event);
+  if (kind === 'hud') return HUD_EVENTS.includes(event);
   return false;
 }
 
@@ -28,7 +29,7 @@ export class Broadcaster {
   }
 
   toInternalPages<E extends EventChannel>(event: E, payload: EventMap[E]): void {
-    if (!INTERNAL_EVENTS.includes(event)) return;
+    if (!INTERNAL_EVENTS.includes(event) && !HUD_EVENTS.includes(event)) return;
     for (const contents of webContents.getAllWebContents()) {
       if (contents === this.ui || contents.isDestroyed()) continue;
       if (receivesEvent(contents.getURL(), event)) contents.send(`aether-event:${event}`, payload);
