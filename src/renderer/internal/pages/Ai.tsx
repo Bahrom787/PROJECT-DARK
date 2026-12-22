@@ -3,10 +3,11 @@
  * the right, and the performance monitor on demand. The chat id is kept in the address
  * (?chat=...), so a chat can be reopened, bookmarked or put beside a page in split view.
  */
-import { Activity, Bot, PanelLeft, Settings2 } from 'lucide-react';
+import { Activity, Bot, PanelLeft, Settings2, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { isInternalUrl } from '@shared/url';
 import { useT } from '@common/i18n';
+import { call, on } from '@common/api';
 import { useCore } from '@common/store';
 import { ChatView } from '@common/chat/ChatView';
 import { ChatHistory } from '@common/chat/ChatHistory';
@@ -43,6 +44,23 @@ export default function AiPage() {
   useEffect(() => {
     document.title = t('AI Chat');
   }, [t]);
+
+  // A chat moved here from the HUD or the side panel, with the answer being written.
+  useEffect(() => {
+    const take = () =>
+      void call('ai:takeHandoff', 'page').then((handoff) => {
+        if (!handoff) return;
+        setSetup(null);
+        void chat.adopt(handoff).then(() => handoff.chatId && setAddress(handoff.chatId));
+      });
+    if (new URLSearchParams(location.search).has('handoff')) {
+      const url = new URL(location.href);
+      url.searchParams.delete('handoff');
+      history.replaceState(null, '', url.toString());
+      take();
+    }
+    return on('ai:handoff', take);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- listens for the page's lifetime
 
   if (!settings) return null;
   const { provider } = connection;
@@ -99,6 +117,9 @@ export default function AiPage() {
           </button>
           <Bot size={17} className="text-[var(--ae-accent)]" />
           <h1 className="text-[14px] font-medium flex-1 truncate">{t('AI Chat')}</h1>
+          <button className="ae-icon-btn !w-8 !h-8" aria-label={t('Continue in the AI HUD')} title={t('Continue in the AI HUD')} onClick={() => void call('ai:handoff', chat.handOff('hud'))}>
+            <Sparkles size={16} />
+          </button>
           <button className={`ae-icon-btn !w-8 !h-8 ${showMonitor ? 'active' : ''}`} aria-label={t('AI performance')} aria-pressed={showMonitor} title={t('AI performance')} onClick={() => setShowMonitor(!showMonitor)}>
             <Activity size={16} />
           </button>

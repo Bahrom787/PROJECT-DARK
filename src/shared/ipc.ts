@@ -9,7 +9,8 @@ import type { BenchOptions, BenchProgress, BrowserBenchRun } from './browser-ben
 import type { CodeProject } from './code';
 import type { WeatherPlace, WeatherReport } from './weather';
 import type { SyncResult, SyncStatus } from './sync';
-import type { Chat, ChatFolder, ChatSave, ChatSummary } from './ai-chat';
+import type { Chat, ChatFolder, ChatMessage, ChatSave, ChatSummary } from './ai-chat';
+import type { HudActionId, HudSettings } from './hud';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
 import type { BrowserMode } from './browser-modes';
@@ -81,7 +82,7 @@ export interface AiChatRequest {
   params?: Partial<AiParams>;
 }
 
-export type AiStreamEvent =
+export type AiStreamEvent = (
   /** Waiting for an earlier request to the same provider to finish. */
   | { requestId: string; type: 'queued'; position: number }
   /** Sent to the server. trimmed counts the oldest messages left out to fit the context. */
@@ -89,7 +90,51 @@ export type AiStreamEvent =
   | { requestId: string; type: 'delta'; text: string }
   | { requestId: string; type: 'reasoning'; text: string }
   | { requestId: string; type: 'done'; cancelled?: boolean; stats?: AiRequestStats }
-  | { requestId: string; type: 'error'; message: string; code?: AiErrorCode; stats?: AiRequestStats };
+  | { requestId: string; type: 'error'; message: string; code?: AiErrorCode; stats?: AiRequestStats }
+) & {
+  /** Order of the event within its request, set by the main process (used when a chat moves). */
+  seq?: number;
+};
+
+/** A chat moved from one AI surface to another: the HUD, the side panel or the AI page. */
+export interface AiHandoff {
+  target: 'hud' | 'sidebar' | 'page';
+  chatId: string | null;
+  mode: string;
+  messages: ChatMessage[];
+  /** The answer being written now; the target goes on showing it without a new request. */
+  streamingId: string | null;
+}
+
+/** What a running answer holds so far, for the page that takes it over (ai:follow). */
+export interface AiFollowResult {
+  /** Events up to this number are included in text and reasoning. */
+  seq: number;
+  text: string;
+  reasoning: string;
+  model: string | null;
+  /** Set when the answer already ended: its last event (done or error). */
+  final?: AiStreamEvent;
+}
+
+export interface HudState {
+  visible: boolean;
+  fullscreen: boolean;
+  /** Set once when the keyboard was moved into the HUD (its shortcut): the input takes focus. */
+  focusInput?: boolean;
+}
+
+/** Selected text or page text the user asked the HUD to use, before it is prepared for the model. */
+export interface HudPageContext {
+  source: 'selection' | 'page';
+  title: string;
+  url: string;
+  text: string;
+  truncated: boolean;
+}
+
+/** Work handed to the HUD by the browser (a context menu item, a chat moved here). */
+export type HudRequest = { kind: 'action'; action: HudActionId; text: string; tabId: TabId | null } | { kind: 'handoff' };
 
 export interface ScreenshotResult {
   path: string;
@@ -254,6 +299,32 @@ export interface InvokeMap {
   'ai:listModels': (providerId: string) => string[];
   'ai:chat': (request: AiChatRequest) => void;
   'ai:cancel': (requestId: string) => void;
+  /** Keeps a chat (and the answer being written) for another AI surface to take over. */
+  'ai:handoff': (handoff: AiHandoff) => void;
+  /** The chat left for this surface, once. */
+  'ai:takeHandoff': (target: AiHandoff['target']) => AiHandoff | null;
+  /** Streams the rest of a running answer to the caller instead of the page that started it. */
+  'ai:follow': (requestId: string) => AiFollowResult | null;
+  /** Shows or hides the HUD; focus puts the keyboard in its input. */
+  'hud:toggle': (focus: boolean) => void;
+  'hud:hide': () => void;
+  'hud:state': () => HudState;
+  /** The HUD changes its own pin, effort, short answers, place or size. */
+  'hud:update': (patch: Partial<Pick<HudSettings, 'pinned' | 'shortAnswers' | 'reasoningEffort' | 'offsetX' | 'offsetY' | 'width' | 'height'>>) => void;
+  /** Moving or resizing by the HUD's own handles, in screen pixels. */
+  'hud:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end', screenX: number, screenY: number) => void;
+  'hud:fullscreen': (on: boolean) => void;
+  /** Gives the keyboard back to the page under the HUD. */
+  'hud:focusPage': () => void;
+  /** The user pressed the mouse in the HUD, so it may keep the keyboard. */
+  'hud:interacted': () => void;
+  /** The selected text or the text of the page under the HUD, read when the user asks. */
+  'hud:context': (source: 'selection' | 'page') => HudPageContext;
+  /** A picture of the page under the HUD (a region in page pixels, or what is visible). */
+  'hud:capture': (region: Rect | null) => string | null;
+  /** A blurred backdrop: a small picture of the page right under the HUD. */
+  'hud:backdrop': () => string | null;
+  'hud:take': () => HudRequest | null;
   /** Sync through a shared folder (Settings → Sync). */
   'sync:status': () => SyncStatus;
   /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
@@ -424,6 +495,11 @@ export interface EventMap {
   'ext:showPanel': true;
   /** Requests Shield blocked on each tab's current page. */
   'shield:counts': Record<TabId, number>;
+  /** Sent to the HUD: work is waiting (hud:take). */
+  'hud:request': true;
+  'hud:state': HudState;
+  /** Sent to the browser UI: a chat is waiting for the side panel (ai:takeHandoff). */
+  'ai:handoff': AiHandoff['target'];
 }
 
 export type EventChannel = keyof EventMap;
@@ -577,6 +653,11 @@ export const UI_CHANNELS: readonly InvokeChannel[] = [
   'ext:requestPage',
   'media:pickWallpaper',
   'app:info',
+  'ai:handoff',
+  'ai:takeHandoff',
+  'ai:follow',
+  'hud:toggle',
+  'hud:state',
 ];
 
 /** Channels of the floating extensions panel (aether://extpanel in its own view). */
@@ -704,6 +785,9 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'code:close',
   'ai:chat',
   'ai:cancel',
+  'ai:handoff',
+  'ai:takeHandoff',
+  'ai:follow',
   'ai:pageContent',
   'chats:list',
   'chats:get',
@@ -768,9 +852,11 @@ export const UI_EVENTS: readonly EventChannel[] = [
   'ext:panelClosed',
   'ext:showPanel',
   'shield:counts',
+  'hud:state',
+  'ai:handoff',
 ];
 
-export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'bench:progress', 'chats:changed'];
+export const INTERNAL_EVENTS: readonly EventChannel[] = ['state', 'settings', 'downloads', 'system:theme', 'update', 'ai:status', 'ai:stream', 'ai:benchmark', 'bench:progress', 'chats:changed', 'ai:handoff'];
 
 /**
  * Internal-page channels that only some pages may call. Chats, page text and AI requests are
@@ -787,6 +873,9 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'code:export': ['code'],
   'code:close': ['code'],
   'ai:pageContent': ['ai'],
+  'ai:handoff': ['ai'],
+  'ai:takeHandoff': ['ai'],
+  'ai:follow': ['ai'],
   'chats:list': ['ai'],
   'chats:get': ['ai'],
   'chats:save': ['ai'],
@@ -927,7 +1016,44 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
 };
 
 /** Events the extensions panel listens to. */
-export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'bench:progress' && e !== 'chats:changed'), 'ext:pageClosed', 'ext:open'];
+export const PANEL_EVENTS: readonly EventChannel[] = [...INTERNAL_EVENTS.filter((e) => e !== 'ai:stream' && e !== 'ai:benchmark' && e !== 'bench:progress' && e !== 'chats:changed' && e !== 'ai:handoff'), 'ext:pageClosed', 'ext:open'];
+
+/**
+ * Channels of the AI HUD (aether://hud in its own view over the page). It may ask for AI
+ * answers, keep its chats, move itself and read the selection or the page under it when the
+ * user asks; nothing else.
+ */
+export const HUD_CHANNELS: readonly InvokeChannel[] = [
+  'state:get',
+  'settings:get',
+  'settings:systemDark',
+  'ai:chat',
+  'ai:cancel',
+  'ai:status',
+  'ai:watch',
+  'ai:check',
+  'ai:handoff',
+  'ai:takeHandoff',
+  'ai:follow',
+  'chats:get',
+  'chats:save',
+  'settings:replaceSection',
+  'workspace:setAi',
+  'tab:create',
+  'hud:hide',
+  'hud:state',
+  'hud:update',
+  'hud:drag',
+  'hud:fullscreen',
+  'hud:focusPage',
+  'hud:interacted',
+  'hud:context',
+  'hud:capture',
+  'hud:backdrop',
+  'hud:take',
+];
+
+export const HUD_EVENTS: readonly EventChannel[] = ['state', 'settings', 'system:theme', 'ai:status', 'ai:stream', 'chats:changed', 'hud:request', 'hud:state'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

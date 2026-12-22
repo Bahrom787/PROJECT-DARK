@@ -17,7 +17,8 @@ import { COMMAND_IDS, findCommandForInput, matchesAccelerator } from '@shared/co
 import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
-import { aiParamsSchema, appearanceExportSchema, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
+import { hudSelfPatchSchema } from '@shared/hud';
+import { appearanceExportSchema, parseParamsPatch, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
   BACKUP_LIMITS,
@@ -57,6 +58,7 @@ import { PerformanceManager } from './managers/performance-manager';
 import { ExtensionManager } from './managers/extension-manager';
 import { UpdateManager } from './managers/update-manager';
 import { ExtensionPanel } from './managers/extension-panel';
+import { AiHud } from './managers/ai-hud';
 import { applyNativeMaterial, applyTitleBarOverlay, createMainWindow } from './managers/window-manager';
 import { AiManager } from './ai/ai-manager';
 import { ShieldManager } from './shield/shield-manager';
@@ -128,6 +130,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'settings.open',
   'studio.open',
   'ai.open',
+  'ai.hud',
   'math.open',
   'code.open',
   'reader.toggle',
@@ -175,6 +178,9 @@ export class AetherController {
   readonly performance: PerformanceManager;
   readonly extensions: ExtensionManager;
   readonly extensionPanel: ExtensionPanel;
+  readonly hud: AiHud;
+  /** The tab on screen at the last state update (the HUD steps aside when it changes). */
+  private lastActiveTabId: string | null = null;
   readonly ai: AiManager;
   readonly shield: ShieldManager;
   readonly benchmark: BrowserBenchmark;
@@ -237,6 +243,18 @@ export class AetherController {
       },
       input: (input, event) => this.onInput(null, input, event),
       translator: () => this.tr(),
+    });
+    this.hud = new AiHud({
+      window: () => this.window,
+      settings: () => this.settings.get().hud,
+      save: (patch) => void this.settings.replaceSection('hud', { ...this.settings.get().hud, ...patch }),
+      pageArea: () => this.tabs.pageArea(),
+      focusPage: () => {
+        const tabId = this.targetTab();
+        if (tabId) this.tabs.webContentsOf(tabId)?.focus();
+      },
+      input: (input, event) => this.onInput(null, input, event),
+      changed: (state) => this.broadcaster.toUi('hud:state', state),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
     this.shield = new ShieldManager(this.db, this.settings, (counts) => {
@@ -416,6 +434,7 @@ export class AetherController {
       if (this.window && next.appearance.nativeMaterial !== prev.appearance.nativeMaterial) applyNativeMaterial(this.window, next);
       // The menu bar is built once, so a new interface language needs a new menu.
       if (next.language !== prev.language) this.installAppMenu();
+      if (next.hud !== prev.hud) this.hud.raise();
     });
     nativeTheme.on('updated', () => this.broadcaster.toAll('system:theme', nativeTheme.shouldUseDarkColors));
   }
@@ -432,6 +451,7 @@ export class AetherController {
         void this.openReader(tabId).then((r) => {
           if (!r.ok) this.broadcaster.toUi('notice', { id: randomUUID(), kind: 'info', message: r.reason });
         }),
+      hud: (action, text, tabId) => this.hud.request({ kind: 'action', action, text: text.slice(0, 200_000), tabId }),
     };
   }
 
@@ -476,6 +496,11 @@ export class AetherController {
     if (this.stateTimer) clearTimeout(this.stateTimer);
     this.stateTimer = null;
     this.broadcaster.toAll('state', this.snapshot());
+    const active = this.model.activeTab()?.id ?? null;
+    if (active !== this.lastActiveTabId) {
+      this.lastActiveTabId = active;
+      this.hud.tabChanged();
+    }
   }
 
   saveSession(): void {
@@ -684,6 +709,9 @@ export class AetherController {
         break;
       case 'ai.open':
         open('aether://ai/');
+        break;
+      case 'ai.hud':
+        this.hud.toggle(this.settings.get().hud.focusOnShortcut);
         break;
       case 'math.open':
         open('aether://math/');
@@ -1114,6 +1142,7 @@ export class AetherController {
       (contents) => contents === this.window?.webContents,
       (contents) => this.tabIdOf(contents) !== null,
       (contents) => this.extensionPanel.isPanel(contents),
+      (contents) => this.hud.isHud(contents),
     );
     const tab = (value: unknown) => str(value, 64);
     /** Text in the interface language at the moment it is shown. */
@@ -1396,6 +1425,7 @@ export class AetherController {
         })),
       );
       this.extensionPanel.raise();
+      this.hud.raise();
     });
     router.handle('views:overlay', async (_s, open) => {
       // Opening awaits a screenshot; a close that arrives meanwhile must win, or the page stays hidden.
@@ -1412,6 +1442,7 @@ export class AetherController {
       }
       this.tabs.setOverlay(open);
       this.extensionPanel.setCovered(open);
+      this.hud.setCovered(open);
       if (!open) this.tabs.focusActive();
       return image;
     });
@@ -1592,8 +1623,9 @@ export class AetherController {
       if (!Array.isArray(request.messages) || request.messages.length > 200) throw new TypeError('Bad request');
       const temperature = request.temperature === undefined || request.temperature === null ? null : num(request.temperature, 0, 2);
       // A mode's values are checked against the same limits as a connection's.
-      const params = request.params === undefined ? null : aiParamsSchema.partial().strict().safeParse(request.params);
-      if (params && !params.success) throw new TypeError('Bad parameters');
+      // Only the values the request sets; the connection's own values stay for the rest.
+      const params = request.params === undefined ? null : parseParamsPatch(request.params);
+      if (request.params !== undefined && !params) throw new TypeError('Bad parameters');
       let images = 0;
       const messages = request.messages.map((m) => {
         const message: AiChatMessage = { role: oneOf(m.role, ['user', 'assistant', 'system'] as const), content: str(m.content, 400_000) };
@@ -1612,12 +1644,97 @@ export class AetherController {
           messages,
           ...(temperature !== null ? { temperature } : {}),
           ...(request.model ? { model: str(request.model, 200) } : {}),
-          ...(params?.data ? { params: params.data } : {}),
+          ...(params && Object.keys(params).length ? { params } : {}),
         },
         sender.contents,
       );
     });
     router.handle('ai:cancel', (sender, id) => this.ai.cancel(str(id, 64), sender.contents));
+    // One chat across the HUD, the side panel and the AI page: the chat, its mode and the answer
+    // being written move together; the answer goes on streaming without a new request.
+    router.handle('ai:handoff', (sender, handoff) => {
+      if (!handoff || !Array.isArray(handoff.messages) || handoff.messages.length > 1000) throw new TypeError('Bad chat');
+      const target = oneOf(handoff.target, ['hud', 'sidebar', 'page'] as const);
+      const clean = {
+        target,
+        chatId: handoff.chatId === null ? null : str(handoff.chatId, 64),
+        mode: str(handoff.mode, 64),
+        messages: handoff.messages.map((m) => cleanMessage(m, true)),
+        streamingId: handoff.streamingId === null ? null : str(handoff.streamingId, 64),
+      };
+      this.ai.handoff(clean);
+      if (target === 'hud') this.hud.request({ kind: 'handoff' });
+      else if (target === 'sidebar') {
+        this.broadcaster.toUi('ai:handoff', 'sidebar');
+        if (sender.kind === 'hud') this.hud.hide();
+      } else {
+        const existing = this.model.tabsOf(this.model.activeWorkspaceId).find((t) => t.url.startsWith('aether://ai'));
+        if (existing) {
+          this.tabs.activate(existing.id);
+          this.tabs.webContentsOf(existing.id)?.send('aether-event:ai:handoff', 'page');
+        } else this.tabs.create({ url: 'aether://ai/?handoff=1' });
+        if (sender.kind === 'hud') this.hud.hide();
+      }
+    });
+    router.handle('ai:takeHandoff', (_s, target) => this.ai.takeHandoff(oneOf(target, ['hud', 'sidebar', 'page'] as const)));
+    router.handle('ai:follow', (sender, id) => this.ai.follow(str(id, 64), sender.contents));
+
+    router.handle('hud:toggle', (_s, focus) => this.hud.toggle(bool(focus)));
+    router.handle('hud:hide', () => this.hud.hide());
+    router.handle('hud:state', () => this.hud.state());
+    router.handle('hud:update', (_s, patch) => {
+      const parsed = hudSelfPatchSchema.safeParse(patch);
+      if (!parsed.success) throw new TypeError('Bad HUD settings');
+      this.settings.replaceSection('hud', { ...this.settings.get().hud, ...parsed.data });
+    });
+    router.handle('hud:drag', (_s, kind, phase, x, y) =>
+      this.hud.dragTo(oneOf(kind, ['move', 'resize'] as const), oneOf(phase, ['start', 'move', 'end'] as const), num(x, -100_000, 100_000), num(y, -100_000, 100_000)),
+    );
+    router.handle('hud:fullscreen', (_s, on) => this.hud.setFullscreen(bool(on)));
+    router.handle('hud:focusPage', () => {
+      const tabId = this.targetTab();
+      if (tabId) this.tabs.webContentsOf(tabId)?.focus();
+    });
+    router.handle('hud:context', async (_s, source) => {
+      const which = oneOf(source, ['selection', 'page'] as const);
+      const tabId = this.targetTab();
+      const { t } = this.tr();
+      if (!tabId) throw new Error(t('There is no page to read.'));
+      const max = this.settings.get().ai.maxPageCharacters;
+      const result = which === 'selection' ? await this.tools.selectionText(tabId, max) : await this.tools.pageText(tabId, max);
+      return { source: which, title: result.title, url: result.url, text: result.text, truncated: result.truncated };
+    });
+    router.handle('hud:capture', async (_s, region) => {
+      const tabId = this.targetTab();
+      if (!tabId) return null;
+      const r = region === null ? null : rect(region);
+      if (!r) return this.tools.captureRegion(tabId, null);
+      // The region is in HUD coordinates over the whole page area; the capture is of one tab.
+      const area = this.tabs.pageArea();
+      const page = this.tabs.boundsOf(tabId);
+      if (!area || !page) return null;
+      const x = Math.max(0, Math.round(r.x + area.x - page.x));
+      const y = Math.max(0, Math.round(r.y + area.y - page.y));
+      const width = Math.min(Math.round(r.width), page.width - x);
+      const height = Math.min(Math.round(r.height), page.height - y);
+      if (width < 8 || height < 8) return null;
+      return this.tools.captureRegion(tabId, { x, y, width, height });
+    });
+    router.handle('hud:backdrop', async () => {
+      const tabId = this.targetTab();
+      const hud = this.hud.bounds();
+      const page = tabId ? this.tabs.boundsOf(tabId) : null;
+      if (!tabId || !hud || !page) return null;
+      // The part of the page right under the HUD, in the page's own coordinates.
+      const x = Math.max(0, hud.x - page.x);
+      const y = Math.max(0, hud.y - page.y);
+      const width = Math.min(hud.width, page.width - x);
+      const height = Math.min(hud.height, page.height - y);
+      if (width <= 0 || height <= 0) return null;
+      return this.tools.backdrop(tabId, { x, y, width, height }).catch(() => null);
+    });
+    router.handle('hud:take', () => this.hud.take());
+    router.handle('hud:interacted', () => this.hud.interacted());
     router.handle('ai:history', () => this.ai.history());
     router.handle('ai:clearHistory', () => this.ai.clearHistory());
     router.handle('ai:system', () => this.ai.systemInfo());
@@ -1670,21 +1787,23 @@ export class AetherController {
       return { chats: this.chats.list(profile, str(query ?? '', 200)), folders: this.chats.folders(profile) };
     });
     router.handle('chats:get', (sender, id) => this.chats.get(this.profileFor(sender), str(id, 64)));
+    const cleanMessage = (m: ChatMessage, withImages = false): ChatMessage => ({
+      id: str(m.id, 64),
+      role: oneOf(m.role, ['user', 'assistant'] as const),
+      content: str(m.content, 400_000),
+      createdAt: num(m.createdAt, 0),
+      ...(m.label ? { label: str(m.label, 300) } : {}),
+      ...(m.context ? { context: oneOf(m.context, ['page', 'file'] as const) } : {}),
+      ...(m.reasoning ? { reasoning: str(m.reasoning, 400_000) } : {}),
+      ...(m.error ? { error: true } : {}),
+      ...(m.note ? { note: str(m.note, 500) } : {}),
+      ...(m.model ? { model: str(m.model, 200) } : {}),
+      ...(m.stats && typeof m.stats === 'object' && JSON.stringify(m.stats).length < 2000 ? { stats: m.stats } : {}),
+      ...(withImages && Array.isArray(m.images) && m.images.length && m.images.length <= MAX_IMAGES && m.images.every(isAllowedImageDataUrl) ? { images: m.images } : {}),
+    });
     router.handle('chats:save', (sender, chat) => {
       if (!chat || !Array.isArray(chat.messages) || chat.messages.length > 1000) throw new TypeError('Bad chat');
-      const messages: ChatMessage[] = chat.messages.map((m) => ({
-        id: str(m.id, 64),
-        role: oneOf(m.role, ['user', 'assistant'] as const),
-        content: str(m.content, 400_000),
-        createdAt: num(m.createdAt, 0),
-        ...(m.label ? { label: str(m.label, 300) } : {}),
-        ...(m.context ? { context: oneOf(m.context, ['page', 'file'] as const) } : {}),
-        ...(m.reasoning ? { reasoning: str(m.reasoning, 400_000) } : {}),
-        ...(m.error ? { error: true } : {}),
-        ...(m.note ? { note: str(m.note, 500) } : {}),
-        ...(m.model ? { model: str(m.model, 200) } : {}),
-        ...(m.stats && typeof m.stats === 'object' && JSON.stringify(m.stats).length < 2000 ? { stats: m.stats } : {}),
-      }));
+      const messages: ChatMessage[] = chat.messages.map((m) => cleanMessage(m));
       const saved = this.chats.save(this.profileFor(sender), {
         id: str(chat.id, 64),
         mode: str(chat.mode, 64),
@@ -2198,6 +2317,7 @@ export class AetherController {
     this.performance.stop();
     this.fullscreen.dispose();
     this.extensionPanel.destroy();
+    this.hud.destroy();
     if (this.settings.get().privacy.clearOnExit) {
       this.history.clear(null, null);
       await Promise.all(this.sessions.all().map((ses) => ses.clearStorageData().then(() => ses.clearCache()).catch(() => undefined)));

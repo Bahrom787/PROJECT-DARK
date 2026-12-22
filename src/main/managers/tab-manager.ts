@@ -938,6 +938,25 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     for (const id of this.views.keys()) this.applyPlacement(id);
   }
 
+  /** The page area: the smallest rectangle around the tabs on screen, or null when none shows. */
+  pageArea(): { x: number; y: number; width: number; height: number } | null {
+    let area: { x1: number; y1: number; x2: number; y2: number } | null = null;
+    for (const [id, p] of this.placements) {
+      if (!this.views.has(id) || p.bounds.width <= 0 || p.bounds.height <= 0) continue;
+      const b = roundRect(p.bounds);
+      area = area
+        ? { x1: Math.min(area.x1, b.x), y1: Math.min(area.y1, b.y), x2: Math.max(area.x2, b.x + b.width), y2: Math.max(area.y2, b.y + b.height) }
+        : { x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height };
+    }
+    return area ? { x: area.x1, y: area.y1, width: area.x2 - area.x1, height: area.y2 - area.y1 } : null;
+  }
+
+  /** Where a tab's page sits in the window, while it is on screen. */
+  boundsOf(tabId: string): { x: number; y: number; width: number; height: number } | null {
+    const p = this.placements.get(tabId);
+    return p && p.bounds.width > 0 && p.bounds.height > 0 ? roundRect(p.bounds) : null;
+  }
+
   setOverlay(open: boolean): void {
     debugLog('overlay', open);
     this.overlayOpen = open;

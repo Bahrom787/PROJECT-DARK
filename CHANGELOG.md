@@ -3,6 +3,49 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [2.2.0-beta.1] - not released yet
+
+Ambient AI HUD, built on the AI core and the Magnitude integration of 2.1.0, which are not
+changed (connection settings, addresses, keys and the model list work as before). Checked on
+Linux: typecheck, lint, unit tests and the end-to-end tests, including a test that types on a
+page while the HUD streams an answer. On Windows and macOS the unit tests run in CI and the
+installers are built there; the HUD has not been tried on a Windows or Mac desktop yet.
+
+### Added
+- **AI HUD over the page** (`Ctrl+Shift+A`, `Cmd+Shift+A` on macOS; the toolbar's sparkle
+  button; the page context menu → AI HUD). A small window in the top right corner of the page,
+  in its own native view: the page keeps its size and its tab, and keeps the keyboard, its
+  focused field, its selection and its scroll position while the HUD shows and streams an
+  answer. The HUD's input gets the keyboard only after a click or the shortcut, and after
+  sending, the keyboard goes back to the page. Pin (stays when the tab changes), drag by the top
+  bar, resize by the corner, full screen over the page area, Esc to close.
+- **Quick actions:** explain the selection, translate it into the interface language, summarize
+  the page, analyze code, explain study material (it explains the method and does not solve
+  graded test questions), ask about the page; and your own request templates (Settings → AI
+  HUD). Selected or page text is cleaned and wrapped as untrusted data exactly as in the side
+  panel; for a server that is not on this computer, Aether asks before sending it.
+- **Pictures (Vision):** attach part of the page (drag a frame over a formula, chart, picture or
+  table), the visible page, an image file or a pasted image. Only when you press the button;
+  nothing is recorded in the background. A model the server reports as text-only gets no
+  picture buttons.
+- **Reasoning effort in the HUD:** shows only the efforts the server lists for the selected model
+  (Magnitude's `reasoning.supported_efforts`). `none`, `minimal` and `xhigh` appear only when the
+  server lists them. An effort the model does not list is not sent.
+- **Short answers** for the HUD and an optional token limit for HUD answers; time to first token
+  and total time while the answer is written, then the server's own speed figures.
+- **One chat across the HUD, the side panel and AI Chat:** "Continue in the side panel",
+  "Continue in AI Chat" and "Continue in the AI HUD" move the chat, its mode and the answer
+  being written. The answer goes on streaming without a second request. HUD chats are saved
+  in the chat history like the others; connections and models are shared.
+- **Look:** Liquid Glass (a blurred picture of the page under the HUD, refreshed about twice a
+  second) and Minimal presets, or your own opacity, blur, corner radius, font, text size and
+  colours; corner, size and place.
+
+### Fixed
+- A request with values of its own (an assistant mode with a temperature, for example) replaced
+  the connection's other values with empty ones: its system prompt, token limit and reasoning
+  effort were not sent. Now only the values the request sets replace the connection's.
+
 ## [2.1.0] - not released yet
 
 Built in six stages from the Aether 2.1 specification, after studying Klever Browser. Klever's

@@ -9,6 +9,7 @@ import { contoursSchema } from './contours';
 import { clockSchema } from './clock';
 import { widgetPanelSchema } from './widget-panel';
 import { quickAccessSchema } from './quick-access';
+import { hudSchema } from './hud';
 
 const hexOrRgba = z.string().min(3).max(64).regex(/^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/);
 
@@ -55,6 +56,7 @@ export const TOOLBAR_ITEMS = [
   'downloads',
   'split',
   'ai',
+  'hud',
   'devmode',
   'extensions',
   'mode',
@@ -148,7 +150,7 @@ export const appearanceSchema = z.object({
   tabLayout: z.enum(TAB_LAYOUTS).default('left'),
   windowControls: z.enum(['native', 'left', 'right']).default('native'),
   nativeMaterial: z.enum(['auto', 'mica', 'acrylic', 'vibrancy', 'none']).default('auto'),
-  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'widgets', 'browsermode', 'mode', 'menu']),
+  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'hud', 'widgets', 'browsermode', 'mode', 'menu']),
   pageCornerRadius: z.number().int().min(0).max(24).default(10),
   customThemes: z.array(themeSchema).max(50).default([]),
   /** Aether Contour Engine: outlines, glow and shadows of the interface (src/shared/contours.ts). */
@@ -224,10 +226,24 @@ export const aiParamsSchema = z.object({
   /** Sampling from the K most likely tokens. Sent only to local servers that accept it. */
   topK: z.number().int().min(1).max(1000).nullable().default(null),
   /** How long a reasoning model thinks. Sent only where the server or model supports it. */
-  reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().default(null),
+  reasoningEffort: z.enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh']).nullable().default(null),
   /** false asks OpenAI-style servers for the whole answer at once; null or true streams it. */
   stream: z.boolean().nullable().default(null),
 });
+
+/**
+ * The values a request sets for itself, checked against the same limits as a connection's.
+ * Only the fields that were sent are kept: zod fills a missing field of a partial schema with
+ * its default, which would replace the connection's own values (its system prompt, token
+ * limit, reasoning effort) with empty ones. Returns null when a value is not valid.
+ */
+export function parseParamsPatch(raw: unknown): Partial<AiParams> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const parsed = aiParamsSchema.partial().strict().safeParse(raw);
+  if (!parsed.success) return null;
+  const sent = new Set(Object.keys(raw));
+  return Object.fromEntries(Object.entries(parsed.data).filter(([key]) => sent.has(key))) as Partial<AiParams>;
+}
 
 /** What a mode changes for its requests (see ai.modeSettings). */
 export const aiModeSettingsSchema = z.object({
@@ -464,6 +480,8 @@ export const settingsSchema = z.object({
     .default({ enabled: true, ads: true, trackers: true, sites: {}, customRules: '' }),
   /** Sites pinned in the sidebar (src/shared/quick-access.ts). */
   quickAccess: quickAccessSchema,
+  /** The floating AI HUD over the page (src/shared/hud.ts). */
+  hud: hudSchema.default(() => hudSchema.parse({})),
   reader: z
     .object({
       theme: z.enum(['auto', 'light', 'dark', 'sepia']).default('auto'),

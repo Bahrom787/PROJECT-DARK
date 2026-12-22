@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { freemem, totalmem } from 'node:os';
 import { isLocalBaseUrl, type AiConnectionStatus, type AiDetectedServer, type AiMetrics, type AiRequestStats, type AiSystemInfo } from '@shared/ai';
 import { BENCHMARK_PARAMS, BENCHMARK_SYSTEM_PROMPT, BENCHMARK_TASKS, checkAnswer, finalAnswer, type BenchmarkCategory, type BenchmarkRun } from '@shared/ai-benchmark';
-import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
+import type { AiChatRequest, AiFollowResult, AiHandoff, AiStreamEvent } from '@shared/ipc';
 import type { AppDatabase } from '../db/database';
 import type { Broadcaster } from '../broadcaster';
 import type { SettingsManager } from '../managers/settings-manager';
@@ -149,30 +149,92 @@ export class AiManager {
     return this.client.metrics();
   }
 
+  /** What each running answer holds so far, so another page can take it over (follow). */
+  private readonly running = new Map<string, { seq: number; text: string; reasoning: string; model: string | null; detach: () => void }>();
+  /** Answers that ended in the last two minutes, for a page that takes over a chat just then. */
+  private readonly finished = new Map<string, { result: AiFollowResult; at: number }>();
+  /** Chats left by one AI surface for another (HUD, side panel, AI page), newest per target. */
+  private readonly handoffs = new Map<AiHandoff['target'], { handoff: AiHandoff; at: number }>();
+
   chat(request: AiChatRequest, requester: WebContents): void {
     if (this.requesters.has(request.requestId)) throw new Error('A request with this id is already running');
-    this.requesters.set(request.requestId, requester);
     this.requestProviders.set(request.requestId, request.providerId);
-    // A page that closes or reloads mid-answer stops its request.
-    const stop = () => this.client.cancel(request.requestId);
+    this.running.set(request.requestId, { seq: 0, text: '', reasoning: '', model: null, detach: () => undefined });
+    this.attach(request.requestId, requester);
+    void this.client.chat(request).finally(() => {
+      this.running.get(request.requestId)?.detach();
+      this.running.delete(request.requestId);
+      this.requesters.delete(request.requestId);
+      this.requestProviders.delete(request.requestId);
+    });
+  }
+
+  /** The answer streams to this page; closing or reloading the page stops it. */
+  private attach(requestId: string, requester: WebContents): void {
+    const state = this.running.get(requestId);
+    if (!state) return;
+    state.detach();
+    this.requesters.set(requestId, requester);
+    const stop = () => this.client.cancel(requestId);
     const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
       if (details.isMainFrame && !details.isSameDocument) stop();
     };
     requester.once('destroyed', stop);
     requester.on('did-start-navigation', navigated);
-    void this.client.chat(request).finally(() => {
-      this.requesters.delete(request.requestId);
-      this.requestProviders.delete(request.requestId);
-      if (!requester.isDestroyed()) {
-        requester.off('destroyed', stop);
-        requester.off('did-start-navigation', navigated);
-      }
-    });
+    state.detach = () => {
+      if (requester.isDestroyed()) return;
+      requester.off('destroyed', stop);
+      requester.off('did-start-navigation', navigated);
+    };
+  }
+
+  /**
+   * Moves a running answer to another page (a chat moved from the HUD to the side panel, for
+   * example). The new page gets what was written so far and every later event; the old page
+   * gets nothing more and the request goes on without a new one.
+   */
+  follow(requestId: string, requester: WebContents): AiFollowResult | null {
+    const state = this.running.get(requestId);
+    if (!state) {
+      // It ended while the chat was moving: hand over the whole answer and how it ended.
+      const done = this.finished.get(requestId);
+      this.finished.delete(requestId);
+      return done && Date.now() - done.at < 120_000 ? done.result : null;
+    }
+    this.attach(requestId, requester);
+    return { seq: state.seq, text: state.text, reasoning: state.reasoning, model: state.model };
+  }
+
+  /** Keeps a chat for another surface. Only the newest per target is kept, for two minutes. */
+  handoff(handoff: AiHandoff): void {
+    this.handoffs.set(handoff.target, { handoff, at: Date.now() });
+  }
+
+  takeHandoff(target: AiHandoff['target']): AiHandoff | null {
+    const entry = this.handoffs.get(target);
+    this.handoffs.delete(target);
+    return entry && Date.now() - entry.at < 120_000 ? entry.handoff : null;
   }
 
   private deliver(event: AiStreamEvent): void {
+    const state = this.running.get(event.requestId);
+    let seq: number | undefined;
+    if (state) {
+      seq = ++state.seq;
+      if (event.type === 'delta') state.text += event.text;
+      else if (event.type === 'reasoning') state.reasoning += event.text;
+      else if (event.type === 'started') state.model = event.model;
+    }
     const target = this.requesters.get(event.requestId);
-    if (target && !target.isDestroyed()) target.send('aether-event:ai:stream', event);
+    const sent = seq === undefined ? event : { ...event, seq };
+    if (target && !target.isDestroyed()) target.send('aether-event:ai:stream', sent);
+    if (state && (event.type === 'done' || event.type === 'error')) {
+      state.detach();
+      this.running.delete(event.requestId);
+      const now = Date.now();
+      for (const [id, entry] of this.finished) if (now - entry.at > 120_000 || this.finished.size > 20) this.finished.delete(id);
+      this.finished.set(event.requestId, { result: { seq: state.seq, text: state.text, reasoning: state.reasoning, model: state.model, final: sent }, at: now });
+    }
   }
 
   /** Only the page that started a request may stop it. */

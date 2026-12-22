@@ -133,6 +133,22 @@ Saved chats live in the profile's database (`ai/chat-store.ts`); assistant modes
   Windows portable build) before the single-instance lock and moves `userData` to
   `Aether Data` beside the `.exe`, or keeps AppData when that folder cannot be written.
 
+### Aether 2.2 additions
+
+- **AI HUD** (`main/managers/ai-hud.ts`, `pages/Hud.tsx`, `shared/hud.ts`): a native view of its
+  own (`aether://hud`, session of the browser UI) above the tabs, like the extensions panel. It
+  is shown with `setVisible` and never focused by Aether unless the user clicked it (the page
+  reports `hud:interacted`) or used its shortcut; if Chromium gives it the keyboard otherwise,
+  it goes back to the page. Hidden, not closed, so a streaming answer continues. Its sender kind
+  is `hud` with `HUD_CHANNELS` and `HUD_EVENTS`; `hud:context` reads the selection or page text
+  in an isolated world only when asked; `hud:capture` and `hud:backdrop` use `capturePage` on
+  the tab under it.
+- **Chat handoff** (`AiManager.follow`, `ai:handoff`, `ai:takeHandoff`): each stream event has a
+  `seq`; the main process keeps what a running answer has written so far, so another surface
+  takes it over (`useChat.adopt`) and gets the later events instead of the first page.
+- **Reasoning effort**: `listedEfforts` and `effortToSend` (`shared/ai.ts`); the client drops an
+  effort the model does not list. `parseParamsPatch` keeps only the values a request sets.
+
 ## Tabs: typed text and sleeping
 
 `TabManager.unsavedInput` asks the page, in an isolated world, whether a text field or text area

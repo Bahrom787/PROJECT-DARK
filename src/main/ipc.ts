@@ -5,13 +5,14 @@
  *    loaded in a tab (never from a website, never from a sub-frame);
  *  - the floating extensions panel may call its own small set, only from aether://extpanel
  *    loaded in the panel's view;
+ *  - the AI HUD may call its own set, only from aether://hud loaded in the HUD's view;
  *  - anything else is rejected.
  */
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import { INTERNAL_CHANNELS, PAGE_ONLY_CHANNELS, PANEL_CHANNELS, UI_CHANNELS, type InvokeChannel, type InvokeMap } from '@shared/ipc';
-import { INTERNAL_PAGES, PAGES_WITHOUT_BRIDGE, PANEL_PAGE } from '@shared/url';
+import { HUD_CHANNELS, INTERNAL_CHANNELS, PAGE_ONLY_CHANNELS, PANEL_CHANNELS, UI_CHANNELS, type InvokeChannel, type InvokeMap } from '@shared/ipc';
+import { HUD_PAGE, INTERNAL_PAGES, PAGES_WITHOUT_BRIDGE, PANEL_PAGE } from '@shared/url';
 
-export type SenderKind = 'ui' | 'internal' | 'panel';
+export type SenderKind = 'ui' | 'internal' | 'panel' | 'hud';
 
 export interface SenderInfo {
   kind: SenderKind;
@@ -32,10 +33,11 @@ export function classifySender(
   isUi: boolean,
   isTab: boolean,
   isPanel = false,
+  isHud = false,
 ): { kind: SenderKind; page: string | null } | null {
   if (!isMainFrame) return null;
   if (isUi) return { kind: 'ui', page: null };
-  if (!isTab && !isPanel) return null;
+  if (!isTab && !isPanel && !isHud) return null;
   let url: URL;
   try {
     url = new URL(frameUrl);
@@ -44,6 +46,7 @@ export function classifySender(
   }
   if (url.protocol !== 'aether:') return null;
   if (isPanel) return url.hostname === PANEL_PAGE ? { kind: 'panel', page: PANEL_PAGE } : null;
+  if (isHud) return url.hostname === HUD_PAGE ? { kind: 'hud', page: HUD_PAGE } : null;
   if (!(INTERNAL_PAGES as readonly string[]).includes(url.hostname) || PAGES_WITHOUT_BRIDGE.includes(url.hostname)) return null;
   return { kind: 'internal', page: url.hostname };
 }
@@ -51,6 +54,7 @@ export function classifySender(
 export function isChannelAllowed(kind: SenderKind, channel: InvokeChannel, page: string | null = null): boolean {
   if (kind === 'ui') return UI_CHANNELS.includes(channel);
   if (kind === 'panel') return PANEL_CHANNELS.includes(channel);
+  if (kind === 'hud') return HUD_CHANNELS.includes(channel);
   if (!INTERNAL_CHANNELS.includes(channel)) return false;
   const only = PAGE_ONLY_CHANNELS[channel];
   return !only || (page !== null && only.includes(page));
@@ -61,13 +65,14 @@ export class IpcRouter {
     private readonly isUi: (contents: WebContents) => boolean,
     private readonly isTab: (contents: WebContents) => boolean,
     private readonly isPanel: (contents: WebContents) => boolean = () => false,
+    private readonly isHud: (contents: WebContents) => boolean = () => false,
   ) {}
 
   private check(event: IpcMainInvokeEvent, channel: InvokeChannel): SenderInfo {
     const frame = event.senderFrame;
     if (!frame) throw new Error('Sender frame is gone');
     const isMainFrame = frame === event.sender.mainFrame;
-    const result = classifySender(frame.url, isMainFrame, this.isUi(event.sender), this.isTab(event.sender), this.isPanel(event.sender));
+    const result = classifySender(frame.url, isMainFrame, this.isUi(event.sender), this.isTab(event.sender), this.isPanel(event.sender), this.isHud(event.sender));
     if (!result || !isChannelAllowed(result.kind, channel, result.page)) {
       throw new Error(`Blocked IPC call "${channel}"`);
     }

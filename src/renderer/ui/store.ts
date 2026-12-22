@@ -32,6 +32,10 @@ interface UiState {
   /** Requests Aether Shield blocked on each tab's page. */
   shieldCounts: Record<string, number>;
   pendingAiText: ContextAction | null;
+  /** The AI HUD shows over the page. */
+  hudVisible: boolean;
+  /** Counts chats moved to the side panel from the HUD or the AI page (AiPanel takes them). */
+  aiHandoff: number;
   set: (patch: Partial<Omit<UiState, 'set'>>) => void;
   togglePanel: (panel: Exclude<SidePanel, null>) => void;
   notify: (kind: AppNotice['kind'], message: string, action?: AppNotice['action']) => void;
@@ -55,6 +59,8 @@ export const useUi = create<UiState>((set, get) => ({
   notices: [],
   shieldCounts: {},
   pendingAiText: null,
+  hudVisible: false,
+  aiHandoff: 0,
   set: (patch) => set(patch),
   togglePanel: (panel) => set({ sidePanel: get().sidePanel === panel ? null : panel }),
   notify: (kind, message, action) => {
@@ -113,4 +119,6 @@ export function startUiSync(): void {
     useUi.getState().notify('info', t('Downloading {filename}', { filename: d.filename }));
   });
   on('context:action', (action) => useUi.getState().set({ sidePanel: 'ai', pendingAiText: action }));
+  on('hud:state', (state) => useUi.getState().set({ hudVisible: state.visible }));
+  on('ai:handoff', () => useUi.getState().set({ sidePanel: 'ai', aiHandoff: useUi.getState().aiHandoff + 1 }));
 }

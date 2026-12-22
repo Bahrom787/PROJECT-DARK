@@ -7,7 +7,7 @@
  * counts and speeds are only reported when the server sent them.
  */
 import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiModelInfo, AiRequestStats } from '@shared/ai';
-import { LOCAL_SERVER_CANDIDATES } from '@shared/ai';
+import { LOCAL_SERVER_CANDIDATES, effortToSend } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
 import type { AiProviderConfig } from '@shared/settings';
@@ -412,7 +412,10 @@ export class AiClient {
 
       const key = this.deps.getKey(provider.id);
       // A mode may set its own values (temperature, top K...) for this request.
-      const params = { ...provider.params, ...(request.params ?? {}), ...(typeof request.temperature === 'number' ? { temperature: request.temperature } : {}) };
+      const merged = { ...provider.params, ...(request.params ?? {}), ...(typeof request.temperature === 'number' ? { temperature: request.temperature } : {}) };
+      // A reasoning effort the server does not list for this model is left out (it would be refused).
+      const modelInfo = this.statuses.get(providerId)?.models.find((m) => m.id === model);
+      const params = { ...merged, reasoningEffort: effortToSend(merged.reasoningEffort, modelInfo) };
       const send = async (includeUsage: boolean) =>
         this.request(
           buildChatRequest(provider.kind, provider.baseUrl, key, model, fitted.messages, { params, includeUsage }),

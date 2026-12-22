@@ -4,7 +4,7 @@
  * commands or browser actions. Chats are saved per profile and can be continued on the
  * aether://ai page, in a tab or beside the page.
  */
-import { Activity, Bot, Columns2, ExternalLink, History, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { Activity, Bot, Columns2, ExternalLink, History, Plus, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { findAiAction } from '@shared/ai-actions';
 import { isInternalUrl } from '@shared/url';
@@ -26,6 +26,7 @@ export function AiPanel() {
   const settings = useCore((s) => s.settings);
   const tab = useTargetTab();
   const pending = useUi((s) => s.pendingAiText);
+  const handoffCount = useUi((s) => s.aiHandoff);
   const connection = useConnection();
   const chat = useChat();
   const [view, setView] = useState<'chat' | 'history' | 'monitor' | 'setup-new' | 'setup-edit'>('chat');
@@ -46,6 +47,15 @@ export function AiPanel() {
     setView('chat');
     useUi.getState().set({ pendingAiText: null });
   }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per request
+
+  // A chat moved here from the HUD or the AI page, with the answer being written.
+  useEffect(() => {
+    void call('ai:takeHandoff', 'sidebar').then((handoff) => {
+      if (!handoff) return;
+      setView('chat');
+      void chat.adopt(handoff);
+    });
+  }, [handoffCount]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per moved chat
 
   if (!settings) return null;
   const { provider } = connection;
@@ -83,6 +93,17 @@ export function AiPanel() {
       </button>
       <button className={`ae-icon-btn !w-7 !h-7 ${view === 'monitor' ? 'active' : ''}`} aria-label={t('AI performance')} title={t('AI performance')} onClick={() => setView(view === 'monitor' ? 'chat' : 'monitor')}>
         <Activity size={15} />
+      </button>
+      <button
+        className="ae-icon-btn !w-7 !h-7"
+        aria-label={t('Continue in the AI HUD')}
+        title={t('Continue in the AI HUD')}
+        onClick={() => {
+          void call('ai:handoff', chat.handOff('hud'));
+          useUi.getState().set({ sidePanel: null });
+        }}
+      >
+        <Sparkles size={15} />
       </button>
       <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Open in a tab')} title={t('Open in a tab')} onClick={() => void openInTab()}>
         <ExternalLink size={15} />
