@@ -97,11 +97,12 @@ jobs:
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - name: Check the Electron fuses of the built apps
         run: npm run check:fuses
-      # Pull requests still build and check the apps, but only main and manual runs keep the
-      # files: the same code is built again on main after the merge, and each upload takes
-      # about 700 MB of the Actions storage quota.
+      # Pull requests and main still build and check the apps, but only a manual run keeps the
+      # files. Each upload takes about 700 MB of the Actions storage quota, which a push to main
+      # filled every time; installers for testing come from the Release workflow, which puts
+      # them on a draft release instead (see docs/RELEASING.md).
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: aether-${{ matrix.name }}
           path: |
