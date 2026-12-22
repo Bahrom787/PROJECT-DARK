@@ -57,8 +57,10 @@ way `.github/workflows/ci.yml` does.
 
 - `ci.yml` runs on pushes to `main` and on pull requests: typecheck, lint, unit tests, build
   and end-to-end tests on Ubuntu; typecheck and unit tests on Windows and macOS; then unsigned
-  Windows (x64, ARM64) and macOS packages, whose Electron fuses are checked, uploaded as
-  workflow artifacts. A commit message with `[skip ci]` skips it.
+  Windows (x64, ARM64) and macOS packages, whose Electron fuses are checked. The packages are
+  kept as workflow artifacts only when the workflow is started by hand (Actions → CI → Run
+  workflow); installers for testing come from `release.yml`. A commit message with `[skip ci]`
+  skips it.
 - `release.yml` runs only when started by hand. It builds installers and attaches them to a
   draft GitHub release that stays hidden until someone publishes it. Protect the `release`
   environment with required reviewers so each run needs an approval. The whole process is in
