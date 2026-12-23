@@ -11,6 +11,8 @@ import { useCore } from '@common/store';
 export type SidePanel = 'ai' | 'devmode' | 'downloads' | 'media' | 'widgets' | null;
 
 interface UiState {
+  /** Aether 2.3: the AI Tab Organizer dialog. */
+  organizerOpen: boolean;
   paletteOpen: boolean;
   paletteQuery: string;
   sidePanel: SidePanel;
@@ -42,6 +44,7 @@ interface UiState {
 }
 
 export const useUi = create<UiState>((set, get) => ({
+  organizerOpen: false,
   paletteOpen: false,
   paletteQuery: '',
   sidePanel: null,

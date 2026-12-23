@@ -28,6 +28,7 @@ import { MediaPanel } from './components/MediaPanel';
 import { DownloadsPanel } from './components/DownloadsPanel';
 import { WidgetPanel } from './components/WidgetPanel';
 import { QuickAccess } from './components/QuickAccess';
+import { TabOrganizer } from './components/TabOrganizer';
 import { ExtensionsAnchor } from './components/ExtensionsAnchor';
 import { Omnibox } from './components/Omnibox';
 import { Sidebar, WorkspaceSwitcher } from './components/Sidebar';
@@ -139,6 +140,9 @@ function useCommands() {
           break;
         case 'widgets.panel':
           ui.togglePanel('widgets');
+          break;
+        case 'tabs.organize':
+          ui.set({ organizerOpen: true, paletteOpen: false });
           break;
         case 'split.toggle':
           void toggleSplit(core.snapshot);
@@ -429,6 +433,7 @@ export function App() {
         </Reveal>
       </div>
       <CommandPalette />
+      <TabOrganizer />
     </div>
   );
 }

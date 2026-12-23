@@ -73,6 +73,7 @@ export type CommandId =
   | 'mode.custom'
   | 'mode.gaming'
   | 'widgets.panel'
+  | 'tabs.organize'
   | 'ui.reveal';
 
 /** Command groups, in English; translate where shown with t(category). */
@@ -157,6 +158,7 @@ export const COMMANDS: CommandDefinition[] = [
   // Ctrl (not Cmd) on macOS too: Cmd+Shift+G is "Find previous" there.
   { id: 'mode.gaming', title: msg('Gaming mode on or off'), category: 'View', defaultKey: 'Ctrl+Shift+G' },
   { id: 'widgets.panel', title: msg('Widget panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Alt+W' },
+  { id: 'tabs.organize', title: msg('Organize tabs (AI or by site)'), category: 'Tabs', defaultKey: null },
 ];
 
 export const COMMAND_IDS = COMMANDS.map((c) => c.id);

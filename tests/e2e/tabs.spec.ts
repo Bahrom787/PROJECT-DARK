@@ -165,3 +165,25 @@ test('the palette searches the text of open tabs on request and shows a preview 
   await expect.poll(async () => (await call<{ activeTabs: Record<string, string>; activeWorkspaceId: string }>('state:get')).activeTabs[(await call<{ activeWorkspaceId: string }>('state:get')).activeWorkspaceId]).toBe(a);
   await expect(ctx.ui.getByLabel('Find in page')).toHaveValue('quarterlyreport');
 });
+
+test('2.3: the tab organizer shows a proposal first and makes groups only on Apply', async () => {
+  type Snap = { tabs: { id: string; url: string; groupId: string | null; workspaceId: string }[]; groups: { id: string; name: string }[]; activeWorkspaceId: string };
+  const host2 = base.replace('127.0.0.1', 'localhost');
+  for (const url of [`${base}/org-a`, `${base}/org-b`, `${host2}/org-c`]) await call('tab:create', { url, activate: false });
+  const before = await call<Snap>('state:get');
+  await call('command:run', 'tabs.organize');
+  const dialog = ctx.ui.getByTestId('tab-organizer');
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId('organizer-site').click();
+  await expect(dialog.getByLabel('Group name').first()).toHaveValue('127.0.0.1');
+  // Nothing changed yet.
+  expect((await call<Snap>('state:get')).groups.length).toBe(before.groups.length);
+  await dialog.getByTestId('organizer-apply').click();
+  await expect(dialog).toBeHidden();
+  const after = await call<Snap>('state:get');
+  const group = after.groups.find((g) => g.name === '127.0.0.1');
+  expect(group).toBeTruthy();
+  const grouped = after.tabs.filter((t) => t.groupId === group!.id).map((t) => t.url);
+  expect(grouped).toEqual(expect.arrayContaining([`${base}/org-a`, `${base}/org-b`]));
+  expect(grouped).not.toContain(`${host2}/org-c`);
+});
