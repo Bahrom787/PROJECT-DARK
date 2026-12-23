@@ -5,6 +5,14 @@ than expected.
 
 ## Next
 
+- **Check 2.3 on the Windows PC with Magnitude** (docs/WHATS_NEW_2.3.ru.md, last section):
+  the HUD sizes and model menu, the AI Control Center, scaling 100–200 % and a second monitor.
+- **Rest of the 2.3 task, not done yet:** several windows and moving tabs between them; Web
+  Panels; an AI PDF assistant (PDF text is already read for the assistant); a Research mode that
+  cites its sources (needs a search source the user chooses); our own Picture-in-Picture
+  controls; per-mode looks edited side by side in Studio; video and shader backgrounds beyond
+  the current ones; an import/export format for single saved looks.
+
 - **Run on real machines.** Try the Windows and macOS packages on real hardware: installation,
   Mica/Acrylic and Snap Layouts on Windows 11, vibrancy and traffic lights on macOS, and the
   Pure interface mode with the Windows caption buttons.
@@ -18,12 +26,11 @@ than expected.
 
 ## Later
 
-- More than one window, so tabs can move between windows (today they move between workspaces).
 - An update feed (`publish` in `electron-builder.yml`) once releases are signed.
 - More interface languages. Translations live in `src/shared/i18n`.
 - Sync: deleting a bookmark, workspace or chat on every computer at once (today deletions stay
   local on purpose), and per-workspace bookmarks without a separate profile.
-- Detecting silent WebRTC calls and uploads, so such tabs never sleep.
+- Detecting uploads, so such tabs never sleep (calls and screen shares are covered since 2.3).
 - Battery Saver by battery level, once the level is available to the main process.
 
 ## Not planned

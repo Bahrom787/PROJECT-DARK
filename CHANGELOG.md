@@ -3,6 +3,62 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [2.3.0-beta.1] - not released yet
+
+Intelligence & personalization. Built on 2.2.0-beta.1; the Magnitude and LM Studio integrations,
+connection settings, addresses and keys work as before. Checked on Linux (typecheck, lint, unit
+and end-to-end tests, before/after performance runs); the unit tests run on Windows and macOS in
+CI and the installers are built there. Nothing in 2.3 has been tried on a Windows or Mac desktop,
+with several monitors or at 125–200 % display scaling.
+
+### Fixed
+- **Studio background kinds:** switching from a picture to Solid now gives a colour (it kept the
+  picture's file id, so Studio and the window showed different colours).
+- **Quick appearance changes are no longer lost:** every page sends settings changes through one
+  ordered queue that shows them at once and merges them while one is on its way; Studio and the
+  other settings pages build changes from the current settings, not from what they rendered.
+- **Liquid Glass captures** run one at a time and stop when effects are Low/Off or the window is
+  in the background.
+- **HUD drag:** a move cut off before the pointer is let go goes back and saves nothing.
+- **Reasoning efforts and picture support** are read from the connection a mode really sends to.
+- **Tabs in a call** (camera, microphone or screen given to the page) are never put to sleep.
+- Found in the 2.3 review, all with tests where possible (docs/AUDIT_2.3.md): screen sharing is
+  asked every time; prompts end when the tab goes to another page; the HUD may change only the
+  AI section; the AI page reads only tabs of its own profile; page text can no longer forge the
+  untrusted marker; per-page AI watches; older connection checks no longer overwrite newer ones;
+  sync setup and disconnect wait for a running sync; AI Studio does not save through links out of
+  the folder; chats opened meanwhile are not overwritten; bounded certificate cache; PDF
+  downloads stop at the size limit; a failed benchmark ends.
+
+### Added
+- **AI HUD 2.0:** compact, standard and expanded sizes (and your own by the corner), a model menu
+  for the connection the request goes to, copy for each answer, retry, export of the conversation
+  as Markdown, and formulas written as `\( \)` and `\[ \]` rendered with KaTeX (everywhere
+  Markdown is shown). The HUD keeps the page's keyboard as in 2.2; its shortcut is in Settings →
+  Mouse & keyboard.
+- **AI Control Center** (Settings): every connection with its state and where it runs (this
+  computer, your network, the internet), the models each server lists with memory, pictures,
+  reasoning efforts and context, the model for each task, Smart Model Routing, and this computer's
+  memory and graphics card, with a link to the AI benchmark. Local and home-network servers are
+  checked when it opens; internet servers only when you press Check. VRAM use is not shown: it is
+  not reported reliably.
+- **Smart Model Routing** (off by default): while a chat is on its default mode, math, code,
+  "translate…" and pictures go to the fitting mode and the model chosen for it. A mode you pick
+  wins; routing never sends a message to an internet server the chat was not using; the answer
+  names the mode used.
+- **Aether Studio 2.0:** Undo / Redo (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z), the list of changes made
+  while Studio is open, "Reset to default" under changed sliders, an AI HUD tab. The address bar
+  and the menu always stay in the toolbar, whatever is saved, imported or changed.
+- **AI Tab Organizer** (command palette → Organize tabs): groups by topic with the AI connection,
+  or by site without it. The proposal is shown first, with names you can edit and groups you can
+  leave out; groups are made only on Apply. Titles go to a connection off this computer only after
+  you agree.
+
+### Not in this version
+Several windows and moving tabs between them, Web Panels, Picture-in-Picture controls of our own,
+an AI PDF assistant and a Research mode with sources were in the 2.3 task but are not done; see
+ROADMAP.md.
+
 ## [2.2.0-beta.1] - not released yet
 
 Ambient AI HUD, built on the AI core and the Magnitude integration of 2.1.0, which are not
