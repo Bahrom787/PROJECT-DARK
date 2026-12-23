@@ -333,6 +333,8 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const imageRef = useRef<HTMLInputElement | null>(null);
+  const chatRef = useRef(chat.chatId);
+  chatRef.current = chat.chatId;
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -387,8 +389,11 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
 
   const attachPage = async (tab: Pick<TabState, 'id'>) => {
     setError(null);
+    const forChat = chatRef.current;
     try {
       const page = await call('ai:pageContent', tab.id);
+      // The user moved to another chat while the page was read: it is not attached there.
+      if (chatRef.current !== forChat) return;
       if (!page.text.trim()) {
         setError(t('This page has no text that can be read.'));
         return;

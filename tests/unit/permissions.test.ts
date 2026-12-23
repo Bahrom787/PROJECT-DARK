@@ -89,3 +89,29 @@ describe('device and screen permissions', () => {
     expect(await ask('media', { mediaTypes: ['audio'], requestingUrl: 'http://plain.example/' })).toBe(false);
   });
 });
+
+describe('screen sharing (2.3 audit)', () => {
+  it('is asked every time, even when the user ticked "remember"', async () => {
+    store.set('https://site.example', 'display-capture', 'allow', 'default');
+    expect(await ask('display-capture', {})).toBe('asked');
+    manager.respond(prompts[0]!.id, 'allow', true);
+    expect(store.get('https://site.example', 'display-capture', 'default')).toBe('allow');
+    expect(await ask('display-capture', {})).toBe('asked');
+  });
+
+  it('a page given the microphone counts as in a call until it navigates', async () => {
+    const handlers: Record<string, (d: { isMainFrame: boolean; isSameDocument: boolean }) => void> = {};
+    const contents = { id: 42, isDestroyed: () => false, getURL: () => 'https://site.example/', on: (e: string, h: never) => (handlers[e] = h), once: () => undefined };
+    let answer: boolean | null = null;
+    request(contents, 'media', (g) => (answer = g), { requestingUrl: 'https://site.example/', mediaTypes: ['audio'] });
+    await Promise.resolve();
+    manager.respond(prompts[prompts.length - 1]!.id, 'allow', false);
+    for (let i = 0; i < 5 && answer === null; i++) await Promise.resolve();
+    expect(answer).toBe(true);
+    expect(manager.captures.has(42)).toBe(true);
+    handlers['did-start-navigation']!({ isMainFrame: true, isSameDocument: true });
+    expect(manager.captures.has(42)).toBe(true);
+    handlers['did-start-navigation']!({ isMainFrame: true, isSameDocument: false });
+    expect(manager.captures.has(42)).toBe(false);
+  });
+});

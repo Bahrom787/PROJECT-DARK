@@ -197,7 +197,9 @@ function promptText(prompt: PermissionPrompt): { label: string; icon: typeof Bel
 }
 
 export function PermissionBar({ prompt }: { prompt: PermissionPrompt }) {
-  const [remember, setRemember] = useState(true);
+  // Screen sharing is asked every time, so it offers no "remember".
+  const rememberable = prompt.permission !== 'display-capture';
+  const [remember, setRemember] = useState(rememberable);
   const { t } = useT();
   const { label, icon: Icon } = promptText(prompt);
   const respond = (decision: 'allow' | 'deny') => {
@@ -210,9 +212,13 @@ export function PermissionBar({ prompt }: { prompt: PermissionPrompt }) {
       <span className="text-[13px] truncate-1">
         {rich(t(label, { permission: prompt.permission, scheme: prompt.permission.replace(/^openExternal:/, '') }), { origin: <b>{displayUrl(prompt.origin)}</b> })}
       </span>
-      <label className="flex items-center gap-1.5 text-xs text-muted ml-auto">
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t('Remember for this site')}
-      </label>
+      {rememberable ? (
+        <label className="flex items-center gap-1.5 text-xs text-muted ml-auto">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t('Remember for this site')}
+        </label>
+      ) : (
+        <span className="ml-auto" />
+      )}
       <button className="ae-btn subtle !h-7" onClick={() => respond('deny')}>
         {t('Block')}
       </button>

@@ -83,6 +83,8 @@ export class AiClient {
    * checks for every other page, and two pages on different connections kept replacing each other.
    */
   private readonly watchers = new Map<string, string>();
+  /** The newest check started for each provider. */
+  private readonly checkSeq = new Map<string, number>();
   private readonly watchTimers = new Map<string, { timer: ReturnType<typeof setTimeout> | null; failures: number }>();
 
   constructor(private readonly deps: AiClientDeps) {
@@ -139,12 +141,15 @@ export class AiClient {
   /** Asks the server which models it has. Never reports "online" without an answer. */
   async check(providerId: string): Promise<AiConnectionStatus> {
     const started = this.now();
+    // Checks can overlap (a recheck, the watch timer, a changed address): only the newest one counts.
+    const seq = (this.checkSeq.get(providerId) ?? 0) + 1;
+    this.checkSeq.set(providerId, seq);
     let provider: AiProviderConfig;
     try {
       provider = this.config(providerId);
     } catch (error) {
       const e = error instanceof AiError ? error : classifyNetworkError(error, { kind: 'openai-compatible', name: 'AI', baseUrl: '', t: this.tr().t });
-      return this.setStatus({ providerId, state: 'error', baseUrl: this.deps.provider(providerId)?.baseUrl ?? '', checkedAt: started, models: [], code: e.code, message: e.message });
+      return this.setStatus({ providerId, state: 'error', baseUrl: this.deps.provider(providerId)?.baseUrl ?? '', checkedAt: started, models: [], code: e.code, message: e.message }, seq);
     }
     const ctx = this.ctx(provider);
     const { t } = this.tr();
@@ -185,11 +190,11 @@ export class AiClient {
                   ? t('LM Studio is running but lists no models. Load a model in LM Studio (or run "lms load"), or turn on just-in-time model loading.')
                   : t('{name} is running but lists no models.', { name: provider.name }),
             }),
-      });
+      }, seq);
     } catch (error) {
       const e = error instanceof AiError ? error : classifyNetworkError(error, ctx);
       const state = e.code === 'unauthorized' ? 'unauthorized' : e.code === 'unreachable' || e.code === 'timeout' || e.code === 'not-found-host' ? 'offline' : 'error';
-      return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message });
+      return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message }, seq);
     }
   }
 
@@ -219,7 +224,9 @@ export class AiClient {
     }
   }
 
-  private setStatus(status: AiConnectionStatus): AiConnectionStatus {
+  private setStatus(status: AiConnectionStatus, seq?: number): AiConnectionStatus {
+    // An older check that finished after a newer one is not shown (2.3 audit).
+    if (seq !== undefined && seq < (this.checkSeq.get(status.providerId) ?? 0)) return status;
     if (status.state === 'online' || status.state === 'no-models') {
       status.lastOnlineAt = status.checkedAt;
       this.deps.lastOnline?.set(status.providerId, status.checkedAt);

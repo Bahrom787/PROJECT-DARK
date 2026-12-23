@@ -417,7 +417,11 @@ export class AetherController {
       this.permissions.cancelForTab(tabId);
       this.previews.delete(tabId);
     });
-    this.tabs.on('navigated', (tabId) => this.previews.delete(tabId));
+    this.tabs.on('navigated', (tabId) => {
+      this.previews.delete(tabId);
+      // A prompt belongs to the page that asked; on another page it would be answered for the wrong site.
+      this.permissions.cancelForTab(tabId);
+    });
     // The page is still on screen at this moment, so the picture is not empty.
     this.tabs.on('hiding', (tabId) => {
       // Eco mode skips the picture taken for the palette's tab previews.
@@ -1176,6 +1180,8 @@ export class AetherController {
     });
     router.handle('settings:replaceSection', (sender, key, value) => {
       if (!(key in settingsSchema.shape)) throw new Error('Unknown settings section');
+      // The HUD shows model output over any page; it only ever changes the AI connections.
+      if (sender.kind === 'hud' && key !== 'ai') throw new Error(this.tr().t('Not allowed from the HUD'));
       checkRendererSectionReplace(this.settings.get(), key, value, { allowDownloadFolder: sender.kind === 'ui' });
       return this.settings.replaceSection(key, value);
     });
@@ -1908,8 +1914,15 @@ export class AetherController {
       }
     });
     router.handle('page:ownTab', (sender) => (sender.kind === 'internal' ? this.tabIdOf(sender.contents) : null));
-    router.handle('ai:pageContent', async (_s, id) => {
-      const result = await this.tools.pageText(tab(id), this.settings.get().ai.maxPageCharacters);
+    router.handle('ai:pageContent', async (sender, id) => {
+      const target = tab(id);
+      // An internal page reads only tabs of its own profile (a work profile's mail stays there).
+      if (sender.kind === 'internal') {
+        const own = this.model.getTab(this.tabIdOf(sender.contents) ?? '');
+        const other = this.model.getTab(target);
+        if (!own || !other || own.profileId !== other.profileId) throw new Error(this.tr().t('That tab belongs to another profile.'));
+      }
+      const result = await this.tools.pageText(target, this.settings.get().ai.maxPageCharacters);
       return { title: result.title, url: result.url, text: result.text, truncated: result.truncated };
     });
     router.handle('ai:encryptionAvailable', () => this.ai.encryptionAvailable());

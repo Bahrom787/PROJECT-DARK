@@ -36,6 +36,9 @@ const ASKABLE = new Set([
  * been used to run code from a link (ms-msdt "Follina", search-ms, ms-officecmd,
  * ms-appinstaller and the like).
  */
+/** Asked every time, never stored. */
+export const NEVER_REMEMBERED = new Set(['display-capture']);
+
 const BLOCKED_EXTERNAL_SCHEMES = new Set([
   'afp', 'data', 'disk', 'disks', 'file', 'hcp', 'ie.http', 'javascript', 'ms-help', 'nntp', 'res', 'shell', 'vbscript', 'view-source', 'vnd.ms.radio',
   'ms-msdt', 'search-ms', 'search', 'ms-officecmd', 'ms-appinstaller', 'ms-cxh', 'ms-cxh-full', 'ms-its', 'its', 'mk', 'mhtml', 'jar', 'ldap', 'ldaps',
@@ -160,7 +163,9 @@ export class PermissionManager {
     const external = permission === 'openExternal' ? (externalUrl ?? '') : null;
     if (external !== null && externalSchemeBlocked(external)) return false;
     const key = external !== null ? `openExternal:${safeScheme(external)}` : PermissionManager.key(permission, mediaTypes);
-    const stored = this.store.get(origin, key, profileId);
+    // Sharing the screen is asked every time: a remembered "allow" would let the site start a
+    // capture of the whole screen with no question on any later click (2.3 audit).
+    const stored = NEVER_REMEMBERED.has(permission) ? null : this.store.get(origin, key, profileId);
     if (stored === 'allow') return true;
     if (stored === 'deny') return false;
 
@@ -187,7 +192,7 @@ export class PermissionManager {
     if (!entry) return;
     this.pending.delete(promptId);
     clearTimeout(entry.timer);
-    if (remember) {
+    if (remember && !NEVER_REMEMBERED.has(entry.prompt.permission)) {
       // openExternal prompts already carry their per-scheme key ("openExternal:zoommtg").
       const key = entry.prompt.permission.startsWith('openExternal:') ? entry.prompt.permission : PermissionManager.key(entry.prompt.permission, entry.prompt.mediaTypes);
       this.store.set(entry.prompt.origin, key, granted ? 'allow' : 'deny', entry.profileId);

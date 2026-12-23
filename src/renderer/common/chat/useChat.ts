@@ -172,6 +172,8 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
       return;
     }
     const chat = await call('chats:get', id);
+    // Another chat was opened, or an answer started, while this one loaded: leave that one alone.
+    if (chatIdRef.current !== id || streamTarget.current) return;
     if (!chat) {
       chatIdRef.current = null;
       setChatId(null);

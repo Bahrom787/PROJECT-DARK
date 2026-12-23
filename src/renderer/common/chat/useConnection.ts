@@ -38,15 +38,18 @@ export function useConnection(): Connection {
   useEffect(() => {
     setStatus(null);
     if (!providerId) return;
-    void call('ai:status', providerId).then((s) => s && setStatus(s));
+    // A late answer for the connection used before must not show (or pick a model) for this one.
+    let alive = true;
+    void call('ai:status', providerId).then((s) => alive && s && s.providerId === providerId && setStatus(s));
     const off = on('ai:status', (s) => {
-      if (s.providerId !== providerId) return;
+      if (!alive || s.providerId !== providerId) return;
       setStatus(s);
       setChecking(false);
     });
     setChecking(true);
     void call('ai:watch', providerId);
     return () => {
+      alive = false;
       off();
       void call('ai:watch', null);
     };
@@ -60,7 +63,7 @@ export function useConnection(): Connection {
 
   // With no model chosen yet, take the one the server has loaded (or its first one).
   useEffect(() => {
-    if (!provider || provider.model || status?.state !== 'online') return;
+    if (!provider || provider.model || status?.state !== 'online' || status.providerId !== provider.id) return;
     const pick = status.models.find((m) => m.loaded) ?? status.models[0];
     if (pick) setModel(pick.id);
   }, [status, provider?.model]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,8 +76,11 @@ export function useConnection(): Connection {
     recheck: async () => {
       if (!provider) return;
       setChecking(true);
+      const id = provider.id;
       try {
-        setStatus(await call('ai:check', provider.id));
+        const next = await call('ai:check', id);
+        // Shown only if the page still uses that connection.
+        if (next.providerId === id) setStatus((now) => (now === null || now.providerId === id ? next : now));
       } finally {
         setChecking(false);
       }
