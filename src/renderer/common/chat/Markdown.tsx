@@ -11,6 +11,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
 import 'katex/dist/katex.min.css';
+import { normalizeMathDelimiters } from '@shared/markdown-math';
 import { call } from '../api';
 import { useT } from '../i18n';
 import { CopyButton } from './CopyButton';
@@ -81,7 +82,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: 'ignore', trust: false }], [rehypeHighlight, { detect: false }]]}
         components={components}
       >
-        {text}
+        {normalizeMathDelimiters(text)}
       </ReactMarkdown>
     </div>
   );

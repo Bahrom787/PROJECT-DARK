@@ -153,7 +153,8 @@ export class AiHud {
     const save = this.drag.step(kind, phase, x, y, validRect(area) ? area : null, this.deps.settings(), this.fullscreen);
     // A new start drops an unfinished drag; the HUD then goes back to its saved place.
     if (wasActive) this.apply();
-    if (save) this.deps.save(save);
+    // Resizing by the corner leaves the size buttons: the HUD now has its own size.
+    if (save) this.deps.save(kind === 'resize' ? { ...save, size: 'custom' } : save);
   }
 
   /** Where the HUD is now, in window pixels, or null when it is not on screen. */

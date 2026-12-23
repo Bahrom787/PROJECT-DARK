@@ -1750,6 +1750,15 @@ export class AetherController {
       return backdropInFlight;
     });
     router.handle('hud:take', () => this.hud.take());
+    router.handle('hud:export', async (_s, markdown, suggested) => {
+      const text = str(markdown, 2_000_000);
+      const name = `${str(suggested, 120).replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 80) || 'aether-chat'}.md`;
+      const { t } = this.tr();
+      const result = await dialog.showSaveDialog(this.window ?? undefined!, { title: t('Export the conversation'), defaultPath: name, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(result.filePath, text, 'utf8');
+      return true;
+    });
     router.handle('hud:interacted', () => this.hud.interacted());
     router.handle('ai:history', () => this.ai.history());
     router.handle('ai:clearHistory', () => this.ai.clearHistory());

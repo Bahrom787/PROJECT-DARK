@@ -23,6 +23,22 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const HUD_MIN = { width: 260, height: 150 } as const;
 export const HUD_MAX = { width: 1600, height: 1400 } as const;
 
+/** Aether 2.3: three sizes, and "custom" once resized by hand. */
+export const HUD_SIZES = ['compact', 'standard', 'expanded', 'custom'] as const;
+export type HudSize = (typeof HUD_SIZES)[number];
+export const HUD_SIZE_PRESETS: Record<Exclude<HudSize, 'custom'>, { width: number; height: number }> = {
+  compact: { width: 300, height: 220 },
+  standard: { width: 380, height: 440 },
+  expanded: { width: 600, height: 680 },
+};
+
+const hudModelSchema = z.object({ providerId: z.string().min(1).max(64), model: z.string().min(1).max(256) });
+
+/** The model picked in the HUD, if it belongs to the connection the request goes to. */
+export function hudModelFor(picked: { providerId: string; model: string } | null, targetProviderId: string | null): string | null {
+  return picked && targetProviderId && picked.providerId === targetProviderId ? picked.model : null;
+}
+
 export const hudTemplateSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(40),
@@ -61,6 +77,10 @@ export const hudSchema = z.object({
   text: color.nullable().default(null),
   accent: color.nullable().default(null),
   templates: z.array(hudTemplateSchema).max(20).default([]),
+  /** Aether 2.3: the size buttons in the header; "custom" once the user resized by the corner. */
+  size: z.enum(HUD_SIZES).default('standard'),
+  /** A model picked in the HUD, used while the request goes to that connection. */
+  model: hudModelSchema.nullable().default(null),
 });
 export type HudSettings = z.infer<typeof hudSchema>;
 
@@ -77,6 +97,8 @@ export const hudSelfPatchSchema = z
     offsetY: z.number().int().min(0).max(8000),
     width: z.number().int().min(HUD_MIN.width).max(HUD_MAX.width),
     height: z.number().int().min(HUD_MIN.height).max(HUD_MAX.height),
+    size: z.enum(HUD_SIZES),
+    model: hudModelSchema.nullable(),
   })
   .partial()
   .strict();
@@ -297,4 +319,9 @@ export class HudDragSession {
     this.drag = null;
     this.current = null;
   }
+}
+
+/** The next size of the size button: compact → standard → expanded → compact. */
+export function nextHudSize(size: HudSize): Exclude<HudSize, 'custom'> {
+  return size === 'compact' ? 'standard' : size === 'standard' ? 'expanded' : 'compact';
 }

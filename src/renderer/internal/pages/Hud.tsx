@@ -16,7 +16,10 @@ import {
   FileText,
   ImagePlus,
   Languages,
+  Download,
   Maximize2,
+  RotateCcw,
+  Scaling,
   MessageSquarePlus,
   Minimize2,
   Pin,
@@ -33,8 +36,9 @@ import { modelCapabilities } from '@shared/ai-capabilities';
 import { describeRedactions, prepareContext, wrapUntrusted } from '@shared/ai-context';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_CHARS, isAllowedImageDataUrl } from '@shared/ai-images';
 import { findMode, resolveModeRequest } from '@shared/ai-modes';
-import { HUD_ACTIONS, HUD_BACKDROP_INTERVAL_MS, HUD_SHORT_PROMPT, backdropLoop, findHudAction, hudLook, normalizeRegion, translationTarget, type HudAction, type HudSettings, type HudTemplate } from '@shared/hud';
+import { HUD_ACTIONS, HUD_BACKDROP_INTERVAL_MS, HUD_SHORT_PROMPT, HUD_SIZE_PRESETS, backdropLoop, findHudAction, hudModelFor, nextHudSize, hudLook, normalizeRegion, translationTarget, type HudAction, type HudSettings, type HudTemplate } from '@shared/hud';
 import { msg } from '@shared/i18n';
+import { conversationMarkdown } from '@shared/markdown-math';
 import type { HudPageContext, HudState, InvokeMap } from '@shared/ipc';
 import { networkOfUrl } from '@shared/network';
 import { hostOf } from '@shared/url';
@@ -64,6 +68,13 @@ const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   medium: msg('Medium'),
   high: msg('High'),
   xhigh: msg('Extra high'),
+};
+
+const SIZE_LABELS: Record<HudSettings['size'], string> = {
+  compact: msg('Compact'),
+  standard: msg('Standard'),
+  expanded: msg('Expanded'),
+  custom: msg('Your size'),
 };
 
 const ACTION_ICONS: Record<HudAction['id'], typeof Bot> = {
@@ -101,6 +112,7 @@ export default function Hud() {
       const h = hudRef.current;
       return { ...(h?.reasoningEffort ? { reasoningEffort: h.reasoningEffort } : {}), ...(h?.maxTokens ? { maxTokens: h.maxTokens } : {}) };
     },
+    model: (providerId) => hudModelFor(hudRef.current?.model ?? null, providerId),
   });
   const [state, setState] = useState<HudState>({ visible: false, fullscreen: false });
   const [input, setInput] = useState('');
@@ -148,11 +160,13 @@ export default function Hud() {
   const mode = findMode(chat.mode, settings?.ai.customModes);
   const target = provider && settings ? resolveModeRequest(mode, provider.id, settings.ai.providers, settings.ai.modeSettings[mode.id]) : null;
   const targetProvider = target ? (providers.find((p) => p.id === target.providerId) ?? provider) : provider;
-  const targetModelId = target?.model || targetProvider?.model || '';
+  const pickedModel = hudModelFor(hud?.model ?? null, targetProvider?.id ?? null);
+  const targetModelId = pickedModel || target?.model || targetProvider?.model || '';
   const remote = targetProvider ? networkOfUrl(targetProvider.baseUrl) !== 'this-device' : false;
   // What the model the request really goes to can do, even when a mode sends to another connection.
   const targetStatus = useTargetStatus(connection, targetProvider);
   const { efforts, vision } = modelCapabilities(targetStatus, targetModelId);
+  const modelChoices = targetStatus?.state === 'online' ? targetStatus.models.map((m) => m.id) : [];
 
   // Work from the browser: a context menu action or a chat moved here from elsewhere.
   const takeRef = useRef<() => Promise<void>>(async () => undefined);
@@ -375,6 +389,16 @@ export default function Hud() {
     el.addEventListener('lostpointercapture', cancel);
   };
 
+  /** The conversation as a Markdown file, where the user chooses; answers only, no reasoning. */
+  const exportChat = async () => {
+    const md = conversationMarkdown(
+      t('AI HUD'),
+      chat.messages.map((m) => ({ ...m, content: m.role === 'assistant' ? splitThinking(m.content).answer : m.content })),
+      { you: t('You'), ai: targetModelId || 'AI', attached: t('Attached') },
+    );
+    await call('hud:export', md, `aether-hud-${new Date().toISOString().slice(0, 10)}`).catch((e: unknown) => setError(cleanError(e)));
+  };
+
   const handOff = (where: 'sidebar' | 'page') => void call('ai:handoff', chat.handOff(where)).catch((e: unknown) => setError(cleanError(e)));
 
   if (picking) {
@@ -411,6 +435,7 @@ export default function Hud() {
     borderRadius: state.fullscreen ? 0 : look.radius,
   } as CSSProperties;
   const lastAnswer = [...chat.messages].reverse().find((m) => m.role === 'assistant');
+  const compact = hud.size === 'compact' && !state.fullscreen;
   const shown = chat.messages.filter((m) => !m.context || m.id === chat.messages[chat.messages.length - 1]?.id);
   const liveFirst = sentAt && firstAt ? firstAt - sentAt : null;
 
@@ -422,9 +447,28 @@ export default function Hud() {
       <div aria-hidden className="absolute inset-0 pointer-events-none" style={{ background: tint, borderRadius: 'inherit', border: look.border ? '1px solid var(--ae-border)' : undefined }} />
       <header className="relative flex items-center gap-1 px-2 h-9 shrink-0 cursor-grab active:cursor-grabbing" onPointerDown={drag('move')} data-testid="hud-header">
         <Bot size={14} className="text-[var(--ae-accent)] ml-1 shrink-0" />
-        <span className="text-[12px] font-medium truncate flex-1 min-w-0" title={targetProvider ? `${targetProvider.name} · ${targetModelId}` : undefined}>
-          {targetModelId || t('AI HUD')}
-        </span>
+        {modelChoices.length > 1 && targetProvider ? (
+          // Pick another model of the connection the request goes to; "Default" follows the mode.
+          <select
+            className="ae-input !h-6 !text-[11.5px] !px-1 flex-1 min-w-0 font-medium"
+            aria-label={t('Model for the HUD')}
+            title={`${targetProvider.name} · ${targetModelId}`}
+            value={pickedModel ?? ''}
+            onChange={(e) => update({ model: e.target.value ? { providerId: targetProvider.id, model: e.target.value } : null })}
+            data-testid="hud-model"
+          >
+            <option value="">{t('Default ({model})', { model: target?.model || targetProvider.model || '…' })}</option>
+            {modelChoices.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-[12px] font-medium truncate flex-1 min-w-0" title={targetProvider ? `${targetProvider.name} · ${targetModelId}` : undefined}>
+            {targetModelId || t('AI HUD')}
+          </span>
+        )}
         <StatusDot status={status} />
         {efforts ? (
           <select
@@ -460,6 +504,20 @@ export default function Hud() {
         <button className="ae-icon-btn !w-6 !h-6" aria-label={t('Continue in AI Chat')} title={t('Continue in AI Chat')} onClick={() => handOff('page')}>
           <ExternalLink size={13} />
         </button>
+        {!state.fullscreen ? (
+          <button
+            className="ae-icon-btn !w-6 !h-6"
+            aria-label={t('HUD size: {size}', { size: t(SIZE_LABELS[hud.size]) })}
+            title={t('HUD size: {size}', { size: t(SIZE_LABELS[hud.size]) })}
+            onClick={() => {
+              const size = nextHudSize(hud.size);
+              update({ size, ...HUD_SIZE_PRESETS[size] });
+            }}
+            data-testid="hud-size"
+          >
+            <Scaling size={13} />
+          </button>
+        ) : null}
         <button className="ae-icon-btn !w-6 !h-6" aria-label={state.fullscreen ? t('Exit full screen') : t('Full screen')} title={state.fullscreen ? t('Exit full screen') : t('Full screen')} onClick={() => void call('hud:fullscreen', !state.fullscreen)}>
           {state.fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
         </button>
@@ -468,7 +526,7 @@ export default function Hud() {
         </button>
       </header>
 
-      <div className="relative flex items-center gap-1 px-2 pb-1.5 shrink-0 overflow-x-auto" role="toolbar" aria-label={t('Quick actions')}>
+      <div className={`relative items-center gap-1 px-2 pb-1.5 shrink-0 overflow-x-auto ${compact ? 'hidden' : 'flex'}`} role="toolbar" aria-label={t('Quick actions')}>
         {HUD_ACTIONS.map((a) => {
           const Icon = ACTION_ICONS[a.id];
           return (
@@ -532,6 +590,16 @@ export default function Hud() {
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
               )}
               {m.note ? <div className="text-[11px] text-muted mt-1">{t(m.note)}</div> : null}
+              {m.role === 'assistant' && !m.error && chat.streaming !== m.id && parts.answer ? (
+                <div className="flex items-center gap-1 mt-1 -mb-0.5 opacity-70 hover:opacity-100">
+                  <CopyButton text={parts.answer} />
+                  {m.id === lastAnswer?.id && provider ? (
+                    <button className="ae-icon-btn !w-5 !h-5" aria-label={t('Retry')} title={t('Retry')} onClick={() => void chat.regenerate(provider.id)} data-testid="hud-retry">
+                      <RotateCcw size={11} />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -551,6 +619,9 @@ export default function Hud() {
           <>
             <span className="truncate flex-1" data-testid="hud-stats">{formatStats(lastAnswer.stats, tr)}</span>
             <CopyButton text={splitThinking(lastAnswer.content).answer} />
+            <button className="ae-icon-btn !w-5 !h-5" aria-label={t('Export as Markdown')} title={t('Export as Markdown')} onClick={() => void exportChat()}>
+              <Download size={11} />
+            </button>
           </>
         ) : (
           <span className="truncate">{statusText(status, connection.checking, tr)}</span>

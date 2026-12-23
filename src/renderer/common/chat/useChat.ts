@@ -49,6 +49,8 @@ export interface ChatOptions {
   extraSystem?: () => string | null;
   /** Replace the mode's values for this surface's requests. */
   params?: () => Partial<AiParams>;
+  /** A model this surface picked for the connection the request goes to (the HUD's model menu). */
+  model?: (providerId: string) => string | null;
 }
 
 export function useChat(initialChatId: string | null = null, onSaved?: (id: string) => void, options?: ChatOptions): ChatState {
@@ -208,12 +210,13 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     const target = resolveModeRequest(m, providerId, s?.ai.providers ?? [], s?.ai.modeSettings[m.id]);
     const surface = optionsRef.current?.params?.() ?? {};
     const params = { ...target.params, ...surface };
+    const model = optionsRef.current?.model?.(target.providerId) || target.model;
     try {
       await call('ai:chat', {
         requestId: answer.id,
         providerId: target.providerId,
         messages: wire,
-        ...(target.model ? { model: target.model } : {}),
+        ...(model ? { model } : {}),
         ...(Object.keys(params).length ? { params } : {}),
       });
     } catch (e) {

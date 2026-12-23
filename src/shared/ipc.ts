@@ -310,8 +310,10 @@ export interface InvokeMap {
   'hud:hide': () => void;
   'hud:state': () => HudState;
   /** The HUD changes its own pin, effort, short answers, place or size. */
-  'hud:update': (patch: Partial<Pick<HudSettings, 'pinned' | 'shortAnswers' | 'reasoningEffort' | 'offsetX' | 'offsetY' | 'width' | 'height'>>) => void;
+  'hud:update': (patch: Partial<Pick<HudSettings, 'pinned' | 'shortAnswers' | 'reasoningEffort' | 'offsetX' | 'offsetY' | 'width' | 'height' | 'size' | 'model'>>) => void;
   /** Moving or resizing by the HUD's own handles, in screen pixels. */
+  /** Saves a conversation as a Markdown file where the user picks. Resolves to false if cancelled. */
+  'hud:export': (markdown: string, suggestedName: string) => boolean;
   'hud:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end' | 'cancel', screenX: number, screenY: number) => void;
   'hud:fullscreen': (on: boolean) => void;
   /** Gives the keyboard back to the page under the HUD. */
@@ -1051,6 +1053,7 @@ export const HUD_CHANNELS: readonly InvokeChannel[] = [
   'hud:capture',
   'hud:backdrop',
   'hud:take',
+  'hud:export',
 ];
 
 export const HUD_EVENTS: readonly EventChannel[] = ['state', 'settings', 'system:theme', 'ai:status', 'ai:stream', 'chats:changed', 'hud:request', 'hud:state'];
