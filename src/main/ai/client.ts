@@ -282,6 +282,8 @@ export class AiClient {
     const delay = up ? ONLINE_RECHECK_MS : RECHECK_DELAYS_MS[Math.min(entry.failures, RECHECK_DELAYS_MS.length) - 1]!;
     entry.timer = setTimeout(() => {
       entry.timer = null;
+      // A connection removed in Settings is not checked again.
+      if (!this.deps.provider(providerId)) return this.stopWatching(providerId);
       if (this.isWatched(providerId)) void this.check(providerId);
     }, delay);
     entry.timer.unref?.();
