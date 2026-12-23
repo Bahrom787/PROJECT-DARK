@@ -74,8 +74,9 @@ export function parseOrganizerAnswer(answer: string, tabs: OrganizerTab[]): Prop
 }
 
 function cleanName(name: string): string {
-  return name
-    .replace(/[\u0000-\u001f<>{}[\]`]/g, ' ')
+  return [...name]
+    .map((c) => (c.charCodeAt(0) < 32 || '<>{}[]`'.includes(c) ? ' ' : c))
+    .join('')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, ORGANIZER_LIMITS.name);
