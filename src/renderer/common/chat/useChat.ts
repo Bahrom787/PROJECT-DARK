@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { splitThinking } from '@shared/ai';
 import type { ChatMessage } from '@shared/ai-chat';
-import { findMode, resolveModeRequest, systemPromptFor } from '@shared/ai-modes';
+import { allModes, findMode, resolveModeRequest, systemPromptFor } from '@shared/ai-modes';
+import { guessTask, routeAllowed } from '@shared/ai-routing';
 import { msg } from '@shared/i18n';
 import type { AiChatMessage, AiHandoff, AiStreamEvent } from '@shared/ipc';
 import type { AiParams } from '@shared/settings';
@@ -191,11 +192,29 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
     if (initialChatId) void open(initialChatId);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Asks the model to answer the history as it stands. */
-  const run = async (history: ChatMessage[], providerId: string) => {
+  /**
+   * Smart Model Routing: the mode for this one message, when routing is on and the chat is still
+   * on its default mode; null keeps the chat's mode. Never to a server on the internet that the
+   * chat would not have used anyway.
+   */
+  const routeFor = (text: string, hasImages: boolean, providerId: string): string | null => {
     const s = useCore.getState().settings;
-    const m = findMode(modeRef.current, s?.ai.customModes);
-    const answer: ChatMessage = { id: newId(), role: 'assistant', content: '', createdAt: Date.now() };
+    if (!s?.ai.smartRouting) return null;
+    const def = workspaceModeRef.current ?? s.ai.defaultMode;
+    if (modeRef.current !== def) return null;
+    const guess = guessTask(text, hasImages, tr.locale);
+    if (!guess || guess.mode === modeRef.current || !allModes(s.ai.customModes).some((m) => m.id === guess.mode)) return null;
+    const providers = s.ai.providers;
+    const from = resolveModeRequest(findMode(modeRef.current, s.ai.customModes), providerId, providers, s.ai.modeSettings[modeRef.current]).providerId;
+    const to = resolveModeRequest(findMode(guess.mode, s.ai.customModes), providerId, providers, s.ai.modeSettings[guess.mode]).providerId;
+    return routeAllowed(providers.find((p) => p.id === from) ?? null, providers.find((p) => p.id === to) ?? null) ? guess.mode : null;
+  };
+
+  /** Asks the model to answer the history as it stands. */
+  const run = async (history: ChatMessage[], providerId: string, routed: string | null = null) => {
+    const s = useCore.getState().settings;
+    const m = findMode(routed ?? modeRef.current, s?.ai.customModes);
+    const answer: ChatMessage = { id: newId(), role: 'assistant', content: '', createdAt: Date.now(), ...(routed ? { routed } : {}) };
     setMessages([...history, answer]);
     streamTarget.current = answer.id;
     setStreaming(answer.id);
@@ -245,7 +264,7 @@ export function useChat(initialChatId: string | null = null, onSaved?: (id: stri
       if (text.trim()) added.push({ id: newId(), role: 'user', content: text.trim(), createdAt: now, ...pictures });
       else if (images.length) added.push({ id: newId(), role: 'user', content: 'Describe the attached image.', createdAt: now, ...pictures });
       else added.push({ id: newId(), role: 'user', content: 'Summarize the attached material in a few short bullet points.', createdAt: now });
-      await run([...messagesRef.current, ...added], providerId);
+      await run([...messagesRef.current, ...added], providerId, routeFor(text, images.length > 0, providerId));
     },
     regenerate: async (providerId) => {
       if (streamTarget.current) return;

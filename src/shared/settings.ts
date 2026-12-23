@@ -427,6 +427,8 @@ export const settingsSchema = z.object({
         .default([]),
       /** Mode used for new chats. */
       defaultMode: z.string().max(64).default('general'),
+      /** Aether 2.3: send a message to the mode that fits it when no mode was picked (see shared/ai-routing.ts). */
+      smartRouting: z.boolean().default(false),
       /**
        * Per mode: which connection and model to use, and sampling values that replace the
        * connection's for that mode. Unset fields fall back to the chat's connection.
@@ -442,6 +444,7 @@ export const settingsSchema = z.object({
       maxPageCharacters: 24000,
       customModes: [],
       defaultMode: 'general',
+      smartRouting: false,
       modeSettings: {},
       redactSensitive: true,
     }),

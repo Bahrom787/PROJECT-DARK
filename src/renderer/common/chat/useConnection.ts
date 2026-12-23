@@ -118,11 +118,14 @@ export function useTargetStatus(connection: Connection, target: AiProviderConfig
     const off = on('ai:status', (s) => {
       if (alive && s.providerId === target.id) setOther(s);
     });
-    void call('ai:status', target.id).then((known) => {
-      if (!alive) return;
-      if (known) setOther(known);
-      else if (source === 'probe') void call('ai:check', target.id).then((s) => alive && setOther(s), () => undefined);
-    });
+    void call('ai:status', target.id).then(
+      (known) => {
+        if (!alive) return;
+        if (known) setOther(known);
+        else if (source === 'probe') void call('ai:check', target.id).then((s) => alive && setOther(s), () => undefined);
+      },
+      () => undefined,
+    );
     return () => {
       alive = false;
       off();

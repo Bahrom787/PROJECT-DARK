@@ -20,6 +20,7 @@ import { useCore } from '../store';
 import { Empty } from '../ui';
 import { NetworkNote, StartServerSteps, StatusDot, rich, statusText } from '../ai-status';
 import { CopyButton } from './CopyButton';
+import { RoutedNote } from './RoutedNote';
 
 // The Markdown renderer (formulas, code highlighting) is large, so it loads with the first answer.
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })));
@@ -254,6 +255,7 @@ function MessageView({
         <div className="whitespace-pre-wrap break-words select-text">{m.content}</div>
       )}
       {m.note ? <div className="text-[11px] text-muted mt-1">{t(m.note)}</div> : null}
+      {m.role === 'assistant' ? <RoutedNote mode={m.routed} /> : null}
       {m.stats && m.stats.outcome !== 'error' ? (
         <div className="text-[10.5px] text-muted mt-1 tabular-nums" data-testid="ai-stats">
           {m.model ? `${m.model} · ` : ''}

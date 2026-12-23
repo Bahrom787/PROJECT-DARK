@@ -49,6 +49,7 @@ import { startCoreSync, useCore } from '@common/store';
 import { applyAppearance } from '@common/theme';
 import { useEffects } from '@common/effects';
 import { CopyButton } from '@common/chat/CopyButton';
+import { RoutedNote } from '@common/chat/RoutedNote';
 import { useChat, type ContextItem } from '@common/chat/useChat';
 import { cleanError, useConnection, useTargetStatus } from '@common/chat/useConnection';
 
@@ -590,6 +591,7 @@ export default function Hud() {
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
               )}
               {m.note ? <div className="text-[11px] text-muted mt-1">{t(m.note)}</div> : null}
+              {m.role === 'assistant' ? <RoutedNote mode={m.routed} /> : null}
               {m.role === 'assistant' && !m.error && chat.streaming !== m.id && parts.answer ? (
                 <div className="flex items-center gap-1 mt-1 -mb-0.5 opacity-70 hover:opacity-100">
                   <CopyButton text={parts.answer} />

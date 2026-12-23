@@ -48,6 +48,7 @@ import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
 import { SyncSettings } from './SyncSettings';
 import { AiModesSettings, ModeConnectionsSettings, ModelParameters } from './AiOptions';
+import AiControlCenter from './AiControlCenter';
 import { formatDate, formatDateTime, formatNumber } from '@shared/i18n/format';
 import { BACKUP_PARTS, type BackupPartId, type BackupPreview, type BackupRestoreResult } from '@shared/backup';
 
@@ -59,6 +60,7 @@ const SECTIONS = [
   { id: 'shield', title: msg('Aether Shield'), icon: ShieldCheck },
   { id: 'downloads', title: msg('Downloads'), icon: Download },
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
+  { id: 'ai-center', title: msg('AI Control Center'), icon: Gauge },
   { id: 'hud', title: msg('AI HUD'), icon: Sparkles },
   { id: 'shortcuts', title: msg('Mouse & keyboard'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
@@ -1387,6 +1389,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   shield: ShieldSettings,
   downloads: Downloads,
   ai: AiSettings,
+  'ai-center': AiControlCenter,
   hud: HudSettingsSection,
   shortcuts: Shortcuts,
   developer: Developer,
