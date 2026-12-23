@@ -153,6 +153,8 @@ export class SyncManager {
    */
   async setup(folder: string, passphrase: string, deviceName: string): Promise<SyncResult> {
     if (!this.host.protect.available()) throw new Error(SYNC_ERRORS.noEncryption);
+    // A sync still running would finish with the old folder and key and overwrite what is set here.
+    await this.settle();
     if (passphrase.length < SYNC_LIMITS.passphraseMin) throw new Error(SYNC_ERRORS.shortPassphrase);
     const info = await stat(folder).catch(() => null);
     if (!info?.isDirectory()) throw new Error(SYNC_ERRORS.notFolder);
@@ -203,12 +205,19 @@ export class SyncManager {
 
   /** Stops syncing here and removes this computer's file from the folder. The other files stay. */
   async disconnect(): Promise<void> {
+    // Wait for a sync on its way, or it would write this computer's file and settings back after.
+    await this.settle();
     const c = this.config();
     if (c) await rm(join(c.folder, DEVICES_DIR, deviceFileName(c.deviceId)), { force: true }).catch(() => undefined);
     this.host.store.remove(KEY_KEY);
     this.host.store.remove(STATE_KEY);
     this.host.store.remove(CONFIG_KEY);
     this.remote = [];
+  }
+
+  /** Waits until no sync is running (its result or error does not matter here). */
+  private async settle(): Promise<void> {
+    while (this.running) await this.running.catch(() => undefined);
   }
 
   syncNow(): Promise<SyncResult> {

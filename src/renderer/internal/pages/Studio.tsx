@@ -4,7 +4,7 @@
  * schematic on the right shows the layout at a glance.
  */
 import { motion } from 'motion/react';
-import { Copy, Download, GripVertical, Image, LayoutPanelLeft, Palette, RotateCcw, Save, Sparkles, SquareDashed, SwatchBook, Trash2, Upload } from 'lucide-react';
+import { Bot, Copy, Download, GripVertical, History, Image, LayoutPanelLeft, Palette, Redo2, RotateCcw, Save, Sparkles, SquareDashed, SwatchBook, Trash2, Undo2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TAB_LAYOUTS, TOOLBAR_ITEMS, type Appearance, type Settings, type ToolbarItem } from '@shared/settings';
 import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind, themeAppearance } from '@shared/themes';
@@ -17,6 +17,9 @@ import { Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { ContoursTab } from './Contours';
 import { BROWSER_MODE_INFO } from '@shared/browser-modes';
+import { BACKGROUND_COLOR_RE, DEFAULT_SOLID, REQUIRED_TOOLBAR_ITEMS, StudioHistory, switchBackground } from '@shared/studio';
+import { defaultSettings } from '@shared/settings';
+import { HudSettingsSection } from './HudSettings';
 
 const TABS = [
   { id: 'themes', title: msg('Themes'), icon: SwatchBook },
@@ -24,6 +27,7 @@ const TABS = [
   { id: 'layout', title: msg('Layout'), icon: LayoutPanelLeft },
   { id: 'contours', title: msg('Contours'), icon: SquareDashed },
   { id: 'background', title: msg('Background'), icon: Image },
+  { id: 'hud', title: msg('AI HUD'), icon: Bot },
   { id: 'library', title: msg('Saved & sharing'), icon: Save },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -76,9 +80,122 @@ const COLOR_TOKENS: { key: Exclude<keyof ThemeColors, 'gradient'>; label: string
 /** Background kinds as shown on their buttons. */
 const BACKGROUND_LABELS = { shader: msg('Liquid'), gradient: msg('Gradient'), solid: msg('Solid'), image: msg('Image'), video: msg('Video') } as const;
 
-const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/;
+const COLOR_RE = BACKGROUND_COLOR_RE;
 
 /** Colour field that accepts hex and rgba(), with a picker for the hex part. */
+type NumericAppearanceKey = { [K in keyof Appearance]: Appearance[K] extends number ? K : never }[keyof Appearance];
+const DEFAULT_APPEARANCE = defaultSettings().appearance;
+
+/** A small "reset" under a control, shown only when the value differs from the default (2.3). */
+function ResetFor({ field }: { field: NumericAppearanceKey }) {
+  const value = useCore((s) => (s.settings as Settings).appearance[field]);
+  const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
+  const fallback = DEFAULT_APPEARANCE[field];
+  if (value === fallback) return null;
+  return (
+    <button className="text-[11px] text-muted hover:text-ae-text underline underline-offset-2" onClick={() => void update({ appearance: { [field]: fallback } })} data-reset={field}>
+      {t('Reset to {value}', { value: String(fallback) })}
+    </button>
+  );
+}
+
+/** Names for the history list, by the appearance field that changed. */
+const FIELD_LABELS: Partial<Record<keyof Appearance, string>> = {
+  themeId: msg('Theme'),
+  colorMode: msg('Colour mode'),
+  accent: msg('Accent colour'),
+  transparency: msg('Transparency'),
+  blur: msg('Blur'),
+  radius: msg('Corner radius'),
+  pageCornerRadius: msg('Page corner radius'),
+  buttonStyle: msg('Button style'),
+  font: msg('Font'),
+  uiScale: msg('Interface scale'),
+  iconSize: msg('Icon size'),
+  animationSpeed: msg('Animation speed'),
+  reduceMotion: msg('Reduce motion'),
+  background: msg('Window background'),
+  tabLayout: msg('Tabs'),
+  tabHeight: msg('Tab height'),
+  addressBarPosition: msg('Address bar position'),
+  sidebarWidth: msg('Sidebar width'),
+  toolbarHeight: msg('Toolbar height'),
+  toolbarItems: msg('Toolbar'),
+  contours: msg('Contours'),
+  customThemes: msg('Your themes'),
+  windowControls: msg('Window buttons'),
+};
+
+/**
+ * Undo, redo and the list of changes made while Studio is open (2.3). Ctrl+Z and Ctrl+Shift+Z
+ * (Cmd on macOS) work outside text fields; inside one they stay the field's own.
+ */
+function HistoryBar() {
+  const appearance = useCore((s) => (s.settings as Settings).appearance);
+  const replace = useCore((s) => s.replaceSection);
+  const { t, locale } = useT();
+  const history = useRef(new StudioHistory<Appearance>());
+  const [, setTick] = useState(0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (history.current.record(appearance, Date.now())) setTick((n) => n + 1);
+  }, [appearance]);
+  const go = (value: Appearance | null) => {
+    if (!value) return;
+    setTick((n) => n + 1);
+    void replace('appearance', value);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.closest('input, textarea, select, [contenteditable="true"]') as Element | null)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        go(history.current.undo());
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        go(history.current.redo());
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const entries = history.current.list();
+  const label = (changed: string[]) => (changed.length ? changed.map((k) => (FIELD_LABELS[k as keyof Appearance] ? t(FIELD_LABELS[k as keyof Appearance]!) : t('Other settings'))).join(', ') : t('When Studio opened'));
+  return (
+    <div className="flex items-center gap-2 mb-4 relative" data-testid="studio-history">
+      <button className="ae-btn subtle" disabled={!history.current.canUndo} onClick={() => go(history.current.undo())} aria-label={t('Undo')} title={t('Undo')}>
+        <Undo2 /> {t('Undo')}
+      </button>
+      <button className="ae-btn subtle" disabled={!history.current.canRedo} onClick={() => go(history.current.redo())} aria-label={t('Redo')} title={t('Redo')}>
+        <Redo2 /> {t('Redo')}
+      </button>
+      <button className="ae-btn subtle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <History /> {t('Changes ({n})', { n: Math.max(0, entries.length - 1) })}
+      </button>
+      {open ? (
+        <ol className="absolute top-10 left-0 z-20 w-96 max-h-80 overflow-y-auto glass rim ae-card p-2 flex flex-col gap-1 text-xs" aria-label={t('Changes made in Studio')}>
+          {entries.map((e, i) => (
+            <li key={i}>
+              <button className={`w-full text-left px-2 py-1 rounded ${e.current ? 'bg-[var(--ae-accent-soft)]' : 'hover:bg-ae-raised'}`} onClick={() => go(history.current.goTo(i))} aria-current={e.current}>
+                <span className="tabular-nums text-muted mr-2">{new Date(e.at).toLocaleTimeString(locale)}</span>
+                {label(e.changed)}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <span className="text-xs text-muted ml-1">{t('The history lasts while Studio is open.')}</span>
+    </div>
+  );
+}
+
+/** Appearance as it is now, including changes still on their way to the main process. */
+const freshAppearance = (): Appearance => (useCore.getState().settings as Settings).appearance;
+
 function TokenInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [text, setText] = useState(value);
   const { t } = useT();
@@ -191,7 +308,6 @@ function Themes() {
   const settings = useCore((s) => s.settings) as Settings;
   const systemDark = useCore((s) => s.systemDark);
   const update = useCore((s) => s.updateSettings);
-  const replace = useCore((s) => s.replaceSection);
   const [error, setError] = useState<string | null>(null);
   const [kind, setKind] = useState<ThemeKind | 'all' | 'mine'>('all');
   const [query, setQuery] = useState('');
@@ -202,11 +318,14 @@ function Themes() {
   const shown = [...BUILT_IN_THEMES, ...custom].filter(
     (theme) => (kind === 'all' || (kind === 'mine' ? !theme.builtIn : themeKind(theme) === kind)) && themeLabel(theme, t).toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const setAppearance = (next: Appearance) => replace('appearance', next).catch((e) => setError(errorText(e)));
+  // Built from the settings as they are at the moment of the click (with changes still on their
+  // way), never from what was rendered, so a quick change just before is not undone.
+  const setAppearance = (next: (now: Appearance) => Partial<Appearance>) =>
+    update({ appearance: next(freshAppearance()) }).catch((e: unknown) => setError(errorText(e)));
   const duplicate = () => {
     const id = `custom-${Math.random().toString(36).slice(2, 8)}`;
     const copy = cloneTheme(current, id, t('{name} copy', { name: themeLabel(current, t) }));
-    void setAppearance({ ...a, customThemes: [...custom, copy], themeId: id });
+    void setAppearance((now) => ({ customThemes: [...(now.customThemes as Theme[]), copy], themeId: id }));
   };
   return (
     <>
@@ -260,8 +379,8 @@ function Themes() {
         <ThemeEditor
           key={current.id}
           theme={current}
-          onChange={(next) => void setAppearance({ ...a, customThemes: custom.map((x) => (x.id === next.id ? next : x)) })}
-          onDelete={() => void setAppearance({ ...a, customThemes: custom.filter((x) => x.id !== current.id), themeId: 'liquid-glass' })}
+          onChange={(next) => void setAppearance((now) => ({ customThemes: (now.customThemes as Theme[]).map((x) => (x.id === next.id ? next : x)) }))}
+          onDelete={() => void setAppearance((now) => ({ customThemes: (now.customThemes as Theme[]).filter((x) => x.id !== current.id), themeId: 'liquid-glass' }))}
         />
       ) : null}
     </>
@@ -293,21 +412,25 @@ function Style() {
         <Field label={t('Transparency')} hint={t('How much of the background shows through panels.')}>
           <div className="w-60">
             <Slider value={a.transparency} min={0} max={1} step={0.01} onChange={(transparency) => set({ transparency })} format={(v) => `${Math.round(v * 100)}%`} />
+            <ResetFor field="transparency" />
           </div>
         </Field>
         <Field label={t('Blur')}>
           <div className="w-60">
             <Slider value={a.blur} min={0} max={80} onChange={(blur) => set({ blur })} format={(v) => `${v}px`} />
+            <ResetFor field="blur" />
           </div>
         </Field>
         <Field label={t('Corner radius')}>
           <div className="w-60">
             <Slider value={a.radius} min={0} max={32} onChange={(radius) => set({ radius })} format={(v) => `${v}px`} />
+            <ResetFor field="radius" />
           </div>
         </Field>
         <Field label={t('Page corner radius')}>
           <div className="w-60">
             <Slider value={a.pageCornerRadius} min={0} max={24} onChange={(pageCornerRadius) => set({ pageCornerRadius })} format={(v) => `${v}px`} />
+            <ResetFor field="pageCornerRadius" />
           </div>
         </Field>
         <Field label={t('Button style')}>
@@ -356,11 +479,13 @@ function Style() {
         <Field label={t('Interface scale')}>
           <div className="w-60">
             <Slider value={a.uiScale} min={0.8} max={1.4} step={0.05} onChange={(uiScale) => set({ uiScale })} format={(v) => `${Math.round(v * 100)}%`} />
+            <ResetFor field="uiScale" />
           </div>
         </Field>
         <Field label={t('Icon size')}>
           <div className="w-60">
             <Slider value={a.iconSize} min={12} max={24} onChange={(iconSize) => set({ iconSize })} format={(v) => `${v}px`} />
+            <ResetFor field="iconSize" />
           </div>
         </Field>
       </Section>
@@ -368,6 +493,7 @@ function Style() {
         <Field label={t('Animation speed')} hint={t('0 turns animations off.')}>
           <div className="w-60">
             <Slider value={a.animationSpeed} min={0} max={2} step={0.1} onChange={(animationSpeed) => set({ animationSpeed })} format={(v) => (v === 0 ? t('Off') : `${v.toFixed(1)}×`)} />
+            <ResetFor field="animationSpeed" />
           </div>
         </Field>
         <Field label={t('Reduce motion')}>
@@ -411,7 +537,7 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
           >
             <GripVertical size={12} className="text-muted" />
             {t(TOOLBAR_LABELS[item])}
-            {item !== 'address' ? (
+            {!(REQUIRED_TOOLBAR_ITEMS as readonly string[]).includes(item) ? (
               <button className="ml-1 text-muted hover:text-ae-text" aria-label={t('Hide {item}', { item: t(TOOLBAR_LABELS[item]) })} onClick={() => onChange(items.filter((i) => i !== item))}>
                 ×
               </button>
@@ -429,7 +555,7 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
           ))}
         </div>
       ) : null}
-      <p className="text-xs text-muted">{t('Drag to reorder. The address bar always stays.')}</p>
+      <p className="text-xs text-muted">{t('Drag to reorder. The address bar and the menu always stay.')}</p>
     </div>
   );
 }
@@ -437,7 +563,6 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
 function LayoutTab() {
   const settings = useCore((s) => s.settings) as Settings;
   const update = useCore((s) => s.updateSettings);
-  const replace = useCore((s) => s.replaceSection);
   const a = settings.appearance;
   const set = (patch: Partial<Appearance>) => void update({ appearance: patch });
   const { t } = useT();
@@ -459,6 +584,7 @@ function LayoutTab() {
         <Field label={t('Tab height')}>
           <div className="w-60">
             <Slider value={a.tabHeight} min={26} max={44} onChange={(tabHeight) => set({ tabHeight })} format={(v) => `${v}px`} />
+            <ResetFor field="tabHeight" />
           </div>
         </Field>
       </Section>
@@ -477,11 +603,13 @@ function LayoutTab() {
         <Field label={t('Sidebar width')}>
           <div className="w-60">
             <Slider value={a.sidebarWidth} min={180} max={420} onChange={(sidebarWidth) => set({ sidebarWidth })} format={(v) => `${v}px`} />
+            <ResetFor field="sidebarWidth" />
           </div>
         </Field>
         <Field label={t('Toolbar height')}>
           <div className="w-60">
             <Slider value={a.toolbarHeight} min={32} max={56} onChange={(toolbarHeight) => set({ toolbarHeight })} format={(v) => `${v}px`} />
+            <ResetFor field="toolbarHeight" />
           </div>
         </Field>
         <Field label={t('Window buttons')} hint={platform === 'darwin' ? t('Native keeps the macOS traffic lights.') : t('Native keeps the system buttons, including Snap Layouts on Windows 11.')}>
@@ -503,7 +631,7 @@ function LayoutTab() {
         </Field>
       </Section>
       <Section title={t('Toolbar')}>
-        <ToolbarEditor items={a.toolbarItems} onChange={(toolbarItems) => void replace('appearance', { ...a, toolbarItems })} />
+        <ToolbarEditor items={a.toolbarItems} onChange={(toolbarItems) => void update({ appearance: { toolbarItems } })} />
       </Section>
     </>
   );
@@ -516,7 +644,9 @@ function Background() {
   const { t } = useT();
   const a = settings.appearance;
   const bg = a.background;
-  const setBg = (patch: Partial<Appearance['background']>) => void update({ appearance: { background: { ...bg, ...patch } } });
+  // Only the changed fields go out: the main process merges them, so quick changes in a row
+  // (a type and then the dim slider) never send back an older value of the other fields.
+  const setBg = (patch: Partial<Appearance['background']>) => void update({ appearance: { background: patch } }).catch((e: unknown) => setError(errorText(e)));
   return (
     <Section title={t('Window background')} description={t('Shown behind the glass panels and on the new tab page.')}>
       {error ? <div className="text-sm text-[var(--ae-danger)] mb-2">{error}</div> : null}
@@ -526,16 +656,18 @@ function Background() {
             key={type}
             className={`ae-btn ${bg.type === type ? 'primary' : 'subtle'}`}
             onClick={async () => {
+              setError(null);
               if (type === 'image' || type === 'video') {
                 try {
-                  const picked = await call('media:pickWallpaper');
-                  if (picked) setBg({ type: picked.type, value: picked.id });
+                  const next = switchBackground(bg, type, await call('media:pickWallpaper'));
+                  if (next) setBg(next);
                 } catch (e) {
                   setError(errorText(e));
                 }
                 return;
               }
-              setBg({ type, value: type === 'solid' ? bg.value || '#101318' : '' });
+              const next = switchBackground(bg, type);
+              if (next) setBg(next);
             }}
           >
             {t(BACKGROUND_LABELS[type])}
@@ -544,7 +676,7 @@ function Background() {
       </div>
       {bg.type === 'solid' ? (
         <Field label={t('Colour')}>
-          <TokenInput label={t('Background colour')} value={COLOR_RE.test(bg.value) ? bg.value : '#101318'} onChange={(value) => setBg({ value })} />
+          <TokenInput label={t('Background colour')} value={BACKGROUND_COLOR_RE.test(bg.value) ? bg.value : DEFAULT_SOLID} onChange={(value) => setBg({ value })} />
         </Field>
       ) : null}
       <Field label={t('Dim')} hint={t('Darkens the background so text stays readable.')}>
@@ -610,7 +742,7 @@ function Library() {
             <button
               className="ae-btn subtle"
               onClick={() =>
-                void replace('appearance', { ...a, ...(look.appearance as Partial<Appearance>), customThemes: a.customThemes }).catch((e) => setMessage(errorText(e)))
+                void replace('appearance', { ...freshAppearance(), ...(look.appearance as Partial<Appearance>), customThemes: freshAppearance().customThemes }).catch((e: unknown) => setMessage(errorText(e)))
               }
             >
               {t('Apply')}
@@ -666,7 +798,7 @@ function Library() {
           <button
             className="ae-btn danger"
             onClick={async () => {
-              const custom = a.customThemes;
+              const custom = freshAppearance().customThemes;
               const next = await call('settings:reset', 'appearance');
               await replace('appearance', { ...next.appearance, customThemes: custom });
               setMessage(t('Appearance reset'));
@@ -740,6 +872,7 @@ export default function Studio() {
     layout: <LayoutTab />,
     contours: <ContoursTab />,
     background: <Background />,
+    hud: <HudSettingsSection />,
     library: <Library />,
   };
   return (
@@ -750,6 +883,7 @@ export default function Studio() {
           {t('You are changing the look of the {mode} mode. The other modes keep their own.', { mode: t(BROWSER_MODE_INFO[settings.browserModes.active].title) })}
         </div>
       ) : null}
+      <HistoryBar />
       <div className="flex gap-2 mb-6 flex-wrap">
         {TABS.map((item) => (
           <button key={item.id} className={`ae-btn ${tab === item.id ? 'primary' : 'subtle'}`} onClick={() => setTab(item.id)}>

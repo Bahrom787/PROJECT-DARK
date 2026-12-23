@@ -210,6 +210,35 @@ The AI Benchmark below it sends every connection the same tasks with the same se
 leaves out the connection's own system prompt and sampling values, so Magnitude and LM Studio
 running the same model are compared on equal terms.
 
+## Aether 2.3 (2026-12-23)
+
+Same kind of machine (Linux VM, Xvfb, no graphics card), `npm run perf`, one run each. Before =
+`main` at 5c71464 (2.2.0-beta.1), after = the 2.3 branch, both built with the same
+`node_modules`. Raw results: `perf-before.json` and `perf-after.json` in the 2.3 report folder.
+
+| Scenario | Memory before → after | Main process | Idle CPU | Tab switch (median) | UI frames/s at rest |
+|---|---|---|---|---|---|
+| 1 tab | 601 → 602 MB | 194 → 196 MB | 1.5 → 1.6% | – | 61 → 61 |
+| 5 tabs | 1001 → 1005 MB | 201 → 201 MB | 2.9 → 2.5% | 19.7 → 18.9 ms | 61 → 61 |
+| 10 tabs | 1503 → 1490 MB | 208 → 207 MB | 3.4 → 3.4% | 19.0 → 19.5 ms | 61 → 61 |
+| 20 tabs | 2459 → 2456 MB | 218 → 217 MB | 4.7 → 4.7% | 20.0 → 19.8 ms | 61 → 61 |
+| 50 tabs | 5434 → 5451 MB | 254 → 250 MB | 8.6 → 9.4% | 21.9 → 21.4 ms | 61 → 61 |
+| 10 tabs + assistant + split | 1485 → 1494 MB | 207 → 207 MB | 3.8 → 4.0% | 19.7 → 20.3 ms | 61 → 61 |
+
+Start-up, three launches: before 608, 392, 377 ms; after 611, 407, 399 ms.
+
+Reading: browsing costs the same as 2.2 within the noise of one run. The 2.3 changes that
+save work happen in situations these scenarios do not cover, and were checked by tests, not
+measured:
+
+- A slider dragged in Studio: changes made while one is on its way to the main process are
+  merged, so fewer saves happen (in the unit test, four quick changes became two saves).
+- Liquid Glass in the HUD: one capture at a time instead of one every 450 ms whatever happened,
+  none while the window is in the background or effects are Low or Off (Lite, Battery Saver).
+- Tabs in a call or a screen share are never put to sleep (protects them; it saves nothing).
+
+Not measured: Windows or macOS, a real graphics card, the HUD on a heavy page, 125–200 % scaling.
+
 ## Limits
 
 - No comparison with Chrome, Edge or other browsers has been run.

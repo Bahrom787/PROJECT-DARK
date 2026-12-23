@@ -77,9 +77,15 @@ export class AiClient {
   private readonly waiting = new Map<string, Queued>();
   private active = 0;
   private readonly recent: AiRequestStats[] = [];
-  private watched: string | null = null;
-  private watchTimer: ReturnType<typeof setTimeout> | null = null;
-  private watchFailures = 0;
+  /**
+   * Who watches which provider (one entry per page that has the assistant open). Before 2.3 there
+   * was one watched provider for the whole browser: a page closing its assistant stopped the
+   * checks for every other page, and two pages on different connections kept replacing each other.
+   */
+  private readonly watchers = new Map<string, string>();
+  /** The newest check started for each provider. */
+  private readonly checkSeq = new Map<string, number>();
+  private readonly watchTimers = new Map<string, { timer: ReturnType<typeof setTimeout> | null; failures: number }>();
 
   constructor(private readonly deps: AiClientDeps) {
     this.now = deps.now ?? Date.now;
@@ -135,12 +141,15 @@ export class AiClient {
   /** Asks the server which models it has. Never reports "online" without an answer. */
   async check(providerId: string): Promise<AiConnectionStatus> {
     const started = this.now();
+    // Checks can overlap (a recheck, the watch timer, a changed address): only the newest one counts.
+    const seq = (this.checkSeq.get(providerId) ?? 0) + 1;
+    this.checkSeq.set(providerId, seq);
     let provider: AiProviderConfig;
     try {
       provider = this.config(providerId);
     } catch (error) {
       const e = error instanceof AiError ? error : classifyNetworkError(error, { kind: 'openai-compatible', name: 'AI', baseUrl: '', t: this.tr().t });
-      return this.setStatus({ providerId, state: 'error', baseUrl: this.deps.provider(providerId)?.baseUrl ?? '', checkedAt: started, models: [], code: e.code, message: e.message });
+      return this.setStatus({ providerId, state: 'error', baseUrl: this.deps.provider(providerId)?.baseUrl ?? '', checkedAt: started, models: [], code: e.code, message: e.message }, seq);
     }
     const ctx = this.ctx(provider);
     const { t } = this.tr();
@@ -181,11 +190,11 @@ export class AiClient {
                   ? t('LM Studio is running but lists no models. Load a model in LM Studio (or run "lms load"), or turn on just-in-time model loading.')
                   : t('{name} is running but lists no models.', { name: provider.name }),
             }),
-      });
+      }, seq);
     } catch (error) {
       const e = error instanceof AiError ? error : classifyNetworkError(error, ctx);
       const state = e.code === 'unauthorized' ? 'unauthorized' : e.code === 'unreachable' || e.code === 'timeout' || e.code === 'not-found-host' ? 'offline' : 'error';
-      return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message });
+      return this.setStatus({ providerId, state, baseUrl: provider.baseUrl, checkedAt: this.now(), models: [], code: e.code, message: e.message }, seq);
     }
   }
 
@@ -215,7 +224,9 @@ export class AiClient {
     }
   }
 
-  private setStatus(status: AiConnectionStatus): AiConnectionStatus {
+  private setStatus(status: AiConnectionStatus, seq?: number): AiConnectionStatus {
+    // An older check that finished after a newer one is not shown (2.3 audit).
+    if (seq !== undefined && seq < (this.checkSeq.get(status.providerId) ?? 0)) return status;
     if (status.state === 'online' || status.state === 'no-models') {
       status.lastOnlineAt = status.checkedAt;
       this.deps.lastOnline?.set(status.providerId, status.checkedAt);
@@ -225,7 +236,7 @@ export class AiClient {
     }
     this.statuses.set(status.providerId, status);
     this.deps.emitStatus(status);
-    if (status.providerId === this.watched) this.scheduleWatch(status);
+    if (this.isWatched(status.providerId)) this.scheduleWatch(status);
     return status;
   }
 
@@ -234,24 +245,49 @@ export class AiClient {
    * failure (so it reconnects when the server comes back) and once a minute while it is up.
    * Any check, including one the user started, resets the schedule.
    */
-  watch(providerId: string | null): void {
-    if (this.watchTimer) clearTimeout(this.watchTimer);
-    this.watchTimer = null;
-    this.watched = providerId;
-    this.watchFailures = 0;
-    if (providerId) void this.check(providerId);
+  watch(providerId: string | null, owner = 'default'): void {
+    const before = this.watchers.get(owner) ?? null;
+    if (providerId) this.watchers.set(owner, providerId);
+    else this.watchers.delete(owner);
+    if (before && before !== providerId && !this.isWatched(before)) this.stopWatching(before);
+    if (!providerId) return;
+    const entry = this.watchTimers.get(providerId);
+    if (entry?.timer) clearTimeout(entry.timer);
+    this.watchTimers.set(providerId, { timer: null, failures: 0 });
+    void this.check(providerId);
+  }
+
+  /** The providers some page watches now. */
+  watchedProviders(): string[] {
+    return [...new Set(this.watchers.values())];
+  }
+
+  private isWatched(providerId: string): boolean {
+    for (const id of this.watchers.values()) if (id === providerId) return true;
+    return false;
+  }
+
+  private stopWatching(providerId: string): void {
+    const entry = this.watchTimers.get(providerId);
+    if (entry?.timer) clearTimeout(entry.timer);
+    this.watchTimers.delete(providerId);
   }
 
   private scheduleWatch(status: AiConnectionStatus): void {
-    if (this.watchTimer) clearTimeout(this.watchTimer);
-    const up = status.state === 'online';
-    this.watchFailures = up ? 0 : this.watchFailures + 1;
-    const delay = up ? ONLINE_RECHECK_MS : RECHECK_DELAYS_MS[Math.min(this.watchFailures, RECHECK_DELAYS_MS.length) - 1]!;
     const providerId = status.providerId;
-    this.watchTimer = setTimeout(() => {
-      if (this.watched === providerId) void this.check(providerId);
+    const entry = this.watchTimers.get(providerId) ?? { timer: null, failures: 0 };
+    if (entry.timer) clearTimeout(entry.timer);
+    const up = status.state === 'online';
+    entry.failures = up ? 0 : entry.failures + 1;
+    const delay = up ? ONLINE_RECHECK_MS : RECHECK_DELAYS_MS[Math.min(entry.failures, RECHECK_DELAYS_MS.length) - 1]!;
+    entry.timer = setTimeout(() => {
+      entry.timer = null;
+      // A connection removed in Settings is not checked again.
+      if (!this.deps.provider(providerId)) return this.stopWatching(providerId);
+      if (this.isWatched(providerId)) void this.check(providerId);
     }, delay);
-    this.watchTimer.unref?.();
+    entry.timer.unref?.();
+    this.watchTimers.set(providerId, entry);
   }
 
   /** Looks for servers on this computer only (loopback addresses). */
@@ -511,7 +547,8 @@ export class AiClient {
   }
 
   dispose(): void {
-    this.watch(null);
+    this.watchers.clear();
+    for (const id of [...this.watchTimers.keys()]) this.stopWatching(id);
     for (const controller of this.controllers.values()) controller.abort();
   }
 }

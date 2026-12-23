@@ -247,3 +247,70 @@ test('the HUD moves, resizes, pins, goes full screen and only uses its own chann
   await hud.getByRole('button', { name: 'Close AI HUD' }).click();
   await expect.poll(() => call<{ visible: boolean }>('hud:state')).toMatchObject({ visible: false });
 });
+
+test('2.3: size buttons, a cut-off drag goes back, and the HUD may only change the AI section', async () => {
+  if (!ctx.app.windows().some((p) => p.url() === pageUrl)) await call('tab:create', { url: pageUrl, activate: true });
+  await tabPage(ctx.app, pageUrl);
+  await call('hud:toggle', false);
+  const hud = await tabPage(ctx.app, 'aether://hud');
+  await expect(hud.getByTestId('ai-hud')).toBeVisible();
+  const size = () => hud.evaluate(() => ({ w: (globalThis as unknown as { innerWidth: number }).innerWidth, h: (globalThis as unknown as { innerHeight: number }).innerHeight }));
+  const hudSettings = () => call<{ hud: { size: string; offsetX: number; offsetY: number; width: number; height: number } }>('settings:get').then((s) => s.hud);
+
+  // The size button: compact (no quick actions), then standard, then expanded.
+  await callOn(hud, 'hud:update', { size: 'standard', width: 380, height: 440 });
+  await hud.getByTestId('hud-size').click();
+  await expect.poll(hudSettings).toMatchObject({ size: 'expanded', width: 600, height: 680 });
+  await hud.getByTestId('hud-size').click();
+  await expect.poll(hudSettings).toMatchObject({ size: 'compact', width: 300, height: 220 });
+  await expect(hud.getByRole('toolbar', { name: 'Quick actions' })).toBeHidden();
+  await hud.getByTestId('hud-size').click();
+  await expect.poll(size).toEqual({ w: 380, h: 440 });
+
+  // A drag cut off before the pointer is let go: the HUD goes back and nothing is saved.
+  const before = await hudSettings();
+  await callOn(hud, 'hud:drag', 'move', 'start', 500, 500);
+  await callOn(hud, 'hud:drag', 'move', 'move', 300, 650);
+  await callOn(hud, 'hud:drag', 'move', 'cancel', 300, 650);
+  await callOn(hud, 'hud:drag', 'move', 'end', 300, 650);
+  expect(await hudSettings()).toMatchObject({ offsetX: before.offsetX, offsetY: before.offsetY });
+  // Resizing by the corner leaves the size buttons.
+  await callOn(hud, 'hud:drag', 'resize', 'start', 100, 100);
+  await callOn(hud, 'hud:drag', 'resize', 'end', 60, 130);
+  await expect.poll(hudSettings).toMatchObject({ size: 'custom' });
+
+  // The HUD may replace the AI section (connections), not any other.
+  const settings = await call<{ privacy: unknown; ai: unknown }>('settings:get');
+  await expect(callOn(hud, 'settings:replaceSection', 'privacy', settings.privacy)).rejects.toThrow(/HUD/);
+  await callOn(hud, 'settings:replaceSection', 'ai', settings.ai);
+
+  await hud.getByRole('button', { name: 'Close AI HUD' }).click();
+  await expect.poll(() => call<{ visible: boolean }>('hud:state')).toMatchObject({ visible: false });
+});
+
+test('2.3: the AI Control Center shows the connection, its models and this computer; routing marks the answer', async () => {
+  await call('tab:create', { url: 'aether://settings/#ai-center', activate: true });
+  const page = await tabPage(ctx.app, 'aether://settings/');
+  await expect(page.getByRole('heading', { name: 'AI Control Center' })).toBeVisible();
+  // The test server is on this computer, so it is checked without a press.
+  const row = page.locator('[data-provider="local"]');
+  await expect(row).toContainText('Test server');
+  await expect(row).toContainText('1 model');
+  await expect(page.getByTestId('aicc-models')).toContainText('slow-model');
+  await expect(page.getByTestId('aicc-ram')).toContainText('free of');
+
+  // Smart Model Routing: a math question goes to the Math mode, and the answer says so.
+  await page.getByRole('switch', { name: 'Smart Model Routing' }).or(page.getByLabel('Smart Model Routing')).first().click();
+  await expect.poll(() => call<{ ai: { smartRouting: boolean } }>('settings:get').then((s) => s.ai.smartRouting)).toBe(true);
+  await call('hud:toggle', true);
+  const hud = await tabPage(ctx.app, 'aether://hud');
+  await hud.getByTestId('hud-input').fill('Solve x^2 - 5x + 6 = 0');
+  const before = received.length;
+  await hud.getByTestId('hud-send').click();
+  await expect.poll(() => received.length).toBe(before + 1);
+  expect(received[before]!.messages[0]!.content).toContain('mathematics teacher');
+  await expect(hud.getByTestId('ai-routed').last()).toContainText('Math');
+  await hud.getByRole('button', { name: 'Stop' }).first().click().catch(() => undefined);
+  await callOn(hud, 'hud:hide');
+  await call('settings:update', { ai: { smartRouting: false } });
+});

@@ -137,8 +137,8 @@ export class AiManager {
     return this.client.lastStatus(providerId) ?? null;
   }
 
-  watch(providerId: string | null): void {
-    this.client.watch(providerId);
+  watch(providerId: string | null, owner?: string): void {
+    this.client.watch(providerId, owner);
   }
 
   detectLocal(): Promise<AiDetectedServer[]> {
@@ -329,48 +329,56 @@ export class AiManager {
     const tasks = BENCHMARK_TASKS.filter((task) => categories.includes(task.category));
     const total = tasks.length * providerIds.length;
     void (async () => {
-      for (const providerId of providerIds) {
-        const provider = this.provider(providerId);
-        if (!provider) continue;
-        const status = this.client.lastStatus(providerId) ?? (await this.client.check(providerId));
-        for (const task of tasks) {
-          if (state.cancelled) break;
-          const base = { taskId: task.id, category: task.category, providerId, providerName: provider.name, model: provider.model };
-          const modelInfo = status.models.find((m) => m.id === provider.model);
-          if (task.image && modelInfo?.vision !== true) {
-            run.results.push({ ...base, correct: null, answer: '', skipped: modelInfo?.vision === false ? 'no-image-input' : 'image-input-unknown' });
+      try {
+        for (const providerId of providerIds) {
+          const provider = this.provider(providerId);
+          if (!provider) continue;
+          const status = this.client.lastStatus(providerId) ?? (await this.client.check(providerId));
+          for (const task of tasks) {
+            if (state.cancelled) break;
+            const base = { taskId: task.id, category: task.category, providerId, providerName: provider.name, model: provider.model };
+            const modelInfo = status.models.find((m) => m.id === provider.model);
+            if (task.image && modelInfo?.vision !== true) {
+              run.results.push({ ...base, correct: null, answer: '', skipped: modelInfo?.vision === false ? 'no-image-input' : 'image-input-unknown' });
+              onProgress(run, run.results.length, total);
+              continue;
+            }
+            const requestId = `bench-${run.id}-${task.id}-${providerId}`.slice(0, 64);
+            state.requestId = requestId;
+            const result = await this.client.complete({
+              requestId,
+              providerId,
+              messages: [
+                { role: 'system', content: BENCHMARK_SYSTEM_PROMPT },
+                { role: 'user', content: task.prompt, ...(task.image ? { images: [task.image] } : {}) },
+              ],
+              params: { ...BENCHMARK_PARAMS, stop: [], stream: null },
+            });
+            state.requestId = null;
+            if (result.cancelled) break;
+            run.results.push({
+              ...base,
+              model: result.stats?.model || provider.model,
+              correct: result.error ? false : checkAnswer(task, result.text),
+              answer: finalAnswer(result.text).slice(0, 300),
+              ...(result.error ? { error: result.error.message.slice(0, 300) } : {}),
+              ...(result.stats ? { stats: result.stats } : {}),
+            });
             onProgress(run, run.results.length, total);
-            continue;
           }
-          const requestId = `bench-${run.id}-${task.id}-${providerId}`.slice(0, 64);
-          state.requestId = requestId;
-          const result = await this.client.complete({
-            requestId,
-            providerId,
-            messages: [
-              { role: 'system', content: BENCHMARK_SYSTEM_PROMPT },
-              { role: 'user', content: task.prompt, ...(task.image ? { images: [task.image] } : {}) },
-            ],
-            params: { ...BENCHMARK_PARAMS, stop: [], stream: null },
-          });
-          state.requestId = null;
-          if (result.cancelled) break;
-          run.results.push({
-            ...base,
-            model: result.stats?.model || provider.model,
-            correct: result.error ? false : checkAnswer(task, result.text),
-            answer: finalAnswer(result.text).slice(0, 300),
-            ...(result.error ? { error: result.error.message.slice(0, 300) } : {}),
-            ...(result.stats ? { stats: result.stats } : {}),
-          });
-          onProgress(run, run.results.length, total);
+          if (state.cancelled) break;
         }
-        if (state.cancelled) break;
+      } catch {
+        // A failure in the middle (a check, saving) ends the run instead of leaving it "running".
+        state.cancelled = true;
       }
       run.finishedAt = Date.now();
       if (state.cancelled) run.cancelled = true;
-      this.db.setJson(BENCHMARKS_KEY, [...this.benchmarks(), run].slice(-BENCHMARK_LIMIT));
-      onProgress(run, run.results.length, total);
+      try {
+        this.db.setJson(BENCHMARKS_KEY, [...this.benchmarks(), run].slice(-BENCHMARK_LIMIT));
+      } finally {
+        onProgress(run, run.results.length, total);
+      }
     })();
     return run.id;
   }

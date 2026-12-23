@@ -10,6 +10,7 @@ import { clockSchema } from './clock';
 import { widgetPanelSchema } from './widget-panel';
 import { quickAccessSchema } from './quick-access';
 import { hudSchema } from './hud';
+import { withRequiredToolbarItems } from './studio';
 
 const hexOrRgba = z.string().min(3).max(64).regex(/^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/);
 
@@ -150,7 +151,11 @@ export const appearanceSchema = z.object({
   tabLayout: z.enum(TAB_LAYOUTS).default('left'),
   windowControls: z.enum(['native', 'left', 'right']).default('native'),
   nativeMaterial: z.enum(['auto', 'mica', 'acrylic', 'vibrancy', 'none']).default('auto'),
-  toolbarItems: z.array(z.enum(TOOLBAR_ITEMS)).default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'hud', 'widgets', 'browsermode', 'mode', 'menu']),
+  // The address bar and the menu always stay (2.3): no change can leave the browser without them.
+  toolbarItems: z
+    .array(z.enum(TOOLBAR_ITEMS))
+    .default(['back', 'forward', 'reload', 'address', 'bookmark', 'reader', 'media', 'split', 'ai', 'hud', 'widgets', 'browsermode', 'mode', 'menu'])
+    .transform((items) => withRequiredToolbarItems(items)),
   pageCornerRadius: z.number().int().min(0).max(24).default(10),
   customThemes: z.array(themeSchema).max(50).default([]),
   /** Aether Contour Engine: outlines, glow and shadows of the interface (src/shared/contours.ts). */
@@ -427,6 +432,8 @@ export const settingsSchema = z.object({
         .default([]),
       /** Mode used for new chats. */
       defaultMode: z.string().max(64).default('general'),
+      /** Aether 2.3: send a message to the mode that fits it when no mode was picked (see shared/ai-routing.ts). */
+      smartRouting: z.boolean().default(false),
       /**
        * Per mode: which connection and model to use, and sampling values that replace the
        * connection's for that mode. Unset fields fall back to the chat's connection.
@@ -442,6 +449,7 @@ export const settingsSchema = z.object({
       maxPageCharacters: 24000,
       customModes: [],
       defaultMode: 'general',
+      smartRouting: false,
       modeSettings: {},
       redactSensitive: true,
     }),

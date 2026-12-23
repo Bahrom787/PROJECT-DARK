@@ -177,6 +177,7 @@ export class PerformanceManager {
         pinned: t.pinned,
         url: t.url,
         keepAwake: Boolean(t.keepAwake),
+        capturing: wc ? this.tabs.capturingFrom(wc.id) : false,
         aiBusy: wc ? busy.has(wc.id) : false,
       };
     });

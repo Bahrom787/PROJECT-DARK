@@ -12,6 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { A11yIssue, MediaAction, MediaInfo, PageInfo, PageMeta, PagePerformance, PaletteColor, VisualDiff } from '@shared/types';
 import { diffBitmaps, type Bitmap } from './visual-diff';
+import { readLimited } from './read-limited';
 import { readerScript, type ExtractResult } from './reader-extract';
 import type { TabManager } from './managers/tab-manager';
 import type { SessionManager } from './managers/session-manager';
@@ -297,7 +298,7 @@ export class PageTools {
       url,
       title: wc.getTitle(),
       security: tab?.security ?? 'internal',
-      certificate: url.startsWith('https://') ? this.sessions.certificateFor(hostOf(url)) : null,
+      certificate: url.startsWith('https://') ? this.sessions.certificateFor(hostOf(url), tab?.profileId ?? 'default') : null,
       cookies: cookies.length,
       zoom: wc.getZoomFactor(),
       timing: meta.timing,
@@ -591,9 +592,10 @@ export class PageTools {
       } else {
         const response = await wc.session.fetch(url, { credentials: 'include' } as RequestInit);
         if (!response.ok || Number(response.headers.get('content-length') ?? 0) > MAX_PDF_BYTES) return null;
-        const buffer = await response.arrayBuffer();
-        if (buffer.byteLength > MAX_PDF_BYTES) return null;
-        bytes = new Uint8Array(buffer);
+        // Read with a running count: a server that sends no length cannot fill the memory.
+        const limited = await readLimited(response, MAX_PDF_BYTES);
+        if (!limited) return null;
+        bytes = limited;
       }
       // PDF.js is about 40 MB of memory once loaded, so it loads with the first PDF, not at start.
       const { pdfText } = await import('./pdf-text');
@@ -603,3 +605,4 @@ export class PageTools {
     }
   }
 }
+

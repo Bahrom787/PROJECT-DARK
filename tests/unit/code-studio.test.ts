@@ -95,3 +95,20 @@ describe('local project folders', () => {
     await expect(projects.save(id, 'index.html', 'x')).rejects.toThrow();
   });
 });
+
+describe('saving through a link (2.3 audit)', () => {
+  it('refuses a save that a symbolic link inside the folder would lead outside it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aether-root-'));
+    const outside = await mkdtemp(join(tmpdir(), 'aether-out-'));
+    await symlink(outside, join(root, 'link'), 'dir');
+    await writeFile(join(root, 'a.ts'), 'x');
+    const { staysInside } = await import('../../src/main/code-projects');
+    expect(await staysInside(root, join(root, 'link', 'x.json'))).toBe(false);
+    expect(await staysInside(root, join(root, 'src', 'new', 'b.ts'))).toBe(true);
+    expect(await staysInside(root, join(root, 'a.ts'))).toBe(true);
+    await symlink(join(outside, 'f.ts'), join(root, 'f.ts'));
+    expect(await staysInside(root, join(root, 'f.ts'))).toBe(false);
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  });
+});

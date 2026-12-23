@@ -127,3 +127,36 @@ test('Quick Access pins a site, switches to its tab, opens it in Split View and 
   await expect(call('settings:replaceSection', 'quickAccess', { ...s.quickAccess, items: [{ id: 'bad', title: 'Bad', url: 'file:///etc/passwd', icon: null, color: null, groupId: null, open: 'tab', workspaceId: null }] })).rejects.toThrow();
   await expect(call('quick:open', 'missing')).rejects.toThrow();
 });
+
+test('2.3 Studio: quick changes are kept, undo and redo walk back a slider drag, a field resets, the menu stays', async () => {
+  await call('settings:reset', 'appearance');
+  await call('tab:create', { url: 'aether://studio/', activate: true });
+  const studio = await tabPage(ctx.app, 'aether://studio');
+  await studio.getByRole('button', { name: 'Colour & glass' }).click();
+  const blur = studio.locator('input[type=range]').nth(1);
+  // A fast drag (many changes in a row) and a type change right after: nothing is lost.
+  for (const v of ['10', '20', '30', '44']) await blur.fill(v);
+  await studio.getByRole('button', { name: 'Background' }).click();
+  await studio.getByRole('button', { name: 'Solid' }).click();
+  await expect.poll(() => call<{ appearance: { blur: number; background: { type: string; value: string } } }>('settings:get').then((s) => [s.appearance.blur, s.appearance.background.type, s.appearance.background.value])).toEqual([44, 'solid', '#101318']);
+
+  // Undo takes back the background, then the whole blur drag in one step; redo brings it back.
+  await studio.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => call<{ appearance: { background: { type: string } } }>('settings:get').then((s) => s.appearance.background.type)).toBe('shader');
+  await studio.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => call<{ appearance: { blur: number } }>('settings:get').then((s) => s.appearance.blur)).not.toBe(44);
+  await studio.getByRole('button', { name: 'Redo' }).click();
+  await expect.poll(() => call<{ appearance: { blur: number } }>('settings:get').then((s) => s.appearance.blur)).toBe(44);
+
+  // The field's own reset puts the default back.
+  await studio.getByRole('button', { name: 'Colour & glass' }).click();
+  await studio.locator('[data-reset="blur"]').click();
+  await expect.poll(() => call<{ appearance: { blur: number } }>('settings:get').then((s) => s.appearance.blur)).not.toBe(44);
+  await expect(studio.locator('[data-reset="blur"]')).toHaveCount(0);
+
+  // Even a change that leaves the menu out keeps it, so Settings stay reachable.
+  await call('settings:update', { appearance: { toolbarItems: ['back'] } });
+  const items = await call<{ appearance: { toolbarItems: string[] } }>('settings:get').then((s) => s.appearance.toolbarItems);
+  expect(items).toEqual(expect.arrayContaining(['address', 'menu']));
+  await call('settings:reset', 'appearance');
+});

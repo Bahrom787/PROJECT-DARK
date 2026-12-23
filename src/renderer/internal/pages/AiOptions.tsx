@@ -2,7 +2,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { BUILT_IN_MODES, allModes } from '@shared/ai-modes';
-import { aiParamsSchema, type AiCustomMode, type AiModeSettings, type AiParams, type AiProviderConfig, type AiProviderKind } from '@shared/settings';
+import { aiParamsSchema, type AiCustomMode, type AiModeSettings, type AiParams, type AiProviderConfig, type AiProviderKind, type Settings } from '@shared/settings';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { useCore } from '@common/store';
@@ -187,6 +187,9 @@ function ModeEditor({ mode, onChange, onRemove }: { mode: AiCustomMode; onChange
   );
 }
 
+/** The AI settings as they are now (with changes still on their way), not as last rendered. */
+const freshAi = () => (useCore.getState().settings as Settings).ai;
+
 export function AiModesSettings() {
   const settings = useCore((s) => s.settings);
   const replace = useCore((s) => s.replaceSection);
@@ -194,7 +197,7 @@ export function AiModesSettings() {
   if (!settings) return null;
   const ai = settings.ai;
   const modeName = (m: { name: string; custom?: boolean }) => (m.custom ? m.name : t(m.name));
-  const setModes = (customModes: AiCustomMode[]) => void replace('ai', { ...ai, customModes });
+  const setModes = (customModes: AiCustomMode[]) => void replace('ai', { ...freshAi(), customModes });
   const preset = (id: string) => {
     const base = BUILT_IN_MODES.find((m) => m.id === id);
     if (!base) return;
@@ -225,7 +228,7 @@ export function AiModesSettings() {
       }
     >
       <Field label={t('Mode for new chats')}>
-        <Select value={ai.defaultMode} options={allModes(ai.customModes).map((m) => ({ value: m.id, label: modeName(m) }))} onChange={(v) => void replace('ai', { ...ai, defaultMode: v })} />
+        <Select value={ai.defaultMode} options={allModes(ai.customModes).map((m) => ({ value: m.id, label: modeName(m) }))} onChange={(v) => void replace('ai', { ...freshAi(), defaultMode: v })} />
       </Field>
       <Field
         label={t('Remove sensitive values before sending')}
@@ -233,7 +236,7 @@ export function AiModesSettings() {
           'Card numbers, API keys and tokens, passwords written as “password: …”, IBANs and private keys in page text and attached files are replaced with placeholders. You always see the result before sending.',
         )}
       >
-        <Toggle checked={ai.redactSensitive} onChange={(v) => void replace('ai', { ...ai, redactSensitive: v })} />
+        <Toggle checked={ai.redactSensitive} onChange={(v) => void replace('ai', { ...freshAi(), redactSensitive: v })} />
       </Field>
       {ai.customModes.map((m) => (
         <ModeEditor
@@ -242,7 +245,7 @@ export function AiModesSettings() {
           onChange={(next) => setModes(ai.customModes.map((x) => (x.id === m.id ? next : x)))}
           onRemove={() => {
             const rest = ai.customModes.filter((x) => x.id !== m.id);
-            void replace('ai', { ...ai, customModes: rest, defaultMode: ai.defaultMode === m.id ? 'general' : ai.defaultMode });
+            void replace('ai', { ...freshAi(), customModes: rest, defaultMode: ai.defaultMode === m.id ? 'general' : ai.defaultMode });
           }}
         />
       ))}
@@ -271,10 +274,10 @@ export function ModeConnectionsSettings() {
   const ai = settings.ai;
   const modes = allModes(ai.customModes);
   const save = (id: string, next: AiModeSettings | null) => {
-    const modeSettings = { ...ai.modeSettings };
+    const modeSettings = { ...freshAi().modeSettings };
     if (next) modeSettings[id] = next;
     else delete modeSettings[id];
-    void replace('ai', { ...ai, modeSettings });
+    void replace('ai', { ...freshAi(), modeSettings });
   };
   return (
     <Section

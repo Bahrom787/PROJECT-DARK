@@ -110,6 +110,8 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   private sleepWaiters = new Map<string, (slept: boolean) => void>();
   /** Set by the controller: whether a page has a download running or paused. */
   downloadsFrom: (webContentsId: number) => boolean = () => false;
+  /** Set by the controller: whether a page was given the camera, microphone or screen (a call). */
+  capturingFrom: (webContentsId: number) => boolean = () => false;
 
   constructor(
     readonly model: BrowserModel,
@@ -662,7 +664,7 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
   }
 
   /** Why a tab cannot sleep now, or null when it can. */
-  sleepBlocker(tabId: string): 'missing' | 'playing' | 'visible' | 'downloading' | 'devtools' | null {
+  sleepBlocker(tabId: string): 'missing' | 'playing' | 'visible' | 'downloading' | 'devtools' | 'call' | null {
     const tab = this.model.getTab(tabId);
     const view = this.views.get(tabId);
     if (!tab || !view || view.webContents.isDestroyed()) return 'missing';
@@ -670,6 +672,7 @@ export class TabManager extends EventEmitter<TabManagerEvents> {
     if (tab.audible || tab.mediaPlaying || wc.isCurrentlyAudible()) return 'playing';
     if (wc.isDevToolsOpened()) return 'devtools';
     if (this.downloadsFrom(wc.id)) return 'downloading';
+    if (this.capturingFrom(wc.id)) return 'call';
     if (this.model.visibleTabIds().includes(tabId)) return 'visible';
     return null;
   }

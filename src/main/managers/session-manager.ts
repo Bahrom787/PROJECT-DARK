@@ -24,6 +24,8 @@ export function cleanUserAgent(ua: string): string {
     .trim();
 }
 
+const MAX_CERTIFICATES = 400;
+
 export class SessionManager {
   private configured = new Map<string, Session>();
   /** Last certificate seen per host, collected while Chromium verifies it (verification is unchanged). */
@@ -72,7 +74,12 @@ export class SessionManager {
     ses.setCertificateVerifyProc((request, callback) => {
       const cert = request.certificate;
       if (cert) {
-        this.certificates.set(request.hostname, {
+        // Per profile, and only the most recent hosts: the map no longer grows for every host of
+        // every page loaded since the start (2.3 audit).
+        const key = `${profileId}|${request.hostname}`;
+        this.certificates.delete(key);
+        if (this.certificates.size >= MAX_CERTIFICATES) this.certificates.delete(this.certificates.keys().next().value!);
+        this.certificates.set(key, {
           subject: cert.subjectName,
           issuer: cert.issuerName,
           validFrom: cert.validStart * 1000,
@@ -94,8 +101,8 @@ export class SessionManager {
     ses.setSpellCheckerEnabled(true);
   }
 
-  certificateFor(hostname: string): CertificateSummary | null {
-    return this.certificates.get(hostname) ?? null;
+  certificateFor(hostname: string, profileId = 'default'): CertificateSummary | null {
+    return this.certificates.get(`${profileId}|${hostname}`) ?? null;
   }
 
   async clearData(profileId: string, what: ('cookies' | 'cache' | 'storage')[]): Promise<void> {

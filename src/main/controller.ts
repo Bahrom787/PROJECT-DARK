@@ -17,7 +17,7 @@ import { COMMAND_IDS, findCommandForInput, matchesAccelerator } from '@shared/co
 import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
-import { hudSelfPatchSchema } from '@shared/hud';
+import { HUD_DRAG_PHASES, hudSelfPatchSchema } from '@shared/hud';
 import { appearanceExportSchema, parseParamsPatch, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
@@ -220,6 +220,7 @@ export class AetherController {
     this.sessions = new SessionManager(this.settings, this.permissions, this.downloads);
     this.tabs = new TabManager(this.model, this.sessions, this.history, this.settings);
     this.tabs.downloadsFrom = (id) => this.downloads.hasActiveDownloadFrom(id);
+    this.tabs.capturingFrom = (id) => this.permissions.captures.has(id);
     this.fullscreen = new FullscreenManager(
       this.settings,
       this.broadcaster,
@@ -416,7 +417,11 @@ export class AetherController {
       this.permissions.cancelForTab(tabId);
       this.previews.delete(tabId);
     });
-    this.tabs.on('navigated', (tabId) => this.previews.delete(tabId));
+    this.tabs.on('navigated', (tabId) => {
+      this.previews.delete(tabId);
+      // A prompt belongs to the page that asked; on another page it would be answered for the wrong site.
+      this.permissions.cancelForTab(tabId);
+    });
     // The page is still on screen at this moment, so the picture is not empty.
     this.tabs.on('hiding', (tabId) => {
       // Eco mode skips the picture taken for the palette's tab previews.
@@ -550,6 +555,21 @@ export class AetherController {
   tabIdOf(contents: WebContents): string | null {
     for (const [id, view] of this.tabs.views) if (view.webContents === contents) return id;
     return null;
+  }
+
+  /** The part of the page right under the HUD, small and ready to blur (Liquid Glass). */
+  private async hudBackdrop(): Promise<string | null> {
+    const tabId = this.targetTab();
+    const hud = this.hud.bounds();
+    const page = tabId ? this.tabs.boundsOf(tabId) : null;
+    if (!tabId || !hud || !page) return null;
+    // The part of the page right under the HUD, in the page's own coordinates.
+    const x = Math.max(0, hud.x - page.x);
+    const y = Math.max(0, hud.y - page.y);
+    const width = Math.min(hud.width, page.width - x);
+    const height = Math.min(hud.height, page.height - y);
+    if (width <= 0 || height <= 0) return null;
+    return this.tools.backdrop(tabId, { x, y, width, height }).catch(() => null);
   }
 
   private targetTab(): string | null {
@@ -1160,6 +1180,8 @@ export class AetherController {
     });
     router.handle('settings:replaceSection', (sender, key, value) => {
       if (!(key in settingsSchema.shape)) throw new Error('Unknown settings section');
+      // The HUD shows model output over any page; it only ever changes the AI connections.
+      if (sender.kind === 'hud' && key !== 'ai') throw new Error(this.tr().t('Not allowed from the HUD'));
       checkRendererSectionReplace(this.settings.get(), key, value, { allowDownloadFolder: sender.kind === 'ui' });
       return this.settings.replaceSection(key, value);
     });
@@ -1688,7 +1710,7 @@ export class AetherController {
       this.settings.replaceSection('hud', { ...this.settings.get().hud, ...parsed.data });
     });
     router.handle('hud:drag', (_s, kind, phase, x, y) =>
-      this.hud.dragTo(oneOf(kind, ['move', 'resize'] as const), oneOf(phase, ['start', 'move', 'end'] as const), num(x, -100_000, 100_000), num(y, -100_000, 100_000)),
+      this.hud.dragTo(oneOf(kind, ['move', 'resize'] as const), oneOf(phase, HUD_DRAG_PHASES), num(x, -100_000, 100_000), num(y, -100_000, 100_000)),
     );
     router.handle('hud:fullscreen', (_s, on) => this.hud.setFullscreen(bool(on)));
     router.handle('hud:focusPage', () => {
@@ -1720,20 +1742,23 @@ export class AetherController {
       if (width < 8 || height < 8) return null;
       return this.tools.captureRegion(tabId, { x, y, width, height });
     });
-    router.handle('hud:backdrop', async () => {
-      const tabId = this.targetTab();
-      const hud = this.hud.bounds();
-      const page = tabId ? this.tabs.boundsOf(tabId) : null;
-      if (!tabId || !hud || !page) return null;
-      // The part of the page right under the HUD, in the page's own coordinates.
-      const x = Math.max(0, hud.x - page.x);
-      const y = Math.max(0, hud.y - page.y);
-      const width = Math.min(hud.width, page.width - x);
-      const height = Math.min(hud.height, page.height - y);
-      if (width <= 0 || height <= 0) return null;
-      return this.tools.backdrop(tabId, { x, y, width, height }).catch(() => null);
+    // One capture at a time even if a page asks again before the last one is back.
+    let backdropInFlight: Promise<string | null> | null = null;
+    router.handle('hud:backdrop', () => {
+      if (backdropInFlight) return backdropInFlight;
+      backdropInFlight = this.hudBackdrop().finally(() => (backdropInFlight = null));
+      return backdropInFlight;
     });
     router.handle('hud:take', () => this.hud.take());
+    router.handle('hud:export', async (_s, markdown, suggested) => {
+      const text = str(markdown, 2_000_000);
+      const name = `${str(suggested, 120).replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 80) || 'aether-chat'}.md`;
+      const { t } = this.tr();
+      const result = await dialog.showSaveDialog(this.window ?? undefined!, { title: t('Export the conversation'), defaultPath: name, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(result.filePath, text, 'utf8');
+      return true;
+    });
     router.handle('hud:interacted', () => this.hud.interacted());
     router.handle('ai:history', () => this.ai.history());
     router.handle('ai:clearHistory', () => this.ai.clearHistory());
@@ -1898,14 +1923,34 @@ export class AetherController {
       }
     });
     router.handle('page:ownTab', (sender) => (sender.kind === 'internal' ? this.tabIdOf(sender.contents) : null));
-    router.handle('ai:pageContent', async (_s, id) => {
-      const result = await this.tools.pageText(tab(id), this.settings.get().ai.maxPageCharacters);
+    router.handle('ai:pageContent', async (sender, id) => {
+      const target = tab(id);
+      // An internal page reads only tabs of its own profile (a work profile's mail stays there).
+      if (sender.kind === 'internal') {
+        const own = this.model.getTab(this.tabIdOf(sender.contents) ?? '');
+        const other = this.model.getTab(target);
+        if (!own || !other || own.profileId !== other.profileId) throw new Error(this.tr().t('That tab belongs to another profile.'));
+      }
+      const result = await this.tools.pageText(target, this.settings.get().ai.maxPageCharacters);
       return { title: result.title, url: result.url, text: result.text, truncated: result.truncated };
     });
     router.handle('ai:encryptionAvailable', () => this.ai.encryptionAvailable());
     router.handle('ai:check', (_s, id) => this.ai.check(str(id, 64)));
     router.handle('ai:status', (_s, id) => this.ai.status(str(id, 64)));
-    router.handle('ai:watch', (_s, id) => this.ai.watch(id === null ? null : str(id, 64)));
+    // Each page watches its own connection; a page that closes stops only its own checks.
+    const watching = new Set<number>();
+    router.handle('ai:watch', (sender, id) => {
+      const contents = sender.contents;
+      const owner = `wc-${contents.id}`;
+      if (!watching.has(contents.id)) {
+        watching.add(contents.id);
+        contents.once('destroyed', () => {
+          watching.delete(contents.id);
+          this.ai.watch(null, owner);
+        });
+      }
+      this.ai.watch(id === null ? null : str(id, 64), owner);
+    });
     router.handle('ai:detectLocal', () => this.ai.detectLocal());
     router.handle('ai:metrics', () => this.ai.metrics());
 

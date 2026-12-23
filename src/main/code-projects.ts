@@ -5,7 +5,7 @@
  * them, and only when the page asks for one file at a time after showing the change; the
  * previous content is returned so the change can be undone. The model never touches files.
  */
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { safeJoin } from './protocol';
@@ -78,6 +78,8 @@ export class CodeProjects {
     if (!CODE_EXTENSIONS.has(extname(path).toLowerCase()) || /(^|\/)\.env/.test(path)) throw new Error('This kind of file cannot be saved from AI Studio.');
     const target = safeJoin(root, `/${path}`);
     if (!target) throw new Error('The path is outside the project folder.');
+    // The path is checked as text above; a symbolic link inside the folder could still lead out.
+    if (!(await staysInside(root, target))) throw new Error('The path is outside the project folder.');
     const previous = await readFile(target, 'utf8').catch(() => null);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content, 'utf8');
@@ -87,4 +89,27 @@ export class CodeProjects {
   forget(projectId: string): void {
     this.roots.delete(projectId);
   }
+}
+
+/**
+ * True when the file and every folder on the way to it are really inside the root, after links
+ * are followed (2.3 audit: a link in the project to another folder let a save write there).
+ * The file itself may not be a link.
+ */
+export async function staysInside(root: string, target: string): Promise<boolean> {
+  const realRoot = await realpath(root).catch(() => null);
+  if (!realRoot) return false;
+  const info = await lstat(target).catch(() => null);
+  if (info?.isSymbolicLink()) return false;
+  // The deepest part of the path that exists already decides where the new folders go.
+  let existing = info ? target : dirname(target);
+  while (!(await stat(existing).catch(() => null))) {
+    const up = dirname(existing);
+    if (up === existing) return false;
+    existing = up;
+  }
+  const real = await realpath(existing).catch(() => null);
+  if (!real) return false;
+  const rel = relative(realRoot, real);
+  return rel === '' || (!rel.startsWith('..') && !rel.startsWith(sep) && !/^[a-zA-Z]:/.test(rel));
 }

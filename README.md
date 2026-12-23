@@ -27,17 +27,21 @@ work, and sync between your computers through a folder you already share.
 
 ## Status
 
-Version 2.1.0, not released yet. What has been verified, and how:
+Version 2.3.0-beta.1, not released yet (what is new: [CHANGELOG.md](CHANGELOG.md), in Russian
+with how to use it: [docs/WHATS_NEW_2.3.ru.md](docs/WHATS_NEW_2.3.ru.md)). What has been
+verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
 | --- | --- | --- |
-| Typecheck, ESLint, unit tests (Vitest) | Passing: 385 tests in 40 files | CI runs the unit tests on Windows and macOS too; not run for 2.0 (CI is started only by the maintainer) |
-| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 74 tests; on a loaded machine a test can time out now and then | Not run |
-| AI features (providers, Magnitude, modes, benchmark, Math Tutor, AI Studio) | Tested against stand-in servers (Mock API) that speak each provider's protocol | **No real model was run.** Steps to check with your own LM Studio and Magnitude are in [docs/AI_SETUP.md](docs/AI_SETUP.md#checking-with-your-own-models) |
-| Sync between computers | Two simulated computers on a real folder (unit tests); the refusal without a system keyring in the app | Not run on real computers; steps in [docs/SYNC.md](docs/SYNC.md#checking-it-on-your-computers) |
-| Packaged app starts (`electron-builder --dir`), Electron fuses checked | Yes, for 2.0 (run as a normal user: Electron refuses to start as root without turning off the sandbox, which Aether never does) | Not run on a real machine |
-| NSIS / portable EXE (x64, ARM64), DMG (x64, ARM64, Universal) | — | Built in GitHub Actions for an earlier version (2026-12-16), unsigned; not built for 2.0 or 2.1. The 2.1 portable profile folder is covered by unit tests only |
+| Typecheck, ESLint, unit tests (Vitest) | Passing: 448 tests in 45 files | CI runs the unit tests on Windows and macOS for every pull request |
+| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 80 tests; on a loaded machine a test can time out now and then | Not run |
+| AI features (providers, Magnitude, HUD, AI Control Center, routing, benchmark) | Tested against stand-in servers that speak each provider's protocol | The Magnitude integration of 2.1 was checked by the maintainer on a Windows PC with a real model; the 2.3 additions were not |
+| Several monitors, display scaling 125–200 % | Not available here | Not run |
+| Packaged app (`electron-builder --dir`), Electron fuses | Checked for 2.0 | Installers are built in GitHub Actions into an unpublished draft release; unsigned; not tried on real machines for 2.3 |
 | Code signing, notarisation, update feed | Not configured on purpose | Needs certificates and a feed from the maintainers |
+
+The 2.3 audit (fixed problems and their tests) is in [docs/AUDIT_2.3.md](docs/AUDIT_2.3.md);
+before/after measurements in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#aether-23-2026-12-23).
 
 Electron 45.8 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
 later. Aether does not pin an older, unsupported Electron to reach older systems. Details are

@@ -18,6 +18,8 @@ export interface ChatMessage {
   note?: string;
   stats?: AiRequestStats;
   model?: string;
+  /** Aether 2.3: the mode Smart Model Routing chose for this answer. */
+  routed?: string;
   createdAt: number;
 }
 
