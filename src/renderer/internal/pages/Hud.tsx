@@ -206,7 +206,11 @@ export default function Hud() {
 
   // Liquid Glass: a small, blurred picture of the page right under the HUD, a few times a second.
   const look = hud ? hudLook(hud) : null;
-  const wantsBackdrop = !!look && look.blur > 0 && state.visible && !state.fullscreen && !picking && !effects.reducedMotion;
+  // Performance Engine 2.0: no captures when effects are Low or Off (Lite, Battery Saver), or
+  // while the browser window is in the background; the plain tinted glass is shown then.
+  const windowFocused = useCore((s) => s.snapshot?.window.isFocused ?? true);
+  const wantsBackdrop =
+    !!look && look.blur > 0 && state.visible && !state.fullscreen && !picking && !effects.reducedMotion && (effects.quality === 'high' || effects.quality === 'medium') && windowFocused;
   useEffect(() => {
     if (!wantsBackdrop) {
       setBackdrop(null);
