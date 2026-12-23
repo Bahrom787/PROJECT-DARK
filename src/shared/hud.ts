@@ -188,3 +188,113 @@ export function normalizeRegion(a: { x: number; y: number }, b: { x: number; y: 
   const rect = { x: Math.round(x1), y: Math.round(y1), width: Math.round(x2 - x1), height: Math.round(y2 - y1) };
   return rect.width >= 8 && rect.height >= 8 ? rect : null;
 }
+
+/** Pause between two Liquid Glass captures of the page under the HUD. */
+export const HUD_BACKDROP_INTERVAL_MS = 450;
+
+/**
+ * Captures the page under the HUD one at a time (Aether 2.3). Before, a timer asked for a new
+ * capture every 450 ms whether or not the last one had come back: on a slow page captures piled
+ * up, and an older picture could arrive after a newer one and replace it. Here the next capture
+ * is asked for only after the last one arrived, and nothing is shown after stop().
+ */
+export function backdropLoop(
+  capture: () => Promise<string | null>,
+  show: (url: string | null) => void,
+  intervalMs: number,
+  timers: { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void } = {
+    set: (fn, ms) => setTimeout(fn, ms),
+    clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  },
+): { stop: () => void; inFlight: () => boolean } {
+  let stopped = false;
+  let busy = false;
+  let timer: unknown = null;
+  const tick = () => {
+    timer = null;
+    if (stopped || busy) return;
+    busy = true;
+    capture()
+      .then(
+        (url) => {
+          if (!stopped) show(url);
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        busy = false;
+        if (!stopped) timer = timers.set(tick, intervalMs);
+      });
+  };
+  tick();
+  return {
+    stop: () => {
+      stopped = true;
+      if (timer !== null) timers.clear(timer);
+      timer = null;
+    },
+    inFlight: () => busy,
+  };
+}
+
+/** Phases of moving or resizing the HUD by its handles; cancel drops a move that was cut off. */
+export const HUD_DRAG_PHASES = ['start', 'move', 'end', 'cancel'] as const;
+export type HudDragPhase = (typeof HUD_DRAG_PHASES)[number];
+
+type HudPlace = Pick<HudSettings, 'anchor' | 'offsetX' | 'offsetY' | 'width' | 'height'>;
+
+/**
+ * One move or resize of the HUD by its handles, as the main process sees it (Aether 2.3).
+ * While the pointer moves, the place is only "live"; it is saved once, when the pointer is let go
+ * on the HUD. A drag that is cut off (the pointer is lost, the HUD hides or goes full screen, a
+ * second drag starts) is dropped: the HUD goes back to its saved place, and the temporary place
+ * is neither kept on screen nor saved. Before, the temporary place stayed on screen after such a
+ * cut, and the next save could write it.
+ */
+export class HudDragSession {
+  private drag: { kind: 'move' | 'resize'; x: number; y: number; area: Rect; start: HudPlace } | null = null;
+  private current: Partial<HudSettings> | null = null;
+
+  /** The place and size while dragging, before they are saved. */
+  get live(): Partial<HudSettings> | null {
+    return this.current;
+  }
+
+  get active(): boolean {
+    return this.drag !== null;
+  }
+
+  /**
+   * Handles one pointer event. Returns what to save when the drag ended normally, or null.
+   * `area` and `settings` are read only at the start.
+   */
+  step(kind: 'move' | 'resize', phase: HudDragPhase, x: number, y: number, area: Rect | null, settings: HudPlace, fullscreen: boolean): Partial<HudSettings> | null {
+    if (phase === 'start') {
+      this.cancel();
+      if (!area || !(area.width > 0 && area.height > 0) || fullscreen) return null;
+      const bounds = hudBounds(area, settings, false);
+      this.drag = { kind, x, y, area, start: { anchor: settings.anchor, offsetX: settings.offsetX, offsetY: settings.offsetY, width: bounds.width, height: bounds.height } };
+      return null;
+    }
+    const drag = this.drag;
+    if (!drag || drag.kind !== kind) return null;
+    if (phase === 'cancel') {
+      this.cancel();
+      return null;
+    }
+    const dx = x - drag.x;
+    const dy = y - drag.y;
+    this.current = kind === 'move' ? draggedOffsets(drag.start, dx, dy, drag.area, { width: drag.start.width, height: drag.start.height }) : resizedSize(drag.start, dx, dy, drag.area);
+    if (phase !== 'end') return null;
+    const patch = this.current;
+    this.drag = null;
+    this.current = null;
+    return patch;
+  }
+
+  /** Drops a drag in progress and its temporary place. */
+  cancel(): void {
+    this.drag = null;
+    this.current = null;
+  }
+}

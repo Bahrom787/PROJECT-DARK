@@ -11,7 +11,7 @@
  * streaming and is there when it comes back.
  */
 import { type BrowserWindow, type Input, type WebContents, WebContentsView, session } from 'electron';
-import { draggedOffsets, hudBounds, hudLook, resizedSize, type HudSettings } from '@shared/hud';
+import { HudDragSession, hudBounds, hudLook, type HudDragPhase, type HudSettings } from '@shared/hud';
 import type { HudRequest, HudState } from '@shared/ipc';
 import type { Rect } from '@shared/types';
 import { HUD_URL } from '@shared/url';
@@ -32,14 +32,6 @@ export interface AiHudDeps {
   changed: (state: HudState) => void;
 }
 
-interface Drag {
-  kind: 'move' | 'resize';
-  x: number;
-  y: number;
-  start: Pick<HudSettings, 'anchor' | 'offsetX' | 'offsetY' | 'width' | 'height'>;
-  area: Rect;
-}
-
 function validRect(r: Rect | null): r is Rect {
   return !!r && [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
 }
@@ -50,9 +42,8 @@ export class AiHud {
   private fullscreen = false;
   /** True while a surface of the browser UI (the palette, a menu) covers the page area. */
   private covered = false;
-  private drag: Drag | null = null;
-  /** Size and place while dragging, before they are saved. */
-  private live: Partial<HudSettings> | null = null;
+  /** A move or resize in progress; its temporary place is never saved unless it ends normally. */
+  private readonly drag = new HudDragSession();
   private pending: HudRequest | null = null;
   private ready = false;
   /** The HUD may have the keyboard: the user clicked it or used its shortcut. */
@@ -97,7 +88,7 @@ export class AiHud {
     const hadFocus = this.hasFocus();
     this.visible = false;
     this.fullscreen = false;
-    this.drag = null;
+    this.drag.cancel();
     this.focusAllowed = false;
     this.apply();
     // A hidden view would keep the keyboard; give it back to the page the user is on.
@@ -133,6 +124,7 @@ export class AiHud {
   }
 
   setFullscreen(on: boolean): void {
+    this.drag.cancel();
     this.fullscreen = on;
     this.apply();
     this.announce();
@@ -155,40 +147,24 @@ export class AiHud {
   }
 
   /** The HUD's own handles: moving by the header, resizing by the corner. */
-  dragTo(kind: 'move' | 'resize', phase: 'start' | 'move' | 'end', x: number, y: number): void {
+  dragTo(kind: 'move' | 'resize', phase: HudDragPhase, x: number, y: number): void {
     const area = this.deps.pageArea();
-    if (phase === 'start') {
-      if (!validRect(area) || this.fullscreen) return;
-      const s = this.deps.settings();
-      const bounds = hudBounds(area, s, false);
-      this.drag = { kind, x, y, area, start: { anchor: s.anchor, offsetX: s.offsetX, offsetY: s.offsetY, width: bounds.width, height: bounds.height } };
-      return;
-    }
-    const drag = this.drag;
-    if (!drag || drag.kind !== kind) return;
-    const dx = x - drag.x;
-    const dy = y - drag.y;
-    this.live =
-      kind === 'move'
-        ? draggedOffsets(drag.start, dx, dy, drag.area, { width: drag.start.width, height: drag.start.height })
-        : resizedSize(drag.start, dx, dy, drag.area);
-    this.apply();
-    if (phase === 'end') {
-      const patch = this.live;
-      this.drag = null;
-      this.live = null;
-      if (patch) this.deps.save(patch);
-    }
+    const wasActive = this.drag.active;
+    const save = this.drag.step(kind, phase, x, y, validRect(area) ? area : null, this.deps.settings(), this.fullscreen);
+    // A new start drops an unfinished drag; the HUD then goes back to its saved place.
+    if (wasActive) this.apply();
+    if (save) this.deps.save(save);
   }
 
   /** Where the HUD is now, in window pixels, or null when it is not on screen. */
   bounds(): Rect | null {
     const area = this.deps.pageArea();
     if (!this.visible || !validRect(area)) return null;
-    return hudBounds(area, { ...this.deps.settings(), ...(this.live ?? {}) }, this.fullscreen);
+    return hudBounds(area, { ...this.deps.settings(), ...(this.drag.live ?? {}) }, this.fullscreen);
   }
 
   destroy(): void {
+    this.drag.cancel();
     const view = this.view;
     this.view = null;
     this.ready = false;

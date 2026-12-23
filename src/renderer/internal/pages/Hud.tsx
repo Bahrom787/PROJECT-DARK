@@ -28,11 +28,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { formatStats, listedEfforts, splitThinking, type ReasoningEffort } from '@shared/ai';
+import { formatStats, splitThinking, type ReasoningEffort } from '@shared/ai';
+import { modelCapabilities } from '@shared/ai-capabilities';
 import { describeRedactions, prepareContext, wrapUntrusted } from '@shared/ai-context';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_CHARS, isAllowedImageDataUrl } from '@shared/ai-images';
 import { findMode, resolveModeRequest } from '@shared/ai-modes';
-import { HUD_ACTIONS, HUD_SHORT_PROMPT, findHudAction, hudLook, normalizeRegion, translationTarget, type HudAction, type HudSettings, type HudTemplate } from '@shared/hud';
+import { HUD_ACTIONS, HUD_BACKDROP_INTERVAL_MS, HUD_SHORT_PROMPT, backdropLoop, findHudAction, hudLook, normalizeRegion, translationTarget, type HudAction, type HudSettings, type HudTemplate } from '@shared/hud';
 import { msg } from '@shared/i18n';
 import type { HudPageContext, HudState, InvokeMap } from '@shared/ipc';
 import { networkOfUrl } from '@shared/network';
@@ -45,7 +46,7 @@ import { applyAppearance } from '@common/theme';
 import { useEffects } from '@common/effects';
 import { CopyButton } from '@common/chat/CopyButton';
 import { useChat, type ContextItem } from '@common/chat/useChat';
-import { cleanError, useConnection } from '@common/chat/useConnection';
+import { cleanError, useConnection, useTargetStatus } from '@common/chat/useConnection';
 
 const Markdown = lazy(() => import('@common/chat/Markdown').then((m) => ({ default: m.Markdown })));
 
@@ -149,9 +150,9 @@ export default function Hud() {
   const targetProvider = target ? (providers.find((p) => p.id === target.providerId) ?? provider) : provider;
   const targetModelId = target?.model || targetProvider?.model || '';
   const remote = targetProvider ? networkOfUrl(targetProvider.baseUrl) !== 'this-device' : false;
-  const modelInfo = targetProvider?.id === provider?.id ? status?.models.find((m) => m.id === targetModelId) : undefined;
-  const efforts = listedEfforts(modelInfo);
-  const vision = modelInfo?.vision;
+  // What the model the request really goes to can do, even when a mode sends to another connection.
+  const targetStatus = useTargetStatus(connection, targetProvider);
+  const { efforts, vision } = modelCapabilities(targetStatus, targetModelId);
 
   // Work from the browser: a context menu action or a chat moved here from elsewhere.
   const takeRef = useRef<() => Promise<void>>(async () => undefined);
@@ -196,18 +197,14 @@ export default function Hud() {
       setBackdrop(null);
       return;
     }
-    let stopped = false;
-    const tick = () =>
-      void call('hud:backdrop').then(
-        (url) => !stopped && setBackdrop(url),
-        () => undefined,
-      );
-    tick();
-    const timer = setInterval(tick, 450);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
+    // One capture at a time: the next one is asked for only after the last one came back, so a
+    // slow page never piles up captures, and a late picture never replaces a newer one.
+    const loop = backdropLoop(
+      () => call('hud:backdrop'),
+      (url) => setBackdrop(url),
+      HUD_BACKDROP_INTERVAL_MS,
+    );
+    return loop.stop;
   }, [wantsBackdrop]);
 
   if (!settings || !hud || !look) return null;
@@ -357,14 +354,25 @@ export default function Hud() {
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     void call('hud:drag', kind, 'start', e.screenX, e.screenY);
+    let done = false;
     const move = (ev: PointerEvent) => void call('hud:drag', kind, 'move', ev.screenX, ev.screenY);
-    const up = (ev: PointerEvent) => {
-      void call('hud:drag', kind, 'end', ev.screenX, ev.screenY);
+    const finish = (phase: 'end' | 'cancel') => (ev: PointerEvent) => {
+      if (done) return;
+      done = true;
+      // Let go on the HUD: the new place is saved. Cut off (the pointer was lost, the window lost
+      // focus, a touch was cancelled): the HUD goes back to where it was.
+      void call('hud:drag', kind, phase, ev.screenX, ev.screenY);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', cancel);
+      el.removeEventListener('lostpointercapture', cancel);
     };
+    const up = finish('end');
+    const cancel = finish('cancel');
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('lostpointercapture', cancel);
   };
 
   const handOff = (where: 'sidebar' | 'page') => void call('ai:handoff', chat.handOff(where)).catch((e: unknown) => setError(cleanError(e)));

@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'rea
 import { formatStats, isPaidService, modelLabel, splitThinking } from '@shared/ai';
 import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, describeRedactions, isTextFile, prepareContext, wrapUntrusted, type Redaction } from '@shared/ai-context';
 import { allModes, findMode, resolveModeRequest } from '@shared/ai-modes';
+import { modelCapabilities } from '@shared/ai-capabilities';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_CHARS, isAllowedImageDataUrl } from '@shared/ai-images';
 import type { ChatMessage } from '@shared/ai-chat';
 import { networkOfUrl } from '@shared/network';
@@ -23,7 +24,7 @@ import { CopyButton } from './CopyButton';
 // The Markdown renderer (formulas, code highlighting) is large, so it loads with the first answer.
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })));
 import type { ChatState, ContextItem } from './useChat';
-import { cleanError, type Connection } from './useConnection';
+import { cleanError, useTargetStatus, type Connection } from './useConnection';
 import { formatNumber } from '@shared/i18n/format';
 
 /** A page or file the user is about to send, with what was removed from it. */
@@ -351,18 +352,20 @@ export function ChatView({ chat, connection, pageTabs, onEditConnection, prefill
     setConsent(false);
   }, [chat.chatId]);
 
+  // The mode may send to its own connection and model (Settings → AI assistant → Modes).
+  const mode = findMode(chat.mode, settings?.ai.customModes);
+  const target = provider && settings ? resolveModeRequest(mode, provider.id, settings.ai.providers, settings.ai.modeSettings[mode.id]) : null;
+  const targetProvider = target ? (settings?.ai.providers.find((p) => p.id === target.providerId) ?? provider) : provider;
+  const targetStatus = useTargetStatus(connection, targetProvider);
+
   if (!settings) return null;
   const redact = settings.ai.redactSensitive;
   const modes = allModes(settings.ai.customModes);
-  const mode = findMode(chat.mode, settings.ai.customModes);
-  // The mode may send to its own connection and model (Settings → AI assistant → Modes).
-  const target = provider ? resolveModeRequest(mode, provider.id, settings.ai.providers, settings.ai.modeSettings[mode.id]) : null;
-  const targetProvider = target ? (settings.ai.providers.find((p) => p.id === target.providerId) ?? provider) : provider;
   const targetModel = target?.model || targetProvider?.model || '';
   const modeRedirects = !!provider && !!targetProvider && (targetProvider.id !== provider.id || targetModel !== provider.model);
   const remote = targetProvider ? networkOfUrl(targetProvider.baseUrl) !== 'this-device' : false;
   // Only a model the server says takes no images gets a warning; unknown models get none.
-  const knownNoImages = targetProvider?.id === provider?.id && connection.status?.models.find((x) => x.id === targetModel)?.vision === false;
+  const knownNoImages = modelCapabilities(targetStatus, targetModel).vision === false;
   const lastAnswerId = [...chat.messages].reverse().find((m) => m.role === 'assistant')?.id;
 
   const attachSelection = (text: string, tabId: string | null, label?: string) => {

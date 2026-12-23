@@ -5,11 +5,12 @@
  * fullscreen, pointer lock) that the user can always leave with Esc.
  */
 import { randomUUID } from 'node:crypto';
-import { desktopCapturer, type Session, type WebContents } from 'electron';
+import { desktopCapturer, webContents as allWebContents, type Session, type WebContents } from 'electron';
 import type { PermissionPrompt } from '@shared/types';
 import { originOf } from '@shared/url';
 import type { Broadcaster } from '../broadcaster';
 import type { PermissionStore } from './permission-store';
+import { CaptureTracker } from './capture-tracker';
 
 const AUTO_ALLOW = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'keyboardLock']);
 const ASKABLE = new Set([
@@ -55,6 +56,9 @@ interface Pending {
 
 export class PermissionManager {
   private pending = new Map<string, Pending>();
+  /** Pages given the camera, microphone or screen: they count as in a call (no tab sleep). */
+  readonly captures = new CaptureTracker();
+  private readonly trackedContents = new Set<number>();
 
   constructor(
     private readonly store: PermissionStore,
@@ -73,7 +77,10 @@ export class PermissionManager {
     session.setPermissionRequestHandler((contents, permission, callback, details) => {
       const requestingUrl = (details as { requestingUrl?: string }).requestingUrl ?? contents?.getURL() ?? '';
       const mediaTypes = ((details as { mediaTypes?: string[] }).mediaTypes ?? []).filter(Boolean);
-      void this.decide(profileId, contents, permission, requestingUrl, mediaTypes, (details as { externalURL?: string }).externalURL).then(callback);
+      void this.decide(profileId, contents, permission, requestingUrl, mediaTypes, (details as { externalURL?: string }).externalURL).then((granted) => {
+        if (granted && permission === 'media' && contents) this.noteCapture(contents, mediaTypes.length ? mediaTypes.join('+') : 'media');
+        callback(granted);
+      });
     });
 
     session.setPermissionCheckHandler((_contents, permission, requestingOrigin, _details) => {
@@ -95,8 +102,10 @@ export class PermissionManager {
       (request, callback) => {
         const contents = request.frame ? (request.frame as unknown as { top?: { url?: string } }) : null;
         const url = request.securityOrigin || contents?.top?.url || '';
-        void this.decide(profileId, null, 'display-capture', url, ['screen']).then(async (granted) => {
+        const owner = contentsOfFrame(request.frame);
+        void this.decide(profileId, owner, 'display-capture', url, ['screen']).then(async (granted) => {
           if (!granted) return callback({});
+          if (owner) this.noteCapture(owner, 'screen');
           const sources = await desktopCapturer.getSources({ types: ['screen'] });
           const first = sources[0];
           callback(first ? { video: first } : {});
@@ -104,6 +113,22 @@ export class PermissionManager {
       },
       { useSystemPicker: true },
     );
+  }
+
+  /** Remembers that a page was given a capture device until it loads another page or closes. */
+  private noteCapture(contents: WebContents, kind: string): void {
+    if (contents.isDestroyed()) return;
+    this.captures.granted(contents.id, kind);
+    if (this.trackedContents.has(contents.id)) return;
+    this.trackedContents.add(contents.id);
+    const id = contents.id;
+    contents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) this.captures.reset(id);
+    });
+    contents.once('destroyed', () => {
+      this.captures.reset(id);
+      this.trackedContents.delete(id);
+    });
   }
 
   /**
@@ -178,6 +203,16 @@ export class PermissionManager {
 
   pendingPrompts(): PermissionPrompt[] {
     return [...this.pending.values()].map((p) => p.prompt);
+  }
+}
+
+/** The tab (WebContents) a frame belongs to, for screen-share requests. */
+function contentsOfFrame(frame: Electron.WebFrameMain | null | undefined): WebContents | null {
+  if (!frame) return null;
+  try {
+    return allWebContents.fromFrame(frame) ?? null;
+  } catch {
+    return null;
   }
 }
 

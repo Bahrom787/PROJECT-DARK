@@ -18,7 +18,6 @@ import {
 } from '@shared/contours';
 import type { Settings } from '@shared/settings';
 import { BROWSER_MODE_INFO } from '@shared/browser-modes';
-import { call } from '@common/api';
 import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { ColorInput, Field, Section, Slider, Toggle } from '@common/ui';
@@ -41,7 +40,8 @@ export function ContoursTab() {
   const { t } = useT();
   const [scope, setScope] = useState<Scope>('all');
   const contours = settings.appearance.contours;
-  const save = (next: Contours) => void call('settings:replaceSection', 'appearance', { ...settings.appearance, contours: next });
+  // Only the contours change; the rest of the appearance is left as it is at that moment.
+  const save = (next: Contours) => void useCore.getState().replaceSection('appearance', { ...(useCore.getState().settings as Settings).appearance, contours: next });
   const resolved = resolveContourStyles(contours);
   const base = presetBaseStyle(contours.preset, contours.all);
   const style: ContourStyle = scope === 'all' ? base : (resolved[scope] ?? { ...base, ...(contours.elements[scope] ?? {}) } as ContourStyle);

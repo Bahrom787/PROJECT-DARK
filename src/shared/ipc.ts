@@ -312,7 +312,7 @@ export interface InvokeMap {
   /** The HUD changes its own pin, effort, short answers, place or size. */
   'hud:update': (patch: Partial<Pick<HudSettings, 'pinned' | 'shortAnswers' | 'reasoningEffort' | 'offsetX' | 'offsetY' | 'width' | 'height'>>) => void;
   /** Moving or resizing by the HUD's own handles, in screen pixels. */
-  'hud:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end', screenX: number, screenY: number) => void;
+  'hud:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end' | 'cancel', screenX: number, screenY: number) => void;
   'hud:fullscreen': (on: boolean) => void;
   /** Gives the keyboard back to the page under the HUD. */
   'hud:focusPage': () => void;

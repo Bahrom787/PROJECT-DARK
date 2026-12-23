@@ -137,8 +137,8 @@ export class AiManager {
     return this.client.lastStatus(providerId) ?? null;
   }
 
-  watch(providerId: string | null): void {
-    this.client.watch(providerId);
+  watch(providerId: string | null, owner?: string): void {
+    this.client.watch(providerId, owner);
   }
 
   detectLocal(): Promise<AiDetectedServer[]> {

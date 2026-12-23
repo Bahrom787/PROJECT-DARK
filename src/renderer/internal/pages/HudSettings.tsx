@@ -36,7 +36,7 @@ export function HudSettingsSection() {
   const [draft, setDraft] = useState<{ name: string; prompt: string; source: HudTemplate['source'] }>({ name: '', prompt: '', source: 'selection' });
   if (!settings) return null;
   const hud = settings.hud;
-  const set = (patch: Partial<HudSettings>) => void replace('hud', { ...hud, ...patch }).catch((e: unknown) => setError(errorText(e)));
+  const set = (patch: Partial<HudSettings>) => void replace('hud', { ...(useCore.getState().settings ?? settings).hud, ...patch }).catch((e: unknown) => setError(errorText(e)));
   const key = effectiveKeybindings(settings, platform)['ai.hud'];
   const custom = hud.preset === 'custom';
 

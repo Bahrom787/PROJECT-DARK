@@ -1,6 +1,7 @@
 /** The active AI connection, its live status and the actions on it, shared by the panel and the AI page. */
 import { useEffect, useMemo, useState } from 'react';
 import type { AiConnectionStatus } from '@shared/ai';
+import { statusSourceFor } from '@shared/ai-capabilities';
 import type { AiProviderConfig } from '@shared/settings';
 import { call, on } from '../api';
 import { useCore, useOwnWorkspace } from '../store';
@@ -89,6 +90,40 @@ export function useConnection(): Connection {
       if (s) void useCore.getState().replaceSection('ai', { ...s.ai, activeProviderId: id });
     },
   };
+}
+
+/**
+ * The status (and so the model list with what each model can do) of the connection a request
+ * really goes to. A mode can send to another connection than the active one (Settings → AI
+ * assistant → Modes); before 2.3 the HUD and the chat then knew nothing about that model, so
+ * reasoning efforts were hidden and pictures were never refused up front.
+ *
+ * For a server on this computer or the private network the status is read once; for a server on
+ * the internet only what the browser already knows is shown, so nothing is sent there unasked.
+ */
+export function useTargetStatus(connection: Connection, target: AiProviderConfig | null): AiConnectionStatus | null {
+  const source = statusSourceFor(target, connection.provider);
+  const [other, setOther] = useState<AiConnectionStatus | null>(null);
+  const targetKey = target ? `${target.id}|${target.baseUrl}` : null;
+  useEffect(() => {
+    setOther(null);
+    if (!target || source === 'connection') return;
+    let alive = true;
+    const off = on('ai:status', (s) => {
+      if (alive && s.providerId === target.id) setOther(s);
+    });
+    void call('ai:status', target.id).then((known) => {
+      if (!alive) return;
+      if (known) setOther(known);
+      else if (source === 'probe') void call('ai:check', target.id).then((s) => alive && setOther(s), () => undefined);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [targetKey, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!target) return null;
+  return source === 'connection' ? connection.status : other;
 }
 
 export const cleanError = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e));

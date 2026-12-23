@@ -172,7 +172,7 @@ function Todo() {
   const todos = useCore((s) => s.settings?.dashboard.todos ?? []);
   const replace = (next: typeof todos) => {
     const dashboard = useCore.getState().settings?.dashboard;
-    if (dashboard) void call('settings:replaceSection', 'dashboard', { ...dashboard, todos: next });
+    if (dashboard) void useCore.getState().replaceSection('dashboard', { ...dashboard, todos: next });
   };
   const [text, setText] = useState('');
   return (
@@ -387,7 +387,7 @@ export function WidgetPanel() {
   if (!settings) return null;
   const panel = settings.widgetPanel;
   const items = panel.items;
-  const save = (next: PanelItem[]) => void call('settings:replaceSection', 'widgetPanel', { ...panel, items: next });
+  const save = (next: PanelItem[]) => void useCore.getState().updateSettings({ widgetPanel: { items: next } });
   const missing = PANEL_WIDGETS.filter((type) => !items.some((i) => i.type === type));
   return (
     <div className="h-full flex flex-col" data-testid="widget-panel">

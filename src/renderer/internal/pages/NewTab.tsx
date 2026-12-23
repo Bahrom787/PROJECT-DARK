@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findFreeSpot, resolveLayout } from '@shared/dashboard';
+import { switchBackground } from '@shared/studio';
 import { WIDGET_TYPES, type Settings, type WidgetLayout, type WidgetType } from '@shared/settings';
 import type { BookmarkNode, HistoryEntry, ProcessMetric } from '@shared/types';
 import { displayUrl, normalizeInput } from '@shared/url';
@@ -852,15 +853,18 @@ function CustomizePanel({ dashboard, save, onClose }: { dashboard: Dashboard; sa
         <div className="text-xs text-muted mb-1.5">{t('Wallpaper')}</div>
         <div className="flex flex-wrap gap-1.5">
           {(['shader', 'gradient', 'solid'] as const).map((type) => (
-            <button key={type} className={`ae-btn !h-7 text-xs ${bg.type === type ? 'primary' : 'subtle'}`} onClick={() => void update({ appearance: { background: { type } } })}>
+            <button key={type} className={`ae-btn !h-7 text-xs ${bg.type === type ? 'primary' : 'subtle'}`} onClick={() => {
+                const next = switchBackground(bg, type);
+                if (next) void update({ appearance: { background: next } });
+              }}>
               {type === 'shader' ? t('Liquid') : type === 'gradient' ? t('Gradient') : t('Solid')}
             </button>
           ))}
           <button
             className={`ae-btn !h-7 text-xs ${bg.type === 'image' || bg.type === 'video' ? 'primary' : 'subtle'}`}
             onClick={async () => {
-              const picked = await call('media:pickWallpaper');
-              if (picked) await update({ appearance: { background: { type: picked.type, value: picked.id } } });
+              const next = switchBackground(bg, 'image', await call('media:pickWallpaper'));
+              if (next) await update({ appearance: { background: next } });
             }}
           >
             <ImagePlus size={13} /> {t('Image or video…')}

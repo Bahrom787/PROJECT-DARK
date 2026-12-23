@@ -15,7 +15,7 @@ import { useOverlay, useSnapshot } from '../hooks';
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 function save(next: QuickAccessSettings) {
-  void call('settings:replaceSection', 'quickAccess', next);
+  void useCore.getState().replaceSection('quickAccess', next);
 }
 
 function Icon({ item, size }: { item: QuickItem; size: number }) {

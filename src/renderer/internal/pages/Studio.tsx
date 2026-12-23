@@ -17,6 +17,7 @@ import { Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { ContoursTab } from './Contours';
 import { BROWSER_MODE_INFO } from '@shared/browser-modes';
+import { BACKGROUND_COLOR_RE, DEFAULT_SOLID, switchBackground } from '@shared/studio';
 
 const TABS = [
   { id: 'themes', title: msg('Themes'), icon: SwatchBook },
@@ -76,9 +77,12 @@ const COLOR_TOKENS: { key: Exclude<keyof ThemeColors, 'gradient'>; label: string
 /** Background kinds as shown on their buttons. */
 const BACKGROUND_LABELS = { shader: msg('Liquid'), gradient: msg('Gradient'), solid: msg('Solid'), image: msg('Image'), video: msg('Video') } as const;
 
-const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/;
+const COLOR_RE = BACKGROUND_COLOR_RE;
 
 /** Colour field that accepts hex and rgba(), with a picker for the hex part. */
+/** Appearance as it is now, including changes still on their way to the main process. */
+const freshAppearance = (): Appearance => (useCore.getState().settings as Settings).appearance;
+
 function TokenInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [text, setText] = useState(value);
   const { t } = useT();
@@ -191,7 +195,6 @@ function Themes() {
   const settings = useCore((s) => s.settings) as Settings;
   const systemDark = useCore((s) => s.systemDark);
   const update = useCore((s) => s.updateSettings);
-  const replace = useCore((s) => s.replaceSection);
   const [error, setError] = useState<string | null>(null);
   const [kind, setKind] = useState<ThemeKind | 'all' | 'mine'>('all');
   const [query, setQuery] = useState('');
@@ -202,11 +205,14 @@ function Themes() {
   const shown = [...BUILT_IN_THEMES, ...custom].filter(
     (theme) => (kind === 'all' || (kind === 'mine' ? !theme.builtIn : themeKind(theme) === kind)) && themeLabel(theme, t).toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const setAppearance = (next: Appearance) => replace('appearance', next).catch((e) => setError(errorText(e)));
+  // Built from the settings as they are at the moment of the click (with changes still on their
+  // way), never from what was rendered, so a quick change just before is not undone.
+  const setAppearance = (next: (now: Appearance) => Partial<Appearance>) =>
+    update({ appearance: next(freshAppearance()) }).catch((e: unknown) => setError(errorText(e)));
   const duplicate = () => {
     const id = `custom-${Math.random().toString(36).slice(2, 8)}`;
     const copy = cloneTheme(current, id, t('{name} copy', { name: themeLabel(current, t) }));
-    void setAppearance({ ...a, customThemes: [...custom, copy], themeId: id });
+    void setAppearance((now) => ({ customThemes: [...(now.customThemes as Theme[]), copy], themeId: id }));
   };
   return (
     <>
@@ -260,8 +266,8 @@ function Themes() {
         <ThemeEditor
           key={current.id}
           theme={current}
-          onChange={(next) => void setAppearance({ ...a, customThemes: custom.map((x) => (x.id === next.id ? next : x)) })}
-          onDelete={() => void setAppearance({ ...a, customThemes: custom.filter((x) => x.id !== current.id), themeId: 'liquid-glass' })}
+          onChange={(next) => void setAppearance((now) => ({ customThemes: (now.customThemes as Theme[]).map((x) => (x.id === next.id ? next : x)) }))}
+          onDelete={() => void setAppearance((now) => ({ customThemes: (now.customThemes as Theme[]).filter((x) => x.id !== current.id), themeId: 'liquid-glass' }))}
         />
       ) : null}
     </>
@@ -437,7 +443,6 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
 function LayoutTab() {
   const settings = useCore((s) => s.settings) as Settings;
   const update = useCore((s) => s.updateSettings);
-  const replace = useCore((s) => s.replaceSection);
   const a = settings.appearance;
   const set = (patch: Partial<Appearance>) => void update({ appearance: patch });
   const { t } = useT();
@@ -503,7 +508,7 @@ function LayoutTab() {
         </Field>
       </Section>
       <Section title={t('Toolbar')}>
-        <ToolbarEditor items={a.toolbarItems} onChange={(toolbarItems) => void replace('appearance', { ...a, toolbarItems })} />
+        <ToolbarEditor items={a.toolbarItems} onChange={(toolbarItems) => void update({ appearance: { toolbarItems } })} />
       </Section>
     </>
   );
@@ -516,7 +521,9 @@ function Background() {
   const { t } = useT();
   const a = settings.appearance;
   const bg = a.background;
-  const setBg = (patch: Partial<Appearance['background']>) => void update({ appearance: { background: { ...bg, ...patch } } });
+  // Only the changed fields go out: the main process merges them, so quick changes in a row
+  // (a type and then the dim slider) never send back an older value of the other fields.
+  const setBg = (patch: Partial<Appearance['background']>) => void update({ appearance: { background: patch } }).catch((e: unknown) => setError(errorText(e)));
   return (
     <Section title={t('Window background')} description={t('Shown behind the glass panels and on the new tab page.')}>
       {error ? <div className="text-sm text-[var(--ae-danger)] mb-2">{error}</div> : null}
@@ -526,16 +533,18 @@ function Background() {
             key={type}
             className={`ae-btn ${bg.type === type ? 'primary' : 'subtle'}`}
             onClick={async () => {
+              setError(null);
               if (type === 'image' || type === 'video') {
                 try {
-                  const picked = await call('media:pickWallpaper');
-                  if (picked) setBg({ type: picked.type, value: picked.id });
+                  const next = switchBackground(bg, type, await call('media:pickWallpaper'));
+                  if (next) setBg(next);
                 } catch (e) {
                   setError(errorText(e));
                 }
                 return;
               }
-              setBg({ type, value: type === 'solid' ? bg.value || '#101318' : '' });
+              const next = switchBackground(bg, type);
+              if (next) setBg(next);
             }}
           >
             {t(BACKGROUND_LABELS[type])}
@@ -544,7 +553,7 @@ function Background() {
       </div>
       {bg.type === 'solid' ? (
         <Field label={t('Colour')}>
-          <TokenInput label={t('Background colour')} value={COLOR_RE.test(bg.value) ? bg.value : '#101318'} onChange={(value) => setBg({ value })} />
+          <TokenInput label={t('Background colour')} value={BACKGROUND_COLOR_RE.test(bg.value) ? bg.value : DEFAULT_SOLID} onChange={(value) => setBg({ value })} />
         </Field>
       ) : null}
       <Field label={t('Dim')} hint={t('Darkens the background so text stays readable.')}>
@@ -610,7 +619,7 @@ function Library() {
             <button
               className="ae-btn subtle"
               onClick={() =>
-                void replace('appearance', { ...a, ...(look.appearance as Partial<Appearance>), customThemes: a.customThemes }).catch((e) => setMessage(errorText(e)))
+                void replace('appearance', { ...freshAppearance(), ...(look.appearance as Partial<Appearance>), customThemes: freshAppearance().customThemes }).catch((e: unknown) => setMessage(errorText(e)))
               }
             >
               {t('Apply')}
@@ -666,7 +675,7 @@ function Library() {
           <button
             className="ae-btn danger"
             onClick={async () => {
-              const custom = a.customThemes;
+              const custom = freshAppearance().customThemes;
               const next = await call('settings:reset', 'appearance');
               await replace('appearance', { ...next.appearance, customThemes: custom });
               setMessage(t('Appearance reset'));

@@ -352,6 +352,21 @@ describe('watching', () => {
   });
 });
 
+describe('watching from several pages (2.3)', () => {
+  it('keeps watching a connection while any page still watches it', async () => {
+    const { client, statuses } = setup();
+    client.watch('lm', 'hud');
+    client.watch('lm', 'sidebar');
+    await expect.poll(() => statuses.length).toBeGreaterThanOrEqual(1);
+    // Before 2.3 one page closing its assistant (watch null) stopped the checks for all of them.
+    client.watch(null, 'sidebar');
+    expect(client.watchedProviders()).toEqual(['lm']);
+    client.watch(null, 'hud');
+    expect(client.watchedProviders()).toEqual([]);
+    client.dispose();
+  });
+});
+
 describe('server address without /v1', () => {
   it('adds /v1 once to an LM Studio address typed without it, for the model list and for chat', async () => {
     unknownAs200 = true;
