@@ -4,7 +4,7 @@
  * schematic on the right shows the layout at a glance.
  */
 import { motion } from 'motion/react';
-import { Copy, Download, GripVertical, Image, LayoutPanelLeft, Palette, RotateCcw, Save, Sparkles, SquareDashed, SwatchBook, Trash2, Upload } from 'lucide-react';
+import { Bot, Copy, Download, GripVertical, History, Image, LayoutPanelLeft, Palette, Redo2, RotateCcw, Save, Sparkles, SquareDashed, SwatchBook, Trash2, Undo2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TAB_LAYOUTS, TOOLBAR_ITEMS, type Appearance, type Settings, type ToolbarItem } from '@shared/settings';
 import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind, themeAppearance } from '@shared/themes';
@@ -17,7 +17,9 @@ import { Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { ContoursTab } from './Contours';
 import { BROWSER_MODE_INFO } from '@shared/browser-modes';
-import { BACKGROUND_COLOR_RE, DEFAULT_SOLID, switchBackground } from '@shared/studio';
+import { BACKGROUND_COLOR_RE, DEFAULT_SOLID, REQUIRED_TOOLBAR_ITEMS, StudioHistory, switchBackground } from '@shared/studio';
+import { defaultSettings } from '@shared/settings';
+import { HudSettingsSection } from './HudSettings';
 
 const TABS = [
   { id: 'themes', title: msg('Themes'), icon: SwatchBook },
@@ -25,6 +27,7 @@ const TABS = [
   { id: 'layout', title: msg('Layout'), icon: LayoutPanelLeft },
   { id: 'contours', title: msg('Contours'), icon: SquareDashed },
   { id: 'background', title: msg('Background'), icon: Image },
+  { id: 'hud', title: msg('AI HUD'), icon: Bot },
   { id: 'library', title: msg('Saved & sharing'), icon: Save },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -80,6 +83,116 @@ const BACKGROUND_LABELS = { shader: msg('Liquid'), gradient: msg('Gradient'), so
 const COLOR_RE = BACKGROUND_COLOR_RE;
 
 /** Colour field that accepts hex and rgba(), with a picker for the hex part. */
+type NumericAppearanceKey = { [K in keyof Appearance]: Appearance[K] extends number ? K : never }[keyof Appearance];
+const DEFAULT_APPEARANCE = defaultSettings().appearance;
+
+/** A small "reset" under a control, shown only when the value differs from the default (2.3). */
+function ResetFor({ field }: { field: NumericAppearanceKey }) {
+  const value = useCore((s) => (s.settings as Settings).appearance[field]);
+  const update = useCore((s) => s.updateSettings);
+  const { t } = useT();
+  const fallback = DEFAULT_APPEARANCE[field];
+  if (value === fallback) return null;
+  return (
+    <button className="text-[11px] text-muted hover:text-ae-text underline underline-offset-2" onClick={() => void update({ appearance: { [field]: fallback } })} data-reset={field}>
+      {t('Reset to {value}', { value: String(fallback) })}
+    </button>
+  );
+}
+
+/** Names for the history list, by the appearance field that changed. */
+const FIELD_LABELS: Partial<Record<keyof Appearance, string>> = {
+  themeId: msg('Theme'),
+  colorMode: msg('Colour mode'),
+  accent: msg('Accent colour'),
+  transparency: msg('Transparency'),
+  blur: msg('Blur'),
+  radius: msg('Corner radius'),
+  pageCornerRadius: msg('Page corner radius'),
+  buttonStyle: msg('Button style'),
+  font: msg('Font'),
+  uiScale: msg('Interface scale'),
+  iconSize: msg('Icon size'),
+  animationSpeed: msg('Animation speed'),
+  reduceMotion: msg('Reduce motion'),
+  background: msg('Window background'),
+  tabLayout: msg('Tabs'),
+  tabHeight: msg('Tab height'),
+  addressBarPosition: msg('Address bar position'),
+  sidebarWidth: msg('Sidebar width'),
+  toolbarHeight: msg('Toolbar height'),
+  toolbarItems: msg('Toolbar'),
+  contours: msg('Contours'),
+  customThemes: msg('Your themes'),
+  windowControls: msg('Window buttons'),
+};
+
+/**
+ * Undo, redo and the list of changes made while Studio is open (2.3). Ctrl+Z and Ctrl+Shift+Z
+ * (Cmd on macOS) work outside text fields; inside one they stay the field's own.
+ */
+function HistoryBar() {
+  const appearance = useCore((s) => (s.settings as Settings).appearance);
+  const replace = useCore((s) => s.replaceSection);
+  const { t, locale } = useT();
+  const history = useRef(new StudioHistory<Appearance>());
+  const [, setTick] = useState(0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (history.current.record(appearance, Date.now())) setTick((n) => n + 1);
+  }, [appearance]);
+  const go = (value: Appearance | null) => {
+    if (!value) return;
+    setTick((n) => n + 1);
+    void replace('appearance', value);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.closest('input, textarea, select, [contenteditable="true"]') as Element | null)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        go(history.current.undo());
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        go(history.current.redo());
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const entries = history.current.list();
+  const label = (changed: string[]) => (changed.length ? changed.map((k) => (FIELD_LABELS[k as keyof Appearance] ? t(FIELD_LABELS[k as keyof Appearance]!) : t('Other settings'))).join(', ') : t('When Studio opened'));
+  return (
+    <div className="flex items-center gap-2 mb-4 relative" data-testid="studio-history">
+      <button className="ae-btn subtle" disabled={!history.current.canUndo} onClick={() => go(history.current.undo())} aria-label={t('Undo')} title={t('Undo')}>
+        <Undo2 /> {t('Undo')}
+      </button>
+      <button className="ae-btn subtle" disabled={!history.current.canRedo} onClick={() => go(history.current.redo())} aria-label={t('Redo')} title={t('Redo')}>
+        <Redo2 /> {t('Redo')}
+      </button>
+      <button className="ae-btn subtle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <History /> {t('Changes ({n})', { n: Math.max(0, entries.length - 1) })}
+      </button>
+      {open ? (
+        <ol className="absolute top-10 left-0 z-20 w-96 max-h-80 overflow-y-auto glass rim ae-card p-2 flex flex-col gap-1 text-xs" aria-label={t('Changes made in Studio')}>
+          {entries.map((e, i) => (
+            <li key={i}>
+              <button className={`w-full text-left px-2 py-1 rounded ${e.current ? 'bg-[var(--ae-accent-soft)]' : 'hover:bg-ae-raised'}`} onClick={() => go(history.current.goTo(i))} aria-current={e.current}>
+                <span className="tabular-nums text-muted mr-2">{new Date(e.at).toLocaleTimeString(locale)}</span>
+                {label(e.changed)}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <span className="text-xs text-muted ml-1">{t('The history lasts while Studio is open.')}</span>
+    </div>
+  );
+}
+
 /** Appearance as it is now, including changes still on their way to the main process. */
 const freshAppearance = (): Appearance => (useCore.getState().settings as Settings).appearance;
 
@@ -299,21 +412,25 @@ function Style() {
         <Field label={t('Transparency')} hint={t('How much of the background shows through panels.')}>
           <div className="w-60">
             <Slider value={a.transparency} min={0} max={1} step={0.01} onChange={(transparency) => set({ transparency })} format={(v) => `${Math.round(v * 100)}%`} />
+            <ResetFor field="transparency" />
           </div>
         </Field>
         <Field label={t('Blur')}>
           <div className="w-60">
             <Slider value={a.blur} min={0} max={80} onChange={(blur) => set({ blur })} format={(v) => `${v}px`} />
+            <ResetFor field="blur" />
           </div>
         </Field>
         <Field label={t('Corner radius')}>
           <div className="w-60">
             <Slider value={a.radius} min={0} max={32} onChange={(radius) => set({ radius })} format={(v) => `${v}px`} />
+            <ResetFor field="radius" />
           </div>
         </Field>
         <Field label={t('Page corner radius')}>
           <div className="w-60">
             <Slider value={a.pageCornerRadius} min={0} max={24} onChange={(pageCornerRadius) => set({ pageCornerRadius })} format={(v) => `${v}px`} />
+            <ResetFor field="pageCornerRadius" />
           </div>
         </Field>
         <Field label={t('Button style')}>
@@ -362,11 +479,13 @@ function Style() {
         <Field label={t('Interface scale')}>
           <div className="w-60">
             <Slider value={a.uiScale} min={0.8} max={1.4} step={0.05} onChange={(uiScale) => set({ uiScale })} format={(v) => `${Math.round(v * 100)}%`} />
+            <ResetFor field="uiScale" />
           </div>
         </Field>
         <Field label={t('Icon size')}>
           <div className="w-60">
             <Slider value={a.iconSize} min={12} max={24} onChange={(iconSize) => set({ iconSize })} format={(v) => `${v}px`} />
+            <ResetFor field="iconSize" />
           </div>
         </Field>
       </Section>
@@ -374,6 +493,7 @@ function Style() {
         <Field label={t('Animation speed')} hint={t('0 turns animations off.')}>
           <div className="w-60">
             <Slider value={a.animationSpeed} min={0} max={2} step={0.1} onChange={(animationSpeed) => set({ animationSpeed })} format={(v) => (v === 0 ? t('Off') : `${v.toFixed(1)}×`)} />
+            <ResetFor field="animationSpeed" />
           </div>
         </Field>
         <Field label={t('Reduce motion')}>
@@ -417,7 +537,7 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
           >
             <GripVertical size={12} className="text-muted" />
             {t(TOOLBAR_LABELS[item])}
-            {item !== 'address' ? (
+            {!(REQUIRED_TOOLBAR_ITEMS as readonly string[]).includes(item) ? (
               <button className="ml-1 text-muted hover:text-ae-text" aria-label={t('Hide {item}', { item: t(TOOLBAR_LABELS[item]) })} onClick={() => onChange(items.filter((i) => i !== item))}>
                 ×
               </button>
@@ -435,7 +555,7 @@ function ToolbarEditor({ items, onChange }: { items: ToolbarItem[]; onChange: (i
           ))}
         </div>
       ) : null}
-      <p className="text-xs text-muted">{t('Drag to reorder. The address bar always stays.')}</p>
+      <p className="text-xs text-muted">{t('Drag to reorder. The address bar and the menu always stay.')}</p>
     </div>
   );
 }
@@ -464,6 +584,7 @@ function LayoutTab() {
         <Field label={t('Tab height')}>
           <div className="w-60">
             <Slider value={a.tabHeight} min={26} max={44} onChange={(tabHeight) => set({ tabHeight })} format={(v) => `${v}px`} />
+            <ResetFor field="tabHeight" />
           </div>
         </Field>
       </Section>
@@ -482,11 +603,13 @@ function LayoutTab() {
         <Field label={t('Sidebar width')}>
           <div className="w-60">
             <Slider value={a.sidebarWidth} min={180} max={420} onChange={(sidebarWidth) => set({ sidebarWidth })} format={(v) => `${v}px`} />
+            <ResetFor field="sidebarWidth" />
           </div>
         </Field>
         <Field label={t('Toolbar height')}>
           <div className="w-60">
             <Slider value={a.toolbarHeight} min={32} max={56} onChange={(toolbarHeight) => set({ toolbarHeight })} format={(v) => `${v}px`} />
+            <ResetFor field="toolbarHeight" />
           </div>
         </Field>
         <Field label={t('Window buttons')} hint={platform === 'darwin' ? t('Native keeps the macOS traffic lights.') : t('Native keeps the system buttons, including Snap Layouts on Windows 11.')}>
@@ -749,6 +872,7 @@ export default function Studio() {
     layout: <LayoutTab />,
     contours: <ContoursTab />,
     background: <Background />,
+    hud: <HudSettingsSection />,
     library: <Library />,
   };
   return (
@@ -759,6 +883,7 @@ export default function Studio() {
           {t('You are changing the look of the {mode} mode. The other modes keep their own.', { mode: t(BROWSER_MODE_INFO[settings.browserModes.active].title) })}
         </div>
       ) : null}
+      <HistoryBar />
       <div className="flex gap-2 mb-6 flex-wrap">
         {TABS.map((item) => (
           <button key={item.id} className={`ae-btn ${tab === item.id ? 'primary' : 'subtle'}`} onClick={() => setTab(item.id)}>

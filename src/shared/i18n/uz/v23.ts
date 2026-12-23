@@ -34,4 +34,12 @@ export const v23: Dictionary = {
   "Speed test": "Tezlik testi",
   "Tokens per second, time to the first token, total time and correct answers, on your own models.": "Sizning modellaringizda soniyasiga tokenlar, birinchi tokengacha vaqt, umumiy vaqt va toʻgʻri javoblar.",
   "Open the AI benchmark": "AI testini ochish",
+  "Changes ({n})": "Oʻzgarishlar ({n})",
+  "Changes made in Studio": "Studio’da qilingan oʻzgarishlar",
+  "Drag to reorder. The address bar and the menu always stay.": "Tartibni oʻzgartirish uchun torting. Manzil qatori va menyu doim qoladi.",
+  "Other settings": "Boshqa sozlamalar",
+  "Reset to {value}": "{value} ga qaytarish",
+  "The history lasts while Studio is open.": "Tarix Studio ochiq turganda saqlanadi.",
+  "When Studio opened": "Studio ochilganda",
+  "Your themes": "Sizning mavzularingiz",
 };

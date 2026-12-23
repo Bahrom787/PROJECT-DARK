@@ -34,4 +34,12 @@ export const v23: Dictionary = {
   "Speed test": "Тест скорости",
   "Tokens per second, time to the first token, total time and correct answers, on your own models.": "Токены в секунду, время до первого токена, общее время и правильные ответы на ваших моделях.",
   "Open the AI benchmark": "Открыть тест ИИ",
+  "Changes ({n})": "Изменения ({n})",
+  "Changes made in Studio": "Изменения, сделанные в Studio",
+  "Drag to reorder. The address bar and the menu always stay.": "Перетащите, чтобы изменить порядок. Адресная строка и меню остаются всегда.",
+  "Other settings": "Другие настройки",
+  "Reset to {value}": "Сбросить до {value}",
+  "The history lasts while Studio is open.": "История хранится, пока открыт Studio.",
+  "When Studio opened": "При открытии Studio",
+  "Your themes": "Ваши темы",
 };
