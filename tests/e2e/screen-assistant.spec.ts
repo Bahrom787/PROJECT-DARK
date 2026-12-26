@@ -270,6 +270,8 @@ test('a picture leaves this computer only after the user says so', async () => {
   const page = await openAssistant();
   await expect(page.getByTestId('screen-consent')).toContainText(`${lanAddress}:${port}`);
   await expect(page.getByTestId('screen-consent').locator('img')).toBeVisible();
+  // The choices are on screen at the standard size, without scrolling.
+  for (const id of ['screen-allow-once', 'screen-allow-always', 'screen-deny']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
   await new Promise((r) => setTimeout(r, 500));
   expect(received).toHaveLength(0);
   await page.getByTestId('screen-deny').click();

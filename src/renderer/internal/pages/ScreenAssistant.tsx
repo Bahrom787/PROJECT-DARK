@@ -99,7 +99,7 @@ function Header({ state, onMove }: { state: ScreenState; onMove: (e: ReactPointe
         {SCREEN_MODES.map((mode) => (
           <button
             key={mode}
-            className={`h-5 px-2 rounded-full text-[11px] ${state.mode === mode ? 'bg-[var(--ae-accent)] text-[var(--ae-accent-text)]' : 'text-muted hover:text-[var(--ae-text)]'}`}
+            className={`h-5 px-2 rounded-full !text-[11px] !leading-5 ${state.mode === mode ? 'bg-[var(--ae-accent)] !text-[var(--ae-accent-text)]' : 'text-muted hover:text-[var(--ae-text)]'}`}
             aria-pressed={state.mode === mode}
             onClick={() => void call('screen:setMode', mode)}
             data-mode={mode}
@@ -226,10 +226,13 @@ function Again() {
 
 function Notice({ title, children, actions, testId }: { title?: string; children?: ReactNode; actions?: ReactNode; testId?: string }) {
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 pt-1 text-[0.92em] leading-relaxed" data-testid={testId}>
-      {title ? <h2 className="font-semibold mb-1">{title}</h2> : null}
-      {children}
-      {actions ? <div className="flex flex-wrap gap-1.5 mt-3">{actions}</div> : null}
+    <div className="flex-1 min-h-0 flex flex-col text-[0.92em] leading-relaxed" data-testid={testId}>
+      <div className="min-h-0 overflow-y-auto px-3 pt-1">
+        {title ? <h2 className="font-semibold mb-1">{title}</h2> : null}
+        {children}
+      </div>
+      {/* Below the text and not in it: in a small window the choices must be seen without scrolling. */}
+      {actions ? <div className="flex flex-wrap gap-1.5 px-3 pt-2 pb-3 shrink-0">{actions}</div> : null}
     </div>
   );
 }
@@ -255,7 +258,7 @@ function Consent({ state, target }: { state: ScreenState; target: ScreenTarget }
         </>
       }
     >
-      {state.thumbnail ? <img src={state.thumbnail} alt={t('The picture of the screen')} className="w-full max-h-[120px] object-contain rounded-[8px] border border-ae-border mb-2" /> : null}
+      {state.thumbnail ? <img src={state.thumbnail} alt={t('The picture of the screen')} className="w-full max-h-[88px] object-contain rounded-[8px] border border-ae-border mb-2" /> : null}
       <p>
         {t('Everything in this picture goes to {name} ({host}), model {model}. It has not been sent yet.', { name: target.name, host: target.host, model: target.model || '—' })}
       </p>
@@ -343,12 +346,12 @@ function Answers({ state }: { state: ScreenState }) {
             <Square size={13} />
           </button>
         ) : question.trim() ? (
-          <button className="ae-icon-btn !w-7 !h-7 text-[var(--ae-accent)]" aria-label={t('Send')} disabled={!canAsk} onClick={ask}>
+          <button className="ae-icon-btn !w-7 !h-7 !text-[var(--ae-accent)]" aria-label={t('Send')} disabled={!canAsk} onClick={ask}>
             <Send size={13} />
           </button>
         ) : (
           <>
-            {last && last.status !== 'done' ? null : all ? <CopyButton text={all} className="px-1" /> : null}
+            {last && last.status !== 'done' ? null : all ? <CopyButton text={all} className="px-1 !text-[11px]" /> : null}
             <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Try again')} title={t('Try again')} onClick={() => void call('screen:retry')} data-testid="screen-retry">
               <RotateCcw size={13} />
             </button>
