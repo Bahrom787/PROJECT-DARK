@@ -77,6 +77,7 @@ export type AiErrorCode =
   | 'no-model-loaded'
   | 'out-of-memory'
   | 'context-overflow'
+  | 'no-vision'
   | 'bad-address'
   | 'empty-response'
   | 'rate-limited'

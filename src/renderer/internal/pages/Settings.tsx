@@ -5,6 +5,8 @@
 import { systemShortcutConflict } from '@shared/system-shortcuts';
 import { ShieldSettings } from './ShieldSettings';
 import { HudSettingsSection } from './HudSettings';
+import { ScreenAiSettingsSection } from './ScreenAiSettings';
+import { ShortcutRecorder } from '../ShortcutRecorder';
 import { ProviderIcon } from '@common/chat/ProviderIcon';
 import {
   Archive,
@@ -19,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  ScanText,
   Search,
   Settings as SettingsIcon,
   Shield,
@@ -31,7 +34,7 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AI_PROVIDER_KINDS, KEY_OPTIONAL, KEY_REQUIRED, modelLabel, newProviderConfig, type AiConnectionStatus, type AiDetectedServer } from '@shared/ai';
 import { NetworkNote, StartServerSteps, StatusDot, statusText } from '@common/ai-status';
-import { COMMANDS, acceleratorFromInput, formatAccelerator, sameAccelerator, type CommandId } from '@shared/commands';
+import { COMMANDS, formatAccelerator, sameAccelerator, type CommandId } from '@shared/commands';
 import { UI_MODES, type FullscreenPreset } from '@shared/fullscreen';
 import { effectiveKeybindings, type AiProviderConfig, type AiProviderKind } from '@shared/settings';
 import { SPACE_TEMPLATES } from '@shared/spaces';
@@ -62,6 +65,7 @@ const SECTIONS = [
   { id: 'ai', title: msg('AI assistant'), icon: Bot },
   { id: 'ai-center', title: msg('AI Control Center'), icon: Gauge },
   { id: 'hud', title: msg('AI HUD'), icon: Sparkles },
+  { id: 'screen-ai', title: msg('AI Screen Assistant'), icon: ScanText },
   { id: 'shortcuts', title: msg('Mouse & keyboard'), icon: Keyboard },
   { id: 'developer', title: msg('Developer'), icon: Wrench },
   { id: 'sync', title: msg('Sync'), icon: RefreshCw },
@@ -930,45 +934,6 @@ function AiSettings() {
   );
 }
 
-function ShortcutRecorder({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
-  const [recording, setRecording] = useState(false);
-  const { t } = useT();
-  useEffect(() => {
-    if (!recording) return;
-    void call('shortcuts:recording', true);
-    return () => void call('shortcuts:recording', false);
-  }, [recording]);
-  return (
-    <div className="flex items-center gap-1.5">
-      <button
-        className={`ae-btn !h-8 min-w-[130px] ${recording ? 'primary' : 'subtle'}`}
-        onClick={() => setRecording(!recording)}
-        onBlur={() => setRecording(false)}
-        onKeyDown={(e) => {
-          if (!recording) return;
-          e.preventDefault();
-          if (e.key === 'Escape') {
-            setRecording(false);
-            return;
-          }
-          const accel = acceleratorFromInput({ key: e.key, code: e.code, control: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey }, platform);
-          if (accel) {
-            onChange(accel);
-            setRecording(false);
-          }
-        }}
-      >
-        {recording ? t('Press keys…') : value ? formatAccelerator(value, platform) : t('Not set')}
-      </button>
-      {value ? (
-        <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Clear shortcut')} onClick={() => onChange(null)}>
-          <Trash2 size={14} />
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 const TAB_ACTION_LABELS = {
   none: msg('Nothing'),
   close: msg('Close the tab'),
@@ -1391,6 +1356,7 @@ const VIEWS: Record<SectionId, () => ReactNode> = {
   ai: AiSettings,
   'ai-center': AiControlCenter,
   hud: HudSettingsSection,
+  'screen-ai': ScreenAiSettingsSection,
   shortcuts: Shortcuts,
   developer: Developer,
   sync: SyncSettings,

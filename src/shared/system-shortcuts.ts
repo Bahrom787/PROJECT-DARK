@@ -33,6 +33,7 @@ const MAC: Reserved[] = [
   { keys: 'Cmd+Shift+Tab', what: msg('switches between apps') },
   { keys: 'Cmd+Space', what: msg('opens Spotlight') },
   { keys: 'Ctrl+Space', what: msg('switches the input source') },
+  { keys: 'Ctrl+Alt+Space', what: msg('switches the input source') },
   { keys: 'Cmd+H', what: msg('hides the app') },
   { keys: 'Cmd+Alt+H', what: msg('hides the other apps') },
   { keys: 'Cmd+M', what: msg('minimises the window') },

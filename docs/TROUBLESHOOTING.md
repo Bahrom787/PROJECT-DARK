@@ -34,6 +34,10 @@
 | "… has no chat API at …" or "… has no model API at …" | The address points somewhere other than the server's API. For LM Studio use `http://127.0.0.1:1234/v1`. An address with no path at all (`http://127.0.0.1:1234`) is fine: Aether adds `/v1` itself. |
 | "… sent back an empty answer" | The server answered, but the model wrote nothing. Try again, then check the model in LM Studio. |
 | "The system keychain is not available, so the key cannot be stored securely" | Linux without a keyring: install and unlock GNOME Keyring or KWallet. Aether will not store keys in plain text. |
+| "The model … cannot read pictures" | Choose a model with vision. The screen assistant lists those of the same server. |
+| The screen assistant's shortcut does nothing | Settings → AI Screen Assistant says when the keys are taken by another program or the browser is closed without "Keep running…". Choose other keys. |
+| The picture of a program is black | The program protects its window from capture. Aether does not get around that. |
+| The assistant is not visible over a game | The game uses exclusive full screen. Choose "borderless window" in the game. |
 | The key stopped working after changing the server address | Keys are bound to their server. Enter the key again for the new address. |
 | The home computer's model is not reachable from the laptop | See [REMOTE_AI_SETUP.md](REMOTE_AI_SETUP.md#troubleshooting). Check your organization's rules first. |
 

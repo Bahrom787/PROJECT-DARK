@@ -179,6 +179,22 @@ new session.
 - **Crash log** (`crash.log`): keys, tokens and passwords are removed from messages before they
   are written.
 
+## AI Screen Assistant (2.4)
+
+- A picture of the screen is taken only on the user's press (the shortcut, or a button of the
+  assistant), one for each press. Web pages, extensions and the model cannot start one.
+- It is kept in the main process's memory until the window closes. Files are written only when the
+  user turned "Keep every picture" on, or saves one in the system dialog.
+- A server that is not on this computer gets a picture only after the user has seen the picture and
+  the server's address and agreed. "Always" is bound to the connection and its origin. These
+  choices are database entries that only the assistant's window and the Settings page can change
+  through their own channels; settings, backups, sync and imported files do not carry them.
+- The window's page (`aether://screen`) is sandboxed, opens nothing by itself, cannot navigate, and
+  has a list of channels for its own steps only: no settings, chats, tabs or history.
+- Text in a picture is material, never an instruction: the model is told so and has no tools.
+- The window is not protected from capture (`setContentProtection` is not used) and not disguised;
+  content that other programs protect stays black. Getting around either is out of scope for good.
+
 ## Updates and releases
 
 - Aether checks for updates only when the user asks. CI never publishes; the release workflow

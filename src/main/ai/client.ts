@@ -356,8 +356,8 @@ export class AiClient {
     else this.deps.emit(event);
   }
 
-  /** Runs one request to the end and returns its text and figures. */
-  async complete(request: AiChatRequest): Promise<AiCompletion> {
+  /** Runs one request to the end and returns its text and figures; `onEvent` sees it being written. */
+  async complete(request: AiChatRequest, onEvent?: (event: AiStreamEvent) => void): Promise<AiCompletion> {
     const out: AiCompletion = { text: '', reasoning: '' };
     this.collectors.set(request.requestId, (event) => {
       if (event.type === 'delta') out.text += event.text;
@@ -369,6 +369,7 @@ export class AiClient {
         if (event.stats) out.stats = event.stats;
         if (event.cancelled) out.cancelled = true;
       }
+      onEvent?.(event);
     });
     try {
       await this.chat(request);

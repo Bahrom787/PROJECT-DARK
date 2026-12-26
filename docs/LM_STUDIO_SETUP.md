@@ -72,6 +72,13 @@ LM Studio, nothing is downloaded again.
   when LM Studio reports token counts, the number of tokens and tokens per second. Nothing is
   estimated or invented; a figure the server does not send is not shown.
 
+## Models with vision
+
+Pictures (in AI Chat, the AI HUD and the [AI Screen Assistant](AI_SCREEN_ASSISTANT.md)) need a
+model that LM Studio lists as a vision model. Aether reads that from LM Studio's own API and says
+so when the chosen model reads only text. How well small print, formulas and tables are read
+depends on the model and on the memory for its context: a picture uses part of it.
+
 ## Troubleshooting
 
 | What you see | What to do |

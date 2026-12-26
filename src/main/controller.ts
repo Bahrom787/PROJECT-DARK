@@ -18,6 +18,7 @@ import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
 import { HUD_DRAG_PHASES, hudSelfPatchSchema } from '@shared/hud';
+import { SCREEN_MODES } from '@shared/screen-ai';
 import { appearanceExportSchema, parseParamsPatch, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
@@ -59,6 +60,8 @@ import { ExtensionManager } from './managers/extension-manager';
 import { UpdateManager } from './managers/update-manager';
 import { ExtensionPanel } from './managers/extension-panel';
 import { AiHud } from './managers/ai-hud';
+import { ScreenAssistant } from './managers/screen-assistant';
+import { BackgroundMode } from './managers/background-mode';
 import { applyNativeMaterial, applyTitleBarOverlay, createMainWindow } from './managers/window-manager';
 import { AiManager } from './ai/ai-manager';
 import { ShieldManager } from './shield/shield-manager';
@@ -131,6 +134,7 @@ const MAIN_COMMANDS = new Set<CommandId>([
   'studio.open',
   'ai.open',
   'ai.hud',
+  'ai.screen',
   'math.open',
   'code.open',
   'reader.toggle',
@@ -179,6 +183,8 @@ export class AetherController {
   readonly extensions: ExtensionManager;
   readonly extensionPanel: ExtensionPanel;
   readonly hud: AiHud;
+  readonly screenAssistant: ScreenAssistant;
+  readonly background: BackgroundMode;
   /** The tab on screen at the last state update (the HUD steps aside when it changes). */
   private lastActiveTabId: string | null = null;
   readonly ai: AiManager;
@@ -258,6 +264,35 @@ export class AetherController {
       changed: (state) => this.broadcaster.toUi('hud:state', state),
     });
     this.ai = new AiManager(this.db, this.settings, this.broadcaster);
+    this.screenAssistant = new ScreenAssistant({
+      db: this.db,
+      settings: () => this.settings.get(),
+      save: (patch) => void this.settings.replaceSection('screenAi', { ...this.settings.get().screenAi, ...patch }),
+      ai: this.ai,
+      translator: () => this.tr(),
+      restart: () => {
+        void this.confirmCloseUnsaved().then((ok) => {
+          if (!ok) return;
+          if (!this.confirmQuitWithDownloads()) return this.resetCloseChecks();
+          app.relaunch();
+          app.quit();
+        });
+      },
+      openSettings: (section) => {
+        this.background.showWindow();
+        this.openSettingsAt(section);
+      },
+    });
+    this.background = new BackgroundMode({
+      window: () => this.window,
+      enabled: () => {
+        const s = this.settings.get().screenAi;
+        return s.enabled && s.background;
+      },
+      ask: () => this.screenAssistant.pressed(),
+      quit: () => app.quit(),
+      translator: () => this.tr(),
+    });
     this.shield = new ShieldManager(this.db, this.settings, (counts) => {
       const byTab: Record<string, number> = {};
       for (const tab of this.model.tabs) {
@@ -306,6 +341,8 @@ export class AetherController {
     this.registerIpc();
     this.wireEvents();
     this.createWindow();
+    this.screenAssistant.applyShortcut();
+    this.background.update();
     this.performance.start();
     this.sync = this.createSync();
     // Sync shortly after start and every 5 minutes while it is set up.
@@ -355,6 +392,13 @@ export class AetherController {
     win.on('focus', refresh);
     win.on('blur', refresh);
     win.on('close', (event) => {
+      // The user keeps Aether running for the screen assistant: closing only puts the window away.
+      if (!this.quitting && this.background.keepsRunning()) {
+        event.preventDefault();
+        this.saveSession();
+        this.background.hideWindow();
+        return;
+      }
       if (!this.unsavedConfirmed) {
         // Pages with text the user typed are asked about first (an async check), then the
         // window closes again with the answer.
@@ -440,6 +484,8 @@ export class AetherController {
       // The menu bar is built once, so a new interface language needs a new menu.
       if (next.language !== prev.language) this.installAppMenu();
       if (next.hud !== prev.hud) this.hud.raise();
+      if (next.screenAi !== prev.screenAi || next.keybindings !== prev.keybindings) this.screenAssistant.settingsChanged();
+      if (next.screenAi !== prev.screenAi || next.language !== prev.language) this.background.update();
     });
     nativeTheme.on('updated', () => this.broadcaster.toAll('system:theme', nativeTheme.shouldUseDarkColors));
   }
@@ -582,6 +628,8 @@ export class AetherController {
   // ---------------- shortcuts ----------------
 
   /** Tab whose settings page is recording a new shortcut: its keys are not treated as commands. */
+  /** Settings pages that have recorded a shortcut, each watched once for being closed. */
+  private readonly recorders = new WeakSet<WebContents>();
   private recordingTabId: string | null = null;
 
   private onInput(tabId: string | null, input: Input, event: Electron.Event): void {
@@ -733,6 +781,10 @@ export class AetherController {
       case 'ai.hud':
         this.hud.toggle(this.settings.get().hud.focusOnShortcut);
         break;
+      case 'ai.screen':
+        if (this.settings.get().screenAi.enabled) this.screenAssistant.pressed();
+        else this.openSettingsAt('screen-ai');
+        break;
       case 'math.open':
         open('aether://math/');
         break;
@@ -796,6 +848,18 @@ export class AetherController {
         }
       }
     }
+  }
+
+  /** Opens one section of Settings, in the settings tab of this workspace if there is one. */
+  private openSettingsAt(section: string): void {
+    const url = `aether://settings/#${section}`;
+    const existing = this.model.tabsOf(this.model.activeWorkspaceId).find((x) => x.url.startsWith('aether://settings/'));
+    if (!existing) {
+      this.tabs.create({ url });
+      return;
+    }
+    this.tabs.activate(existing.id);
+    this.tabs.navigate(existing.id, url, true);
   }
 
   /**
@@ -1163,6 +1227,7 @@ export class AetherController {
       (contents) => this.tabIdOf(contents) !== null,
       (contents) => this.extensionPanel.isPanel(contents),
       (contents) => this.hud.isHud(contents),
+      (contents) => this.screenAssistant.isScreen(contents),
     );
     const tab = (value: unknown) => str(value, 64);
     /** Text in the interface language at the moment it is shown. */
@@ -1518,7 +1583,15 @@ export class AetherController {
     );
 
     router.handle('shortcuts:recording', (sender, active) => {
-      this.recordingTabId = bool(active) ? this.tabIdOf(sender.contents) : null;
+      const recording = bool(active);
+      const { contents } = sender;
+      this.recordingTabId = recording ? this.tabIdOf(contents) : null;
+      this.screenAssistant.suspend(recording);
+      // A settings page that closes while recording must not leave the shortcut off.
+      if (recording && !this.recorders.has(contents)) {
+        this.recorders.add(contents);
+        contents.once('destroyed', () => this.screenAssistant.suspend(false));
+      }
     });
     router.handle('command:run', (_s, id) => {
       if (!COMMAND_IDS.includes(id as CommandId)) throw new Error('Unknown command');
@@ -1760,6 +1833,46 @@ export class AetherController {
       return true;
     });
     router.handle('hud:interacted', () => this.hud.interacted());
+
+    const assistant = this.screenAssistant;
+    router.handle('screen:state', () => assistant.state());
+    router.handle('screen:allow', (_s, always) => void assistant.steps.allow(bool(always)));
+    router.handle('screen:close', () => assistant.steps.close());
+    router.handle('screen:setMode', (_s, mode) => void assistant.steps.setMode(oneOf(mode, SCREEN_MODES)));
+    router.handle('screen:ask', (_s, question) => void assistant.steps.ask(str(question, 4000)));
+    router.handle('screen:retry', () => void assistant.steps.retry());
+    router.handle('screen:stop', () => assistant.steps.stop());
+    router.handle('screen:newPicture', (_s, displayId) => void assistant.newPicture(displayId === null ? null : num(displayId)));
+    router.handle('screen:useModel', (_s, model) => void assistant.steps.useModel(str(model, 200)));
+    router.handle('screen:picture', () => assistant.steps.currentPicture());
+    router.handle('screen:savePicture', () => assistant.savePicture());
+    router.handle('screen:drag', (_s, kind, phase, x, y) =>
+      assistant.dragTo(oneOf(kind, ['move', 'resize'] as const), oneOf(phase, HUD_DRAG_PHASES), num(x, -100_000, 100_000), num(y, -100_000, 100_000)),
+    );
+    router.handle('screen:openSettings', (_s, section) => assistant.openSettings(oneOf(section, ['screen-ai', 'ai'] as const)));
+    router.handle('screen:openLink', (_s, url) => {
+      const address = str(url, 4096);
+      if (!/^https?:\/\//i.test(address)) throw new Error('Only web addresses');
+      this.background.showWindow();
+      this.tabs.create({ url: address });
+    });
+    router.handle('screen:openAccess', () => assistant.openAccessSettings());
+    router.handle('screen:restart', () => assistant.restart());
+    router.handle('screen:info', () => assistant.info());
+    router.handle('screen:revoke', (_s, providerId, origin) => {
+      assistant.revoke(str(providerId, 64), str(origin, 512));
+      return assistant.info();
+    });
+    router.handle('screen:setKeep', (_s, keep) => {
+      assistant.setKeep(bool(keep));
+      return assistant.info();
+    });
+    router.handle('screen:clearSaved', async () => {
+      await assistant.clearSaved();
+      return assistant.info();
+    });
+    router.handle('screen:openSaved', () => assistant.openSavedFolder());
+
     router.handle('ai:history', () => this.ai.history());
     router.handle('ai:clearHistory', () => this.ai.clearHistory());
     router.handle('ai:system', () => this.ai.systemInfo());
@@ -2168,7 +2281,11 @@ export class AetherController {
     router.handle('update:status', () => this.updates.current);
     router.handle('update:check', () => this.updates.check());
     router.handle('update:download', () => this.updates.download());
-    router.handle('update:install', () => this.updates.install());
+    router.handle('update:install', () => {
+      // The installer closes the window itself; it must not be put away in the background then.
+      this.background.leaving = true;
+      this.updates.install();
+    });
     router.handle('app:info', () => ({
       name: app.getName(),
       version: app.getVersion(),
@@ -2363,6 +2480,8 @@ export class AetherController {
     this.fullscreen.dispose();
     this.extensionPanel.destroy();
     this.hud.destroy();
+    this.screenAssistant.destroy();
+    this.background.destroy();
     if (this.settings.get().privacy.clearOnExit) {
       this.history.clear(null, null);
       await Promise.all(this.sessions.all().map((ses) => ses.clearStorageData().then(() => ses.clearCache()).catch(() => undefined)));

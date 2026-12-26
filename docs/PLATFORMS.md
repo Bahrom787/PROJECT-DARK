@@ -24,6 +24,8 @@ instead of crashing.
 - Mica or Acrylic behind the window when Windows supports it. Electron supports these
   materials on Windows 11 22H2 and later. On Windows 10 the call fails quietly and the window
   uses a solid background.
+- The AI Screen Assistant is an always-on-top window. It shows over full-screen browsers, players and
+  office programs; games in exclusive full screen can cover it.
 - Scaling follows the display's scale setting (Chromium handles per-monitor DPI).
 
 **macOS**
@@ -33,6 +35,9 @@ instead of crashing.
 - The app menu with the usual system shortcuts (⌘Q, ⌘H, ⌘W, Edit menu for copy and paste)
   is built on macOS only; on Windows and Linux Aether shows its own "⋯" menu.
 - Native fullscreen in its own Space.
+- The AI Screen Assistant is a panel that joins every Space, also those of full-screen programs. It
+  needs the Screen Recording permission (System Settings → Privacy & Security); an app that is not
+  signed with a certificate may be asked for it again after an update.
 - Hardened runtime with the entitlements in `build/entitlements.mac.plist`: JIT for V8, and
   camera and microphone so that sites can ask for them (Aether asks the user first). The
   `NS*UsageDescription` strings macOS shows are set in `electron-builder.yml`.

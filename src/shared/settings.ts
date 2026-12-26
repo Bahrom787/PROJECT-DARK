@@ -10,6 +10,7 @@ import { clockSchema } from './clock';
 import { widgetPanelSchema } from './widget-panel';
 import { quickAccessSchema } from './quick-access';
 import { hudSchema } from './hud';
+import { screenAiSchema } from './screen-ai';
 import { withRequiredToolbarItems } from './studio';
 
 const hexOrRgba = z.string().min(3).max(64).regex(/^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/);
@@ -490,6 +491,8 @@ export const settingsSchema = z.object({
   quickAccess: quickAccessSchema,
   /** The floating AI HUD over the page (src/shared/hud.ts). */
   hud: hudSchema.default(() => hudSchema.parse({})),
+  /** The AI Screen Assistant (src/shared/screen-ai.ts). What it may send where is not kept here. */
+  screenAi: screenAiSchema.default(() => screenAiSchema.parse({})),
   reader: z
     .object({
       theme: z.enum(['auto', 'light', 'dark', 'sepia']).default('auto'),
