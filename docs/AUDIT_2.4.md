@@ -93,6 +93,7 @@ under "found in the review of these fixes", E3 in the app as well.
 | E9 | Turned off in the moment before the capture, the screen was still taken (and dropped) | Asked once more right before |
 | E10 | "Save as…" left open after turning the assistant off could still save | Checked again after the dialog |
 | E11 | "Not sent" because of too many marked areas was silent; a drag could get stuck; screen readers did not hear where an area is | A message; the drag ends with the pointer; positions are announced |
+| E12 | A question typed in the moment another answer was being started was lost (found by a failed run on GitHub) | The window keeps the text until the question is accepted |
 
 **Known and not fixed:** with several monitors the system hands Electron a still picture of each of
 them for one press; there is no way to ask for one. Aether looks only at the chosen one and drops the

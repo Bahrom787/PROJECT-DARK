@@ -643,6 +643,17 @@ describe('found in the review of these fixes', () => {
     expect(seen).toHaveLength(0);
     expect(flow.current().phase).toBe('review');
   });
+  it('a question asked while another answer is written is refused, so the window can keep it', async () => {
+    const { flow, send } = setup();
+    await flow.open();
+    expect(flow.canAsk).toBe(false);
+    await send();
+    expect(flow.canAsk).toBe(true);
+    const other = flow.setMode('answers');
+    expect(flow.canAsk).toBe(false);
+    await other;
+    expect(flow.canAsk).toBe(true);
+  });
   it('a monitor that now has the number of the chosen one is not taken for it', () => {
     const want = { id: 2, name: 'DELL', width: 800, height: 600, unique: true };
     const pick = (displays: ScreenDisplay[], fixedDisplay: typeof want | null = want) => chooseDisplay(displays, { display: 'fixed', fixedDisplay }, 1);

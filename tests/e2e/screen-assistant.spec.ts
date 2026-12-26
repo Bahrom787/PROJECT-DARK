@@ -85,9 +85,12 @@ test.afterAll(async () => {
   server.close();
 });
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   received = [];
   pieceMs = 5;
+  // After a failed test Playwright starts Aether anew, with the assistant off; the rest of the
+  // tests should still say something about themselves.
+  if (!test.info().title.startsWith('is off after')) await turn(true);
 });
 
 type Bridge = { invoke: (channel: string, ...args: unknown[]) => Promise<unknown> };
@@ -282,6 +285,8 @@ test('explanations and a question use the same picture', async () => {
   await page.locator('[data-mode="explain"]').click();
   await expect.poll(() => received.length).toBe(2);
   expect(JSON.stringify(received[1]!.messages[0])).toContain('step by step');
+  // The window must be on this mode's answer: until then "done" is the one of the mode before.
+  await expect(page.locator('[data-mode="explain"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await page.getByTestId('screen-question').fill('Why went?');
   await page.getByTestId('screen-question').press('Enter');

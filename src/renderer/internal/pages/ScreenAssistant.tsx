@@ -317,8 +317,7 @@ function Answers({ state }: { state: ScreenState }) {
   const ask = () => {
     const text = question.trim();
     if (!text || !canAsk) return;
-    setQuestion('');
-    void call('screen:ask', text);
+    void call('screen:ask', text).then((asked) => asked && setQuestion((now) => (now.trim() === text ? '' : now)));
   };
   const all = turns.filter((x) => x.status === 'done' || x.status === 'stopped').map((x) => splitThinking(x.text).answer.trim()).filter(Boolean).join('\n\n');
 

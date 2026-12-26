@@ -338,11 +338,15 @@ export class ScreenFlow {
     if (!ready && this.picture && (phase === 'answer' || phase === 'working')) await this.send('');
   }
 
+  /** There is an answer to ask about, and none is being written. */
+  get canAsk(): boolean {
+    return this.state.phase === 'answer' && !this.busy && !!this.picture && this.threads[this.state.mode][0]?.status === 'done';
+  }
+
   /** A question about the same picture. */
   async ask(question: string): Promise<void> {
     const text = question.trim();
-    if (!text || this.state.phase !== 'answer' || this.busy || !this.picture) return;
-    if (this.threads[this.state.mode][0]?.status !== 'done') return;
+    if (!text || !this.canAsk) return;
     await this.send(text);
   }
 

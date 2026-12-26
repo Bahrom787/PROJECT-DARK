@@ -346,7 +346,8 @@ export interface InvokeMap {
   'screen:close': () => void;
   'screen:setMode': (mode: ScreenMode) => void;
   /** A question about the same picture. */
-  'screen:ask': (question: string) => void;
+  /** False when it cannot be asked now (another answer is being written); the window keeps the text. */
+  'screen:ask': (question: string) => boolean;
   'screen:retry': () => void;
   'screen:stop': () => void;
   /** Takes one new picture, of the same choice of monitor or of the given one. */

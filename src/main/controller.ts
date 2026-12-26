@@ -1855,7 +1855,12 @@ export class AetherController {
     router.handle('screen:readText', () => assistant.readText());
     router.handle('screen:close', () => assistant.steps.close());
     router.handle('screen:setMode', (_s, mode) => void assistant.steps.setMode(oneOf(mode, SCREEN_MODES)));
-    router.handle('screen:ask', (_s, question) => void assistant.steps.ask(str(question, 4000)));
+    router.handle('screen:ask', (_s, question) => {
+      const text = str(question, 4000);
+      if (!assistant.steps.canAsk) return false;
+      void assistant.steps.ask(text);
+      return true;
+    });
     router.handle('screen:retry', () => void assistant.steps.retry());
     router.handle('screen:stop', () => assistant.steps.stop());
     router.handle('screen:newPicture', (_s, displayId) => void assistant.newPicture(displayId === null ? null : num(displayId)));

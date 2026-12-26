@@ -263,7 +263,7 @@ export class ScreenAssistant {
     return this.flow.current();
   }
 
-  get steps(): Pick<ScreenFlow, 'useModel' | 'setMode' | 'ask' | 'retry' | 'stop' | 'close'> {
+  get steps(): Pick<ScreenFlow, 'useModel' | 'setMode' | 'canAsk' | 'ask' | 'retry' | 'stop' | 'close'> {
     return this.flow;
   }
 
