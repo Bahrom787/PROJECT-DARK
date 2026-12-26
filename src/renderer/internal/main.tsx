@@ -5,7 +5,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@common/styles.css';
-import { HUD_PAGE, INTERNAL_PAGES, PANEL_PAGE, type InternalPage } from '@shared/url';
+import { HUD_PAGE, INTERNAL_PAGES, PANEL_PAGE, SCREEN_PAGE, type InternalPage } from '@shared/url';
 import { BridgeShell, PlainShell } from './Shell';
 
 const host = location.hostname as InternalPage;
@@ -37,6 +37,9 @@ const isPanel = location.hostname === PANEL_PAGE;
 // The AI HUD, too, has its own view over the page and its own shell (see Hud).
 const HudPage = lazy(() => import('./pages/Hud'));
 const isHud = location.hostname === HUD_PAGE;
+// The AI Screen Assistant is a window of its own outside the browser (see ScreenAssistant).
+const ScreenAssistant = lazy(() => import('./pages/ScreenAssistant'));
+const isScreen = location.hostname === SCREEN_PAGE;
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
@@ -47,6 +50,10 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     ) : isHud ? (
       <Suspense fallback={null}>
         <HudPage />
+      </Suspense>
+    ) : isScreen ? (
+      <Suspense fallback={null}>
+        <ScreenAssistant />
       </Suspense>
     ) : withoutBridge ? (
       <PlainShell>

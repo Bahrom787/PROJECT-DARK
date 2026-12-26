@@ -5,6 +5,10 @@ than expected.
 
 ## Next
 
+- **Check the AI Screen Assistant on Windows and macOS** (docs/WHATS_NEW_2.4.ru.md, last section):
+  over other programs' full screen, several monitors, scaling 125–200 %, the macOS permission, and
+  real models with vision.
+
 - **Check 2.3 on the Windows PC with Magnitude** (docs/WHATS_NEW_2.3.ru.md, last section):
   the HUD sizes and model menu, the AI Control Center, scaling 100–200 % and a second monitor.
 - **Rest of the 2.3 task, not done yet:** several windows and moving tabs between them; Web

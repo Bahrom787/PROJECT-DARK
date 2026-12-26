@@ -3,6 +3,38 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [2.4.0-beta.1] - not released yet
+
+AI Screen Assistant. Built on 2.3.0-beta.1; connections, keys, the Magnitude and LM Studio
+integrations and the AI HUD work as before. Checked on Linux with one virtual monitor and a
+stand-in server; the unit tests run on Windows and macOS in CI and the installers are built there.
+It has not been tried on a Windows or Mac desktop, with several monitors or with a real model.
+
+### Added
+- **AI Screen Assistant** (docs/AI_SCREEN_ASSISTANT.md): a system-wide shortcut (`Ctrl+Alt+Space`,
+  `Ctrl+Shift+Space` on macOS) takes one picture of the screen, a model with vision reads it, and
+  short answers with the numbers of the tasks appear in a small window of its own above every
+  program, also above full screen. The same shortcut closes it. A second mode explains the answers
+  for studying; questions about the same picture are possible.
+- Choice of the captured monitor and of the monitor for the window; place, size, opacity, font and
+  text size; a connection and model only for pictures of the screen.
+- Pictures stay in memory and go to another computer only after the window has shown the picture
+  and the server and the user agreed, once or always for that address. Keeping pictures on disk is
+  off by default and set apart from the settings files.
+- The macOS Screen Recording permission is checked, explained and linked.
+- "Keep running when the browser window is closed" (off by default), with an icon in the
+  notification area or the menu bar.
+
+### Fixed
+- **LM Studio models with vision** are recognised from the type LM Studio reports, also in AI Chat
+  and the AI HUD.
+- A server that refuses a picture because the model cannot read one now gives a clear message
+  instead of its raw error.
+
+### On purpose
+The window is visible in screen sharing and recordings, and content a program protects from capture
+stays black: Aether does not get around proctoring or capture restrictions.
+
 ## [2.3.0-beta.1] - not released yet
 
 Intelligence & personalization. Built on 2.2.0-beta.1; the Magnitude and LM Studio integrations,

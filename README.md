@@ -27,8 +27,8 @@ work, and sync between your computers through a folder you already share.
 
 ## Status
 
-Version 2.3.0-beta.1, not released yet (what is new: [CHANGELOG.md](CHANGELOG.md), in Russian
-with how to use it: [docs/WHATS_NEW_2.3.ru.md](docs/WHATS_NEW_2.3.ru.md)). What has been
+Version 2.4.0-beta.1, not released yet (what is new: [CHANGELOG.md](CHANGELOG.md), in Russian
+with how to use it: [docs/WHATS_NEW_2.4.ru.md](docs/WHATS_NEW_2.4.ru.md)). What has been
 verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
@@ -36,11 +36,13 @@ verified, and how:
 | Typecheck, ESLint, unit tests (Vitest) | Passing: 448 tests in 45 files | CI runs the unit tests on Windows and macOS for every pull request |
 | End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 80 tests; on a loaded machine a test can time out now and then | Not run |
 | AI features (providers, Magnitude, HUD, AI Control Center, routing, benchmark) | Tested against stand-in servers that speak each provider's protocol | The Magnitude integration of 2.1 was checked by the maintainer on a Windows PC with a real model; the 2.3 additions were not |
+| AI Screen Assistant | End-to-end with a real system-wide key press, a real picture of the virtual screen, full screen and a minimised browser window; one virtual monitor and a stand-in model server | Not run: other programs' full screen, the macOS permission and real models still need a person |
 | Several monitors, display scaling 125–200 % | Not available here | Not run |
 | Packaged app (`electron-builder --dir`), Electron fuses | Checked for 2.0 | Installers are built in GitHub Actions into an unpublished draft release; unsigned; not tried on real machines for 2.3 |
 | Code signing, notarisation, update feed | Not configured on purpose | Needs certificates and a feed from the maintainers |
 
-The 2.3 audit (fixed problems and their tests) is in [docs/AUDIT_2.3.md](docs/AUDIT_2.3.md);
+What the AI HUD had and lacked for the screen assistant is in
+[docs/AUDIT_2.4.md](docs/AUDIT_2.4.md). The 2.3 audit is in [docs/AUDIT_2.3.md](docs/AUDIT_2.3.md);
 before/after measurements in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#aether-23-2026-12-23).
 
 Electron 45.8 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
@@ -90,6 +92,11 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
   Vision models, saved chats, Markdown with formulas and code, prompt and generation speed
   measured separately. Local requests never move to a cloud service by themselves. See
   [docs/AI_SETUP.md](docs/AI_SETUP.md) and [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md).
+- **AI Screen Assistant (2.4):** a shortcut that works in every program takes one picture of the
+  screen, and a model with vision answers in a small window on top, also over full screen: short
+  answers with the numbers of the tasks, or explanations for studying. Pictures are not kept, and
+  Aether asks before one leaves this computer. See
+  [docs/AI_SCREEN_ASSISTANT.md](docs/AI_SCREEN_ASSISTANT.md).
 - **AI Performance Center and AI Benchmark** (`aether://performance`): measured speed, time to
   first token, tokens and context of every answer, a history, and a benchmark of 12 tasks
   (algebra, geometry, logic, code, reading, pictures) whose answers are checked, saved locally.
@@ -201,6 +208,7 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Processes, tabs, storage, IPC, AI |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Connecting a model, keys, privacy |
 | [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | Every AI provider, modes, the benchmark |
+| [docs/AI_SCREEN_ASSISTANT.md](docs/AI_SCREEN_ASSISTANT.md) | The screen assistant: use, privacy, limits |
 | [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md) | A local model in LM Studio, for example Qwen 30B |
 | [docs/MAGNITUDE_SETUP.md](docs/MAGNITUDE_SETUP.md) | A local model in Magnitude |
 | [docs/SYNC.md](docs/SYNC.md) | Sync between your computers |
@@ -217,7 +225,7 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 
 ## Known limitations
 
-- Aether has one window. Tabs move between workspaces, not between windows.
+- Aether has one browser window (the screen assistant's small window is separate). Tabs move between workspaces, not between windows.
 - Most Chrome Web Store extensions do not work; only unpacked extensions load.
 - Nothing has been run on a real Windows or Mac yet (see Status).
 - Installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn.

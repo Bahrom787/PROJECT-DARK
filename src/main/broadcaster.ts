@@ -1,6 +1,6 @@
 import { webContents, type WebContents } from 'electron';
 import type { EventChannel, EventMap } from '@shared/ipc';
-import { HUD_EVENTS, INTERNAL_EVENTS, PANEL_EVENTS } from '@shared/ipc';
+import { HUD_EVENTS, INTERNAL_EVENTS, PANEL_EVENTS, SCREEN_EVENTS } from '@shared/ipc';
 import { bridgeKindFor } from '@shared/url';
 
 /**
@@ -13,6 +13,7 @@ export function receivesEvent(url: string, event: EventChannel): boolean {
   if (kind === 'internal') return INTERNAL_EVENTS.includes(event);
   if (kind === 'panel') return PANEL_EVENTS.includes(event);
   if (kind === 'hud') return HUD_EVENTS.includes(event);
+  if (kind === 'screen') return SCREEN_EVENTS.includes(event);
   return false;
 }
 

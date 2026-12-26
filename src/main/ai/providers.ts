@@ -255,6 +255,9 @@ export function parseLmStudioModels(json: unknown): AiModelInfo[] {
         ['loadedContext', num(m['loaded_context_length'])],
       ];
       for (const [key, value] of optional) if (value !== undefined) (info as unknown as Record<string, unknown>)[key] = value;
+      // LM Studio lists models that read pictures as "vlm" and text-only ones as "llm".
+      if (info.type === 'vlm') info.vision = true;
+      else if (info.type === 'llm') info.vision = false;
       return info;
     });
 }
