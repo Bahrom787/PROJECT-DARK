@@ -247,11 +247,11 @@ each, taken in turns; every run is shown.
 
 | Scenario | Memory before → after (MB) | Main process (MB) | Idle CPU (%) | Tab switch (ms) |
 |---|---|---|---|---|
-| 1 tab | 601, 601, 602 → 600, 601, 597 | 194–195 → 192–194 | 3.3, 4.2, 4.2 → 3.6, 3.3, 3.9 | – |
-| 20 tabs | 2492, 2495, 2488 → 2514, 2482, 2494 | 216–217 → 216–217 | 9.6, 11.4, 11.7 → 8.6, 10.7, 11.5 | 22.8, 24.7, 25.0 → 24.1, 23.8, 26.3 |
-| 10 tabs + assistant + split | 1499, 1503, 1509 → 1506, 1503, 1494 | 204–208 → 205–206 | 7.8, 7.6, 8.7 → 8.6, 11.5, 8.3 | 23.3, 23.9, 25.2 → 25.0, 26.8, 24.0 |
+| 1 tab | 600, 603, 595 → 598, 593, 596 | 192–195 → 190–193 | 3.3, 3.5, 3.6 → 2.8, 3.5, 3.8 | – |
+| 20 tabs | 2523, 2498, 2464 → 2505, 2474, 2457 | 214–217 → 215–217 | 8.7, 9.4, 9.3 → 9.3, 9.6, 9.3 | 24.5, 22.9, 22.4 → 23.8, 24.2, 23.8 |
+| 10 tabs + assistant + split | 1495, 1485, 1489 → 1508, 1485, 1486 | 203–207 → 203–206 | 6.3, 6.9, 8.1 → 7.6, 7.6, 7.4 | 22.4, 23.0, 23.7 → 23.2, 23.0, 23.4 |
 
-Start-up, nine launches: 587–655 ms before (median 621), 580–733 ms after (median 634). Browsing
+Start-up, nine launches: 570–606 ms before with one of 1088 (median 587), 561–672 ms after (median 621). Browsing
 costs the same within the spread between runs: the screen assistant does nothing until it is used,
 and it is off by default.
 
