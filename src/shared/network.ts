@@ -59,3 +59,18 @@ export function isTailscaleHost(rawHost: string): boolean {
   const v4 = ipv4(host);
   return !!v4 && v4[0] === 100 && v4[1]! >= 64 && v4[1]! <= 127;
 }
+
+/**
+ * A server address in one exact form (scheme, host, port and path, without a trailing slash), to
+ * tell whether two are the same; null for anything that is not http(s).
+ */
+export function serverAddress(baseUrl: string): string | null {
+  try {
+    const url = new URL(baseUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    url.hash = '';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}

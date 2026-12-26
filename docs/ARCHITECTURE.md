@@ -149,6 +149,21 @@ Saved chats live in the profile's database (`ai/chat-store.ts`); assistant modes
 - **Reasoning effort**: `listedEfforts` and `effortToSend` (`shared/ai.ts`); the client drops an
   effort the model does not list. `parseParamsPatch` keeps only the values a request sets.
 
+### Aether 2.4 additions
+
+- **AI Screen Assistant**: `main/screen/screen-flow.ts` holds the steps (picture, permission,
+  looking it over, model check, request, answers) without Electron; every request goes through its `send()`.
+  `main/managers/screen-assistant.ts` owns the system-wide shortcut, the window and what the user
+  allowed (database keys `screenAi.active` and `screenAi.keepScreenshots`, not settings). Pictures
+  are Buffers that are overwritten when they are not needed any more. Text is read by Tesseract in a
+  utility process (`main/screen/ocr-process.ts`; its files are in `out/main/ocr`).
+  The window is a `BrowserWindow` of its own on `aether://screen`, always on top, shown with
+  `showInactive`, a panel on macOS, made for each press and destroyed when it closes. Its sender kind is `screen` with
+  `SCREEN_CHANNELS` and `SCREEN_EVENTS`; it receives the state and sends steps: which areas to leave
+  out, never a picture, and the address it showed only to be compared. `AiManager.ask` runs its requests outside the chats.
+- **Background mode** (`main/managers/background-mode.ts`): with the setting on, closing the browser
+  window hides it and a tray icon stays.
+
 ## Tabs: typed text and sleeping
 
 `TabManager.unsavedInput` asks the page, in an isolated world, whether a text field or text area

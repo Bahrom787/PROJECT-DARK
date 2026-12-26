@@ -239,6 +239,37 @@ measured:
 
 Not measured: Windows or macOS, a real graphics card, the HUD on a heavy page, 125–200 % scaling.
 
+## Aether 2.4.0-beta.2 (2026-12-26)
+
+Same kind of machine (Linux VM with 4 processors, Xvfb, no graphics card). Before = `main` at
+81b86f1 (2.4.0-beta.1), after = the beta.2 branch, both with the same `node_modules`. Three runs
+each, taken in turns; every run is shown.
+
+| Scenario | Memory before → after (MB) | Main process (MB) | Idle CPU (%) | Tab switch (ms) |
+|---|---|---|---|---|
+| 1 tab | 601, 601, 602 → 600, 601, 597 | 194–195 → 192–194 | 3.3, 4.2, 4.2 → 3.6, 3.3, 3.9 | – |
+| 20 tabs | 2492, 2495, 2488 → 2514, 2482, 2494 | 216–217 → 216–217 | 9.6, 11.4, 11.7 → 8.6, 10.7, 11.5 | 22.8, 24.7, 25.0 → 24.1, 23.8, 26.3 |
+| 10 tabs + assistant + split | 1499, 1503, 1509 → 1506, 1503, 1494 | 204–208 → 205–206 | 7.8, 7.6, 8.7 → 8.6, 11.5, 8.3 | 23.3, 23.9, 25.2 → 25.0, 26.8, 24.0 |
+
+Start-up, nine launches: 587–655 ms before (median 621), 580–733 ms after (median 634). Browsing
+costs the same within the spread between runs: the screen assistant does nothing until it is used,
+and it is off by default.
+
+The screen assistant itself (`tests/perf/screen-assistant.spec.ts`, 15 pictures in a row, a stand-in
+server that answers at once, so none of this is the model's time):
+
+| Screen | Press → picture on show | Send → server has all of it | Request | Reading the text (on request) |
+|---|---|---|---|---|
+| 1440 × 900 | 766 ms (longest 809) | 194 ms (longest 223) | 327 KB | 5.3 s |
+| 3840 × 2160 | 709 ms (longest 758) | 350 ms (longest 421) | 375 KB | 7.9 s |
+
+The window is made anew for each press and destroyed afterwards, which is part of the 0.7 s; in
+beta.1 it stayed for five minutes with the picture in it. After 15 pictures the main process took 223
+and 285 MB (239 and 260 MB after the third), with the same number of processes, so pictures do not
+pile up. The installer grows by about 12 MB for text recognition.
+
+Not measured: Windows, macOS, a real graphics card, a real model.
+
 ## Limits
 
 - No comparison with Chrome, Edge or other browsers has been run.

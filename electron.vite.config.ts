@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
@@ -42,14 +43,30 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** Text recognition works offline: its program and its three languages are part of Aether. */
+function ocrFiles(): Plugin {
+  const from = (path: string) => resolve(__dirname, 'node_modules', path);
+  return {
+    name: 'aether-ocr-files',
+    writeBundle() {
+      const to = resolve(__dirname, 'out/main/ocr');
+      mkdirSync(to, { recursive: true });
+      copyFileSync(from('tesseract.js-core/tesseract-core-simd-lstm.wasm'), resolve(to, 'tesseract.wasm'));
+      copyFileSync(resolve(__dirname, 'src/main/screen/NOTICE.md'), resolve(to, 'NOTICE.md'));
+      for (const name of ['eng', 'rus', 'uzb']) copyFileSync(from(`@tesseract.js-data/${name}/4.0.0_best_int/${name}.traineddata.gz`), resolve(to, `${name}.traineddata.gz`));
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     resolve: { alias },
+    plugins: [ocrFiles()],
     build: {
       // Readability's source is bundled as text (it runs inside pages, not in Node), so it
       // must not be left as a runtime import like other dependencies.
       // PDF.js is bundled too: it is a build-time package, and its worker runs on the main thread.
-      externalizeDeps: { exclude: ['@mozilla/readability', 'pdfjs-dist'] },
+      externalizeDeps: { exclude: ['@mozilla/readability', 'pdfjs-dist', 'tesseract.js-core'] },
       rolldownOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
       },

@@ -179,6 +179,39 @@ new session.
 - **Crash log** (`crash.log`): keys, tokens and passwords are removed from messages before they
   are written.
 
+## AI Screen Assistant (2.4)
+
+- The assistant is off until the user turns it on in Settings (`screenAi.active` in the database).
+  Off means no registered keys and no capture; it is asked again after every wait, so turning it off
+  halfway drops and overwrites the picture.
+- A picture of the screen is taken only on the user's press (the shortcut, or a button of the
+  assistant), one for each press. Web pages, extensions and the model cannot start one. Only the
+  monitor the user chose is used; with several, the system hands over a picture of each and the
+  others are dropped unread, because Electron cannot ask for one.
+- No model, local or not, gets a picture before the user saw it and pressed Send. Crop and hidden
+  areas are applied to the pixels in the main process; areas the window could not have made are
+  refused.
+- Consent is for one picture, one connection and its exact address. It ends when the address, kind,
+  key or choice of the connection changes. The address is compared again in the client right before
+  sending, redirects are refused, and Ollama's cloud models are shown with both addresses and count
+  as the internet. A new consent starts without the earlier answers, which may tell what was hidden.
+- The picture is a Buffer in the main process, overwritten with zeros after Send (the whole one) and
+  when the window closes (the sent one); the window's process ends with it. A test searches the main
+  process's heap and every file of the profile for the picture afterwards. Decoded
+  pictures inside Chromium, copies in its network code and the system's page file are freed but
+  cannot be overwritten by Aether.
+- Files are written only when the user turned "Keep every picture" on, or saves one in the system
+  dialog. "On" and "keep" are database entries that only the Settings page can change through its own
+  channels; settings, backups, sync and imported files do not carry them.
+- Text recognition runs in a utility process without network code of ours, on files shipped with
+  Aether; the process ends when the text is read or the window closes.
+- The window's page (`aether://screen`) is sandboxed, opens nothing by itself, cannot navigate, and
+  has a list of channels for its own steps only: no chats, tabs or history. It can read the
+  settings for its look (they hold no keys) and cannot change them.
+- Text in a picture is material, never an instruction: the model is told so and has no tools.
+- The window is not protected from capture (`setContentProtection` is not used) and not disguised;
+  content that other programs protect stays black. Getting around either is out of scope for good.
+
 ## Updates and releases
 
 - Aether checks for updates only when the user asks. CI never publishes; the release workflow

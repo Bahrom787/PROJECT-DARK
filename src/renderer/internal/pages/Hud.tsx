@@ -47,6 +47,7 @@ import { rich, StatusDot, statusText } from '@common/ai-status';
 import { useDocumentLanguage, useT } from '@common/i18n';
 import { startCoreSync, useCore } from '@common/store';
 import { applyAppearance } from '@common/theme';
+import { ASSISTANT_FONTS, startDrag } from '@common/floating';
 import { useEffects } from '@common/effects';
 import { CopyButton } from '@common/chat/CopyButton';
 import { RoutedNote } from '@common/chat/RoutedNote';
@@ -54,13 +55,6 @@ import { useChat, type ContextItem } from '@common/chat/useChat';
 import { cleanError, useConnection, useTargetStatus } from '@common/chat/useConnection';
 
 const Markdown = lazy(() => import('@common/chat/Markdown').then((m) => ({ default: m.Markdown })));
-
-const FONTS: Record<HudSettings['font'], string> = {
-  system: 'var(--ae-font)',
-  sans: 'Inter, "Segoe UI", system-ui, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: 'ui-monospace, "SF Mono", Consolas, monospace',
-};
 
 const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   none: msg('No reasoning'),
@@ -368,30 +362,7 @@ export default function Hud() {
   const pickPoint = (e: ReactPointerEvent) => ({ x: e.clientX, y: e.clientY });
 
   const drag = (kind: 'move' | 'resize') => (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || state.fullscreen || (e.target as HTMLElement).closest('button, select, input, textarea')) return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    void call('hud:drag', kind, 'start', e.screenX, e.screenY);
-    let done = false;
-    const move = (ev: PointerEvent) => void call('hud:drag', kind, 'move', ev.screenX, ev.screenY);
-    const finish = (phase: 'end' | 'cancel') => (ev: PointerEvent) => {
-      if (done) return;
-      done = true;
-      // Let go on the HUD: the new place is saved. Cut off (the pointer was lost, the window lost
-      // focus, a touch was cancelled): the HUD goes back to where it was.
-      void call('hud:drag', kind, phase, ev.screenX, ev.screenY);
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', cancel);
-      el.removeEventListener('lostpointercapture', cancel);
-    };
-    const up = finish('end');
-    const cancel = finish('cancel');
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', cancel);
-    el.addEventListener('lostpointercapture', cancel);
+    if (!state.fullscreen) startDrag(e, (phase, x, y) => void call('hud:drag', kind, phase, x, y));
   };
 
   /** The conversation as a Markdown file, where the user chooses; answers only, no reasoning. */
@@ -434,7 +405,7 @@ export default function Hud() {
   const tint = hud.background ? withAlpha(hud.background, look.opacity) : `color-mix(in srgb, var(--ae-surface-solid) ${Math.round(look.opacity * 100)}%, transparent)`;
   const shellStyle = {
     fontSize: hud.fontSize,
-    fontFamily: FONTS[hud.font],
+    fontFamily: ASSISTANT_FONTS[hud.font],
     ...(hud.text ? { color: hud.text, '--ae-text': hud.text } : {}),
     ...(hud.accent ? { '--ae-accent': hud.accent } : {}),
     borderRadius: state.fullscreen ? 0 : look.radius,

@@ -54,6 +54,7 @@ export type CommandId =
   | 'ai.toggle'
   | 'ai.open'
   | 'ai.hud'
+  | 'ai.screen'
   | 'math.open'
   | 'code.open'
   | 'devmode.toggle'
@@ -137,6 +138,9 @@ export const COMMANDS: CommandDefinition[] = [
   { id: 'ai.toggle', title: msg('AI Assistant'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+Space' },
   { id: 'ai.open', title: msg('AI Chat in a tab'), category: 'Tools', defaultKey: null },
   { id: 'ai.hud', title: msg('AI HUD over the page'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+A' },
+  // Registered with the system, so it works in every program (main/managers/screen-assistant.ts).
+  // Ctrl+Option+Space switches the input source on macOS, so the Mac has its own keys.
+  { id: 'ai.screen', title: msg('AI Screen Assistant (in any program)'), category: 'Tools', defaultKey: 'Ctrl+Alt+Space', macKey: 'Ctrl+Shift+Space' },
   { id: 'math.open', title: msg('Math Tutor'), category: 'Tools', defaultKey: null },
   { id: 'code.open', title: msg('AI Studio (code)'), category: 'Tools', defaultKey: null },
   { id: 'devmode.toggle', title: msg('Dev Studio panel'), category: 'Tools', defaultKey: 'CmdOrCtrl+Shift+E' },

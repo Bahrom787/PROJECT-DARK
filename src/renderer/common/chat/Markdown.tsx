@@ -4,7 +4,7 @@
  * Images are not loaded (an answer could point at a tracking image); links open in a new tab
  * only for http(s) addresses, after the user clicks them.
  */
-import { memo, type ReactNode } from 'react';
+import { createContext, memo, useContext, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -41,6 +41,28 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Opens a link the user clicked: a new tab, unless the surface has no tabs of its own. */
+export const OpenLink = createContext<(href: string) => void>((href) => void call('tab:create', { url: href, activate: true }));
+
+function AnswerLink({ href, children }: { href?: string | undefined; children?: ReactNode }) {
+  const open = useContext(OpenLink);
+  const safe = typeof href === 'string' && /^https?:\/\//i.test(href);
+  if (!safe) return <span className="underline decoration-dotted">{children}</span>;
+  return (
+    <a
+      href={href}
+      title={href}
+      className="text-[var(--ae-accent)] underline underline-offset-2"
+      onClick={(e) => {
+        e.preventDefault();
+        open(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** Images are never loaded: the answer shows where one would be. */
 function ImagePlaceholder({ alt, src }: { alt?: string | undefined; src?: unknown }) {
   const { t } = useT();
@@ -49,23 +71,7 @@ function ImagePlaceholder({ alt, src }: { alt?: string | undefined; src?: unknow
 
 const components: Components = {
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-  a: ({ href, children }) => {
-    const safe = typeof href === 'string' && /^https?:\/\//i.test(href);
-    if (!safe) return <span className="underline decoration-dotted">{children}</span>;
-    return (
-      <a
-        href={href}
-        title={href}
-        className="text-[var(--ae-accent)] underline underline-offset-2"
-        onClick={(e) => {
-          e.preventDefault();
-          void call('tab:create', { url: href, activate: true });
-        }}
-      >
-        {children}
-      </a>
-    );
-  },
+  a: ({ href, children }) => <AnswerLink href={href}>{children}</AnswerLink>,
   img: ({ alt, src }) => <ImagePlaceholder alt={alt} src={src} />,
   table: ({ children }) => (
     <div className="overflow-x-auto my-2">

@@ -11,6 +11,7 @@ import type { WeatherPlace, WeatherReport } from './weather';
 import type { SyncResult, SyncStatus } from './sync';
 import type { Chat, ChatFolder, ChatMessage, ChatSave, ChatSummary } from './ai-chat';
 import type { HudActionId, HudSettings } from './hud';
+import type { PictureEdit, ReadLine, ScreenInfo, ScreenMode, ScreenState } from './screen-ai';
 import type { CommandId } from './commands';
 import type { UiMode } from './fullscreen';
 import type { BrowserMode } from './browser-modes';
@@ -80,6 +81,12 @@ export interface AiChatRequest {
   model?: string;
   /** The mode's sampling values; they replace the connection's for this request. */
   params?: Partial<AiParams>;
+  /**
+   * Set by the screen assistant (never by a page): the exact address this request may go to. It is
+   * compared with the connection's right before sending, redirects are refused, and the
+   * message with the picture is not left out of a long conversation.
+   */
+  onlyTo?: string;
 }
 
 export type AiStreamEvent = (
@@ -87,10 +94,13 @@ export type AiStreamEvent = (
   | { requestId: string; type: 'queued'; position: number }
   /** Sent to the server. trimmed counts the oldest messages left out to fit the context. */
   | { requestId: string; type: 'started'; model: string; trimmed?: number }
+  /** The server began to answer, so it has the request. Only for requests with `onlyTo`. */
+  | { requestId: string; type: 'received' }
   | { requestId: string; type: 'delta'; text: string }
   | { requestId: string; type: 'reasoning'; text: string }
   | { requestId: string; type: 'done'; cancelled?: boolean; stats?: AiRequestStats }
-  | { requestId: string; type: 'error'; message: string; code?: AiErrorCode; stats?: AiRequestStats }
+  /** `neverSent`: the server was not reached, so nothing of the request left this computer. */
+  | { requestId: string; type: 'error'; message: string; code?: AiErrorCode; neverSent?: boolean; stats?: AiRequestStats }
 ) & {
   /** Order of the event within its request, set by the main process (used when a chat moves). */
   seq?: number;
@@ -327,6 +337,42 @@ export interface InvokeMap {
   /** A blurred backdrop: a small picture of the page right under the HUD. */
   'hud:backdrop': () => string | null;
   'hud:take': () => HudRequest | null;
+  /** What the screen assistant's window shows now, without the picture itself. */
+  'screen:state': () => ScreenState;
+  /** Send, pressed under the picture: what to leave out, and the address the window showed. */
+  'screen:send': (edit: PictureEdit, address: string, picture: number) => void;
+  /** Reads the text in the picture on this computer, to find what to hide and for screen readers. */
+  'screen:readText': () => ReadLine[];
+  'screen:close': () => void;
+  'screen:setMode': (mode: ScreenMode) => void;
+  /** A question about the same picture. */
+  'screen:ask': (question: string) => void;
+  'screen:retry': () => void;
+  'screen:stop': () => void;
+  /** Takes one new picture, of the same choice of monitor or of the given one. */
+  'screen:newPicture': (displayId: number | null) => void;
+  /** One of the models offered because the current one cannot read pictures. */
+  'screen:useModel': (model: string) => void;
+  /** The picture: all of it before Send, what was sent after it. */
+  'screen:picture': () => string | null;
+  /** Saves the picture once, where the user picks. False when cancelled; fails when it could not be written. */
+  'screen:savePicture': () => boolean;
+  'screen:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end' | 'cancel', screenX: number, screenY: number) => void;
+  'screen:openSettings': (section: 'screen-ai' | 'ai') => void;
+  /** Opens a web address from an answer in the browser window. */
+  'screen:openLink': (url: string) => void;
+  /** macOS: opens the page of System Settings where screen recording is allowed. */
+  'screen:openAccess': () => void;
+  /** Restarts Aether, which macOS needs before a new screen recording permission counts. */
+  'screen:restart': () => void;
+  /** For Settings: whether it is on, the shortcut as registered, the monitors and kept pictures. */
+  'screen:info': () => ScreenInfo;
+  /** Turns the assistant on or off; off until the user does this. */
+  'screen:setActive': (active: boolean) => ScreenInfo;
+  /** Keeping every picture on this computer; off unless the user turns it on here. */
+  'screen:setKeep': (keep: boolean) => ScreenInfo;
+  'screen:clearSaved': () => ScreenInfo;
+  'screen:openSaved': () => void;
   /** Sync through a shared folder (Settings → Sync). */
   'sync:status': () => SyncStatus;
   /** Opens the folder dialog; only the folder picked here can be used by sync:setup. */
@@ -500,6 +546,7 @@ export interface EventMap {
   /** Sent to the HUD: work is waiting (hud:take). */
   'hud:request': true;
   'hud:state': HudState;
+  'screen:state': ScreenState;
   /** Sent to the browser UI: a chat is waiting for the side panel (ai:takeHandoff). */
   'ai:handoff': AiHandoff['target'];
 }
@@ -833,6 +880,13 @@ export const INTERNAL_CHANNELS: readonly InvokeChannel[] = [
   'update:check',
   'update:download',
   'update:install',
+  'screen:info',
+  'screen:setActive',
+  'screen:setKeep',
+  'screen:clearSaved',
+  'screen:openSaved',
+  'screen:openAccess',
+  'screen:restart',
 ];
 
 export const UI_EVENTS: readonly EventChannel[] = [
@@ -1015,6 +1069,13 @@ export const PAGE_ONLY_CHANNELS: Partial<Record<InvokeChannel, readonly string[]
   'update:check': ['about'],
   'update:download': ['about'],
   'update:install': ['about'],
+  'screen:info': ['settings'],
+  'screen:setActive': ['settings'],
+  'screen:setKeep': ['settings'],
+  'screen:clearSaved': ['settings'],
+  'screen:openSaved': ['settings'],
+  'screen:openAccess': ['settings'],
+  'screen:restart': ['settings'],
 };
 
 /** Events the extensions panel listens to. */
@@ -1057,6 +1118,36 @@ export const HUD_CHANNELS: readonly InvokeChannel[] = [
 ];
 
 export const HUD_EVENTS: readonly EventChannel[] = ['state', 'settings', 'system:theme', 'ai:status', 'ai:stream', 'chats:changed', 'hud:request', 'hud:state'];
+
+/**
+ * Channels of the AI Screen Assistant's window (aether://screen). It shows text a model wrote
+ * about anything on the screen, so it can only steer its own steps: it cannot send requests or
+ * pictures itself, change settings or connections, or read pages, chats or history. The address
+ * it sends to is checked in the main process.
+ */
+export const SCREEN_CHANNELS: readonly InvokeChannel[] = [
+  'settings:get',
+  'settings:systemDark',
+  'screen:state',
+  'screen:send',
+  'screen:readText',
+  'screen:close',
+  'screen:setMode',
+  'screen:ask',
+  'screen:retry',
+  'screen:stop',
+  'screen:newPicture',
+  'screen:useModel',
+  'screen:picture',
+  'screen:savePicture',
+  'screen:drag',
+  'screen:openSettings',
+  'screen:openLink',
+  'screen:openAccess',
+  'screen:restart',
+];
+
+export const SCREEN_EVENTS: readonly EventChannel[] = ['settings', 'system:theme', 'screen:state'];
 
 export interface AetherBridge {
   invoke<C extends InvokeChannel>(channel: C, ...args: Parameters<InvokeMap[C]>): Promise<Awaited<ReturnType<InvokeMap[C]>>>;

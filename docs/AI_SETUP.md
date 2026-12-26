@@ -57,6 +57,8 @@ no such parameter.
     that looks like instructions to the model (a prompt-injection attempt);
   - asks you to confirm when the server is not on this computer, naming the server and whether
     it is on your private network or the internet, so you can check your organization's rules.
+- A picture of the screen only when you turned the screen assistant on, pressed its shortcut, looked
+  over the picture and pressed Send, also for a model on this computer ([AI_SCREEN_ASSISTANT.md](AI_SCREEN_ASSISTANT.md)).
 - Never sent automatically: passwords, cookies, sign-in tokens, payment details, what you typed
   into forms, or other personal data from your browser. The page text Aether takes is the text
   shown on the page, which does not include what is typed into form fields.

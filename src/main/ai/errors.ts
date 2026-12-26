@@ -7,6 +7,8 @@ import { translator, type Translator } from '@shared/i18n';
 import type { AiProviderKind } from '@shared/settings';
 
 export class AiError extends Error {
+  /** The server was never reached, so nothing of the request left this computer. */
+  neverSent = false;
   constructor(
     readonly code: AiErrorCode,
     message: string,
@@ -75,6 +77,14 @@ export function classifyMessage(text: string, ctx: ErrorContext): AiError | null
         ? t('The conversation is longer than the context the model was loaded with. Start a new chat, send less page text, or load the model with a longer context in LM Studio.')
         : t("The conversation is longer than the model's context window. Start a new chat or send less page text."),
     );
+  }
+  // A picture went to a model that reads only text (LM Studio, llama.cpp, vLLM, Ollama, OpenRouter).
+  if (
+    /(?:does(?: not|n['’]t)|do(?: not|n['’]t)|cannot|can['’]?t|not) (?:support|accept|process|handle|read) (?:any )?(?:image|picture|vision|visual|multi-?modal)|(?:image|vision|multi-?modal)s?(?:_url)?(?![^.]{0,40}\b(?:format|type|size|dimensions?|resolution|encoding)\b)[^.]{0,40}(?:not supported|unsupported|not enabled)|image(?:s|_url)?\W[^.]{0,30}only supported (?:by|for|with)|unknown variant \W?image|mmproj|not (?:a )?(?:multi-?modal|vision)(?: model)?|no endpoints found that support image/i.test(
+      text,
+    )
+  ) {
+    return new AiError('no-vision', t('The model "{model}" cannot read pictures. Choose a model with vision (its page or its list usually says "vision", "VL" or "multimodal").', { model: ctx.model ?? '' }));
   }
   if (/no models? (?:is |are )?loaded|no model loaded|load a model/i.test(text)) {
     return new AiError(
@@ -171,10 +181,20 @@ export function timeoutError(phase: TimeoutPhase, seconds: number, ctx: ErrorCon
   return new AiError('timeout', t('The answer stopped for {seconds} s, so Aether ended the request.', { seconds }));
 }
 
+/** No connection was made. A reset or an empty answer is not here: by then the request may have arrived. */
+const NEVER_CONNECTED = /ERR_CONNECTION_REFUSED|ECONNREFUSED|ERR_ADDRESS_UNREACHABLE|EHOSTUNREACH|ENETUNREACH|ERR_NAME_NOT_RESOLVED|ENOTFOUND|EAI_AGAIN|ERR_CONNECTION_TIMED_OUT|ERR_CERT_|ERR_SSL_|ERR_INTERNET_DISCONNECTED/;
+
+const networkMessage = (error: unknown) => (error instanceof Error ? `${error.message} ${String((error as { cause?: unknown }).cause ?? '')}` : String(error));
+
 /** Errors thrown by Electron's net.fetch carry Chromium's net::ERR_* names. */
 export function classifyNetworkError(error: unknown, ctx: ErrorContext): AiError {
   if (error instanceof AiError) return error;
-  const message = error instanceof Error ? `${error.message} ${String((error as { cause?: unknown }).cause ?? '')}` : String(error);
+  const classified = classifyNetwork(networkMessage(error), ctx);
+  classified.neverSent = NEVER_CONNECTED.test(networkMessage(error));
+  return classified;
+}
+
+function classifyNetwork(message: string, ctx: ErrorContext): AiError {
   const t = ctx.t ?? english;
   const host = hostOf(ctx.baseUrl);
   if (/ERR_CONNECTION_REFUSED|ECONNREFUSED|ERR_ADDRESS_UNREACHABLE|EHOSTUNREACH|ENETUNREACH|ERR_CONNECTION_RESET|ECONNRESET|ERR_EMPTY_RESPONSE/.test(message)) {

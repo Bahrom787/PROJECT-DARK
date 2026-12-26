@@ -7,6 +7,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const RENDERER_DIR = join(here, '../renderer');
 export const PRELOAD_UI = join(here, '../preload/ui.cjs');
 export const PRELOAD_INTERNAL = join(here, '../preload/internal.cjs');
+/** Text recognition's program and languages, copied there by electron.vite.config.ts. */
+export const OCR_DIR = join(here, 'ocr');
 /**
  * The Vite dev server that electron-vite starts in development. Never used in a packaged app:
  * there the variable could point the window, which has the full browser API, at any site.

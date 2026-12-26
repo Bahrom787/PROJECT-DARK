@@ -67,6 +67,22 @@ in its own chunk that loads only when its page opens.
 
 No new npm dependency was added in 2.1.
 
+## Aether 2.4: text recognition for the screen assistant
+
+Used when the user presses "Find text and personal details". Bundled into `out/main/ocr` (about
+11.6 MB before the installer's compression), read from there only, never from the network.
+
+| Library | Version | Licence | Why |
+| --- | --- | --- | --- |
+| tesseract.js-core | 7.0.0 | Apache-2.0 | Tesseract as WebAssembly (only the SIMD LSTM build is shipped). No native module for each system and architecture. |
+| @tesseract.js-data/eng, rus, uzb | 1.0.0 | MIT (packages); the trained data comes from Tesseract's tessdata, Apache-2.0 | English, Russian and Uzbek (Latin) models. |
+
+Considered and not used: `tesseract.js` itself (its loader fetches files from a CDN unless told
+otherwise, and starts its own workers); PaddleOCR and other ONNX models (better on tables, but
+several times the size and a native runtime for each platform); the text recognition of Windows and
+macOS (a native module for each, not the same languages, nothing on Linux). The notice for the
+shipped files is `src/main/screen/NOTICE.md`.
+
 ## Services
 
 | Service | Used for | Terms |
