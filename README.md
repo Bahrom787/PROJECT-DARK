@@ -33,8 +33,8 @@ verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
 | --- | --- | --- |
-| Typecheck, ESLint, unit tests (Vitest) | Passing: 499 tests in 48 files | CI runs the unit tests on Windows and macOS for every pull request |
-| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 89 tests; on a loaded machine a test can time out now and then | Not run |
+| Typecheck, ESLint, unit tests (Vitest) | Passing: 511 tests in 48 files | CI runs the unit tests on Windows and macOS for every pull request |
+| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 90 tests; on a loaded machine a test can time out now and then | Not run |
 | AI features (providers, Magnitude, HUD, AI Control Center, routing, benchmark) | Tested against stand-in servers that speak each provider's protocol | The Magnitude integration of 2.1 was checked by the maintainer on a Windows PC with a real model; the 2.3 additions were not |
 | AI Screen Assistant | End-to-end with a real system-wide key press, a real picture of the virtual screen, full screen and a minimised browser window; one virtual monitor and a stand-in model server | Not run: other programs' full screen, the macOS permission and real models still need a person |
 | Several monitors, display scaling 125–200 % | Not available here | Not run |
@@ -209,6 +209,7 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Connecting a model, keys, privacy |
 | [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | Every AI provider, modes, the benchmark |
 | [docs/AI_SCREEN_ASSISTANT.md](docs/AI_SCREEN_ASSISTANT.md) | The screen assistant: use, privacy, limits |
+| [docs/TEST_SCREEN_ASSISTANT.ru.md](docs/TEST_SCREEN_ASSISTANT.ru.md) | Trying the screen assistant by hand on Windows, in Russian |
 | [docs/LM_STUDIO_SETUP.md](docs/LM_STUDIO_SETUP.md) | A local model in LM Studio, for example Qwen 30B |
 | [docs/MAGNITUDE_SETUP.md](docs/MAGNITUDE_SETUP.md) | A local model in Magnitude |
 | [docs/SYNC.md](docs/SYNC.md) | Sync between your computers |

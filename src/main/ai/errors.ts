@@ -78,7 +78,7 @@ export function classifyMessage(text: string, ctx: ErrorContext): AiError | null
   }
   // A picture went to a model that reads only text (LM Studio, llama.cpp, vLLM, Ollama, OpenRouter).
   if (
-    /(?:does(?: not|n['’]t)|do(?: not|n['’]t)|cannot|can['’]?t|not) (?:support|accept|process|handle|read) (?:any )?(?:image|picture|vision|visual|multi-?modal)|(?:image|vision|multi-?modal)s?(?: inputs?| content| data)?[^.]{0,40}(?:(?:is|are) )?(?:not supported|unsupported|not enabled)|mmproj|not (?:a )?(?:multi-?modal|vision)(?: model)?|no endpoints found that support image/i.test(
+    /(?:does(?: not|n['’]t)|do(?: not|n['’]t)|cannot|can['’]?t|not) (?:support|accept|process|handle|read) (?:any )?(?:image|picture|vision|visual|multi-?modal)|(?:image|vision|multi-?modal)s?(?:_url)?(?![^.]{0,40}\b(?:format|type|size|dimensions?|resolution|encoding)\b)[^.]{0,40}(?:not supported|unsupported|not enabled)|image(?:s|_url)?\W[^.]{0,30}only supported (?:by|for|with)|unknown variant \W?image|mmproj|not (?:a )?(?:multi-?modal|vision)(?: model)?|no endpoints found that support image/i.test(
       text,
     )
   ) {

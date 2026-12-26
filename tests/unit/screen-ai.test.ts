@@ -2,10 +2,11 @@
  * AI Screen Assistant (Aether 2.4): the settings, the shortcut the system gets, monitors, when a
  * server needs permission, what the model is asked, and which channels the window has.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, defaultKeybindings } from '@shared/commands';
 import { INTERNAL_CHANNELS, PAGE_ONLY_CHANNELS, SCREEN_CHANNELS, SCREEN_EVENTS, UI_CHANNELS } from '@shared/ipc';
 import {
+  PressFilter,
   chooseDisplay,
   fitPicture,
   globalAccelerator,
@@ -114,6 +115,29 @@ describe('monitors', () => {
     expect(fitPicture(3840, 2160, 2560)).toEqual({ width: 2560, height: 1440 });
     expect(fitPicture(1080, 1920, 1568)).toEqual({ width: 882, height: 1568 });
     expect(fitPicture(1280, 720, 2560)).toEqual({ width: 1280, height: 720 });
+  });
+});
+
+describe('a held-down shortcut', () => {
+  afterEach(() => void vi.useRealTimers());
+  const run = (at: number[]) => {
+    vi.useFakeTimers({ now: 10_000 });
+    const acted: number[] = [];
+    const filter = new PressFilter(() => acted.push(Date.now() - 10_000));
+    for (const t of at) {
+      vi.advanceTimersByTime(10_000 + t - Date.now());
+      filter.press();
+    }
+    vi.advanceTimersByTime(2000);
+    return acted;
+  };
+  it('counts once, whatever delay the system repeats it after', () => {
+    for (const delay of [250, 500, 1000]) expect(run([0, ...Array.from({ length: 20 }, (_, i) => delay + i * 33)])).toEqual([0]);
+  });
+  it('two presses open and close, also quickly', () => {
+    expect(run([0, 3000])).toEqual([0, 3000]);
+    expect(run([0, 400])).toEqual([0, 550]);
+    expect(run([0, 500, 533, 566, 1400])).toEqual([0, 1550]);
   });
 });
 

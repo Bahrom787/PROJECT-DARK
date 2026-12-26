@@ -81,6 +81,12 @@ export interface AiChatRequest {
   model?: string;
   /** The mode's sampling values; they replace the connection's for this request. */
   params?: Partial<AiParams>;
+  /**
+   * Set by the screen assistant (never by a page): the only server this request may go to, as
+   * scheme, host and port. It is compared right before sending, redirects are refused, and the
+   * message with the picture is not left out of a long conversation.
+   */
+  onlyTo?: string;
 }
 
 export type AiStreamEvent = (
@@ -344,7 +350,7 @@ export interface InvokeMap {
   'screen:useModel': (model: string) => void;
   /** The picture as it is sent, for a full-size look. */
   'screen:picture': () => string | null;
-  /** Saves the picture once, where the user picks. False when cancelled. */
+  /** Saves the picture once, where the user picks. False when cancelled; fails when it could not be written. */
   'screen:savePicture': () => boolean;
   'screen:drag': (kind: 'move' | 'resize', phase: 'start' | 'move' | 'end' | 'cancel', screenX: number, screenY: number) => void;
   'screen:openSettings': (section: 'screen-ai' | 'ai') => void;

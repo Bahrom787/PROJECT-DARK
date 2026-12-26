@@ -272,6 +272,7 @@ function Answers({ state }: { state: ScreenState }) {
   const { t } = tr;
   const [question, setQuestion] = useState('');
   const [picture, setPicture] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const turns = state.turns;
   const last = turns[turns.length - 1];
@@ -301,9 +302,14 @@ function Answers({ state }: { state: ScreenState }) {
           <button className="ae-btn subtle !h-7" onClick={() => setPicture(null)}>
             {t('Back to the answers')}
           </button>
-          <button className="ae-btn subtle !h-7" onClick={() => void call('screen:savePicture').catch(() => undefined)}>
+          <button className="ae-btn subtle !h-7" onClick={() => void call('screen:savePicture').then(() => setSaveFailed(false), () => setSaveFailed(true))}>
             {t('Save as…')}
           </button>
+          {saveFailed ? (
+            <span className="text-[11px] text-[var(--ae-danger)] self-center" role="alert">
+              {t('The picture could not be saved.')}
+            </span>
+          ) : null}
         </div>
       </div>
     );
@@ -322,7 +328,7 @@ function Answers({ state }: { state: ScreenState }) {
           {state.target ? `${state.target.model || state.target.name} · ${t(NETWORK_LABELS[state.target.network])}` : ''}
           {last?.stats && last.status === 'done' ? ` · ${formatStats(last.stats, tr)}` : ''}
         </span>
-        {state.kept ? <span className="shrink-0">{t('picture kept')}</span> : null}
+        {state.kept ? <span className={`shrink-0 ${state.kept === 'failed' ? 'text-[var(--ae-danger)]' : ''}`}>{state.kept === 'failed' ? t('picture not kept') : t('picture kept')}</span> : null}
       </div>
       <div className="flex items-center gap-1 px-2 pb-2 shrink-0">
         <button className="ae-icon-btn !w-7 !h-7" aria-label={t('Show the picture')} title={t('Show the picture')} onClick={() => void call('screen:picture').then(setPicture)} data-testid="screen-show-picture">

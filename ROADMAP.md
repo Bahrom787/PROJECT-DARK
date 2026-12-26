@@ -5,7 +5,7 @@ than expected.
 
 ## Next
 
-- **Check the AI Screen Assistant on Windows and macOS** (docs/WHATS_NEW_2.4.ru.md, last section):
+- **Check the AI Screen Assistant on Windows and macOS** (docs/TEST_SCREEN_ASSISTANT.ru.md):
   over other programs' full screen, several monitors, scaling 125–200 %, the macOS permission, and
   real models with vision.
 

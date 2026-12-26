@@ -12,14 +12,14 @@
 import { splitThinking, type AiConnectionStatus } from '@shared/ai';
 import { modelCapabilities } from '@shared/ai-capabilities';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
-import { networkOfUrl } from '@shared/network';
+import { serverOrigin } from '@shared/network';
 import {
   CLOSED_STATE,
   chooseDisplay,
   needsPermission,
+  pictureDestination,
   saysNoPicture,
   screenMessages,
-  serverOrigin,
   type ScreenDisplay,
   type ScreenMode,
   type ScreenPermission,
@@ -81,6 +81,8 @@ export function screenModel(settings: Pick<Settings, 'screenAi'>, provider: AiPr
   return pick?.id ?? '';
 }
 
+const sameConnection = (a: AiProviderConfig, b: AiProviderConfig | null): boolean => !!b && a.id === b.id && a.baseUrl === b.baseUrl && a.model === b.model;
+
 export class ScreenFlow {
   private state: ScreenState = CLOSED_STATE;
   /** Counts openings and closings; work of an earlier one is dropped when it comes back. */
@@ -96,6 +98,8 @@ export class ScreenFlow {
   private checked: string | null = null;
   /** Counts sends: one that a newer one replaced (the mode changed, say) stops at its next step. */
   private sends = 0;
+  /** The send that is still asking the server what it has; 0 when there is none. */
+  private preparing = 0;
   private opening = false;
 
   constructor(private readonly deps: ScreenFlowDeps) {}
@@ -166,7 +170,10 @@ export class ScreenFlow {
       (kept) => {
         if (kept && session === this.session) this.set({ ...this.state, kept });
       },
-      () => undefined,
+      () => {
+        // The user counts on the copy, so a full disk or a missing folder is said.
+        if (session === this.session) this.set({ ...this.state, kept: 'failed' });
+      },
     );
     await this.send('');
   }
@@ -189,9 +196,9 @@ export class ScreenFlow {
     const target = this.state.target;
     if (this.state.phase !== 'consent' || !target) return;
     const provider = this.deps.settings().ai.providers.find((p) => p.id === target.providerId);
-    const origin = provider ? serverOrigin(provider.baseUrl) : null;
+    const { origin, host } = pictureDestination(provider?.baseUrl ?? '', target.model);
     // Only the server the user was shown: a connection changed meanwhile is asked about again.
-    if (provider && origin && new URL(origin).host === target.host) {
+    if (provider && origin && host === target.host) {
       this.allowedOnce = { providerId: provider.id, origin };
       if (always) this.deps.allowAlways({ providerId: provider.id, origin, name: provider.name, at: Date.now() });
     }
@@ -212,24 +219,28 @@ export class ScreenFlow {
   async setMode(mode: ScreenMode): Promise<void> {
     if (mode === this.state.mode || !this.isOpen) return;
     this.stop();
+    // Whatever was being prepared was for the other mode.
+    this.sends++;
+    this.preparing = 0;
+    this.pendingQuestion = '';
     const thread = this.threads[mode];
     const ready = thread[0]?.status === 'done';
     if (!ready) this.threads[mode] = [];
-    this.set({ ...this.state, mode, turns: ready ? thread : [] });
+    this.set({ ...this.state, mode, phase: ready ? 'answer' : this.state.phase, turns: ready ? thread.map((x) => ({ ...x })) : [] });
     if (!ready && this.picture && (this.state.phase === 'answer' || this.state.phase === 'working')) await this.send('');
   }
 
   /** A question about the same picture. */
   async ask(question: string): Promise<void> {
     const text = question.trim();
-    if (!text || this.state.phase !== 'answer' || this.running || !this.picture) return;
+    if (!text || this.state.phase !== 'answer' || this.busy || !this.picture) return;
     if (this.threads[this.state.mode][0]?.status !== 'done') return;
     await this.send(text);
   }
 
   /** Tries the last step again: the answer that failed, or the whole thing when there is no picture. */
   async retry(): Promise<void> {
-    if (!this.isOpen || this.running) return;
+    if (!this.isOpen || this.busy) return;
     if (!this.picture) return this.open(this.state.display?.id);
     const thread = this.threads[this.state.mode];
     const last = thread[thread.length - 1];
@@ -239,14 +250,27 @@ export class ScreenFlow {
     await this.send(question);
   }
 
+  /** A request is running or about to be sent. */
+  private get busy(): boolean {
+    return this.running !== null || this.preparing !== 0;
+  }
+
   stop(): void {
-    if (this.running) this.deps.cancel(this.running);
+    if (this.running) return this.deps.cancel(this.running);
+    if (!this.preparing || !this.isOpen) return;
+    // Not sent yet: called off before it starts.
+    this.sends++;
+    this.preparing = 0;
+    const thread = this.threads[this.state.mode];
+    thread.push({ id: `screen-${this.deps.newId()}`, question: this.pendingQuestion, text: '', reasoning: false, status: 'stopped' });
+    this.set({ ...this.state, phase: 'answer', turns: thread.map((x) => ({ ...x })) });
   }
 
   private drop(): void {
     this.session++;
-    this.stop();
+    if (this.running) this.deps.cancel(this.running);
     this.running = null;
+    this.preparing = 0;
     this.picture = null;
     this.allowedOnce = null;
     this.pendingQuestion = '';
@@ -264,7 +288,7 @@ export class ScreenFlow {
    * Every request goes through here, so none skips a check: the connection, the user's
    * permission for its server, and whether the model can read pictures at all.
    */
-  private async send(question: string): Promise<void> {
+  private async send(question: string, again = false): Promise<void> {
     const session = this.session;
     const mine = ++this.sends;
     const mode = this.state.mode;
@@ -278,29 +302,42 @@ export class ScreenFlow {
     const describe = (status: AiConnectionStatus | null): ScreenTarget => {
       const model = screenModel(settings, provider, status);
       const { vision } = modelCapabilities(status, model);
-      const origin = serverOrigin(provider.baseUrl);
+      const { host, network } = pictureDestination(provider.baseUrl, model);
       return {
         providerId: provider.id,
         name: provider.name,
-        host: origin ? new URL(origin).host : provider.baseUrl,
-        network: networkOfUrl(provider.baseUrl),
+        host,
+        network,
         model,
         ...(vision !== undefined ? { vision } : {}),
       };
     };
 
-    const allowed = [...this.deps.permissions(), ...(this.allowedOnce ? [this.allowedOnce] : [])];
-    if (needsPermission(provider, allowed)) {
-      return this.set({ ...this.state, phase: 'consent', target: describe(this.deps.lastStatus(provider.id)), message: null });
-    }
+    /** True when the user has to be asked first; the window then shows the question. */
+    const mustAsk = (target: ScreenTarget): boolean => {
+      const allowed = [...this.deps.permissions(), ...(this.allowedOnce ? [this.allowedOnce] : [])];
+      if (!needsPermission({ ...provider, model: target.model }, allowed)) return false;
+      this.set({ ...this.state, phase: 'consent', target, message: null });
+      return true;
+    };
+    if (mustAsk(describe(this.deps.lastStatus(provider.id)))) return;
 
     // Ask the server which models it has now (LM Studio may have loaded another one).
     let status = this.deps.lastStatus(provider.id);
     const key = `${provider.id}|${provider.baseUrl}`;
     if (this.checked !== key) {
+      this.preparing = mine;
       if (!question) this.set({ ...this.state, phase: 'working', target: describe(status), message: null });
+      else {
+        const waiting: ScreenTurn = { id: `screen-${this.deps.newId()}`, question, text: '', reasoning: false, status: 'waiting' };
+        this.set({ ...this.state, phase: 'answer', message: null, turns: [...this.threads[mode].map((x) => ({ ...x })), waiting] });
+      }
       status = await this.deps.check(provider.id).catch(() => null);
       if (session !== this.session || mine !== this.sends) return;
+      this.preparing = 0;
+      // Another connection or address by now: everything is looked at again, also the permission.
+      const now = this.deps.settings();
+      if (!sameConnection(provider, screenProvider(now))) return this.send(question, again);
       this.checked = key;
       if (status && (status.state === 'offline' || status.state === 'unauthorized')) {
         this.checked = null;
@@ -308,6 +345,8 @@ export class ScreenFlow {
       }
     }
     const target = describe(status);
+    // The server's list can name another model than before, one that runs somewhere else.
+    if (mustAsk(target)) return;
     const choices = (status?.models ?? []).filter((m) => m.vision === true && m.id !== target.model).map((m) => m.id);
     if (target.vision === false) return this.set({ ...this.state, phase: 'no-vision', target, choices, message: null });
 
@@ -329,6 +368,8 @@ export class ScreenFlow {
         messages: screenMessages({ mode, language: this.deps.language(), picture: this.picture, ...(question ? { previous, question } : {}) }),
         // The connection's own system prompt is for chats; here it would undo the short form.
         params: { systemPrompt: '' },
+        // What was checked above is checked once more where the request leaves (ai/client.ts).
+        onlyTo: serverOrigin(provider.baseUrl) ?? '',
       },
       (event) => {
         if (session !== this.session) return;
@@ -342,6 +383,14 @@ export class ScreenFlow {
     );
     if (this.running === turn.id) this.running = null;
     if (session !== this.session) return;
+    if (result.error?.code === 'server-changed' && !again) {
+      thread.splice(thread.indexOf(turn), 1);
+      this.checked = null;
+      if (mine !== this.sends) return;
+      this.set({ ...this.state, turns: thread.map((x) => ({ ...x })) });
+      await this.send(question, true);
+      return;
+    }
     turn.text = result.text;
     if (result.stats) turn.stats = result.stats;
     const { answer } = splitThinking(result.text);

@@ -102,4 +102,7 @@ export const v24: Dictionary = {
   "Ask about this picture…": "Shu surat haqida soʻrash…",
   "The model is thinking…": "Model oʻylamoqda…",
   "The model is looking at the picture…": "Model suratga qaramoqda…",
+  "The connection was changed in the meantime, so nothing was sent.": "Ulanish shu orada oʻzgardi, shuning uchun hech narsa yuborilmadi.",
+  "The picture could not be saved.": "Rasmni saqlab boʻlmadi.",
+  "picture not kept": "rasm saqlanmadi",
 };

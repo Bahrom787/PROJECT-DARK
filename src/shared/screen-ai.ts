@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { AiErrorCode, AiRequestStats } from './ai';
 import { parseAccelerator } from './commands';
 import { HUD_ANCHORS, HUD_FONTS, HUD_MAX, HUD_MIN } from './hud';
-import { networkOfUrl, type AiNetwork } from './network';
+import { networkOfUrl, serverOrigin, type AiNetwork } from './network';
 import type { AiChatMessage } from './ipc';
 import type { Rect } from './types';
 
@@ -101,6 +101,54 @@ export function globalAccelerator(accelerator: string | null, platform: string):
   return { ok: true, keys: parts.join('+') };
 }
 
+/** The longest delay before a held key starts to repeat (Windows allows up to a second). */
+const HOLD_DELAY_MS = 1100;
+/** Presses closer together than this are a held key repeating, not a person. */
+const REPEAT_MS = 150;
+
+/**
+ * Tells a second press from a shortcut that is held down. The system repeats a held shortcut
+ * after a delay of up to a second and then many times a second; without this, holding the keys a
+ * little too long would close the window again. A press soon after another one waits a moment to
+ * see whether more follow.
+ */
+export class PressFilter {
+  private last = Number.NEGATIVE_INFINITY;
+  private held = false;
+  private waiting: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly act: () => void,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  press(): void {
+    const gap = this.now() - this.last;
+    this.last = this.now();
+    if (this.waiting) {
+      this.cancel();
+      this.held = true;
+      return;
+    }
+    if (gap < REPEAT_MS) {
+      this.held = true;
+      return;
+    }
+    if (this.held && gap < REPEAT_MS * 4) return;
+    this.held = false;
+    if (gap >= HOLD_DELAY_MS) return this.act();
+    this.waiting = setTimeout(() => {
+      this.waiting = null;
+      this.act();
+    }, REPEAT_MS);
+  }
+
+  cancel(): void {
+    if (this.waiting) clearTimeout(this.waiting);
+    this.waiting = null;
+  }
+}
+
 // ---------------- monitors ----------------
 
 export interface ScreenDisplay {
@@ -174,23 +222,29 @@ export interface ScreenPermission {
   at: number;
 }
 
-export function serverOrigin(baseUrl: string): string | null {
-  try {
-    const url = new URL(baseUrl);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
-  } catch {
-    return null;
-  }
+/**
+ * Ollama lists models that run on its own servers next to the local ones ("qwen3-vl:235b-cloud",
+ * "glm:cloud"): the program on this computer passes the whole request on to ollama.com.
+ */
+const CLOUD_MODEL = /[:-]cloud$/i;
+const OLLAMA_CLOUD = 'https://ollama.com';
+
+/** Where a picture really ends up: the connection's server, or the one that server passes it on to. */
+export function pictureDestination(baseUrl: string, model: string): { origin: string | null; host: string; network: AiNetwork } {
+  const network = networkOfUrl(baseUrl);
+  if (network === 'this-device' && CLOUD_MODEL.test(model.trim())) return { origin: OLLAMA_CLOUD, host: new URL(OLLAMA_CLOUD).host, network: 'internet' };
+  const origin = serverOrigin(baseUrl);
+  return { origin, host: origin ? new URL(origin).host : baseUrl, network };
 }
 
 /**
- * Whether a picture of the screen may go to this server without asking. A server on this computer
- * needs no permission, because the picture stays here. Any other one does, also in the home
- * network; the permission holds only while the connection keeps the address it was given for.
+ * Whether the user must be asked before a picture of the screen goes there. A model on this
+ * computer needs no permission, because the picture stays here. Any other one does, also in the
+ * home network; the permission holds only for the address it was given for.
  */
-export function needsPermission(target: { id: string; baseUrl: string }, allowed: readonly Pick<ScreenPermission, 'providerId' | 'origin'>[]): boolean {
-  if (networkOfUrl(target.baseUrl) === 'this-device') return false;
-  const origin = serverOrigin(target.baseUrl);
+export function needsPermission(target: { id: string; baseUrl: string; model?: string }, allowed: readonly Pick<ScreenPermission, 'providerId' | 'origin'>[]): boolean {
+  const { origin, network } = pictureDestination(target.baseUrl, target.model ?? '');
+  if (network === 'this-device') return false;
   return !origin || !allowed.some((p) => p.providerId === target.id && p.origin === origin);
 }
 
@@ -340,8 +394,8 @@ export interface ScreenState {
   turns: ScreenTurn[];
   /** Why the server could not be asked, in the interface language. */
   message: string | null;
-  /** The picture was also kept on this computer, as the user set it. */
-  kept: boolean;
+  /** The picture was also kept on this computer, as the user set it, or that failed. */
+  kept: boolean | 'failed';
 }
 
 export const CLOSED_STATE: ScreenState = {

@@ -102,4 +102,7 @@ export const v24: Dictionary = {
   "Ask about this picture…": "Спросить об этом снимке…",
   "The model is thinking…": "Модель рассуждает…",
   "The model is looking at the picture…": "Модель смотрит на снимок…",
+  "The connection was changed in the meantime, so nothing was sent.": "Подключение за это время изменилось, поэтому ничего не отправлено.",
+  "The picture could not be saved.": "Не удалось сохранить снимок.",
+  "picture not kept": "снимок не сохранён",
 };

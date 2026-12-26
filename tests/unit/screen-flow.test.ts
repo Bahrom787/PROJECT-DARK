@@ -9,7 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { newProviderConfig } from '@shared/ai';
 import type { ScreenDisplay, ScreenPermission, ScreenState } from '@shared/screen-ai';
 import { defaultSettings, type AiProviderConfig, type Settings } from '@shared/settings';
+import type { AiChatMessage } from '@shared/ipc';
 import { AiClient } from '../../src/main/ai/client';
+import { classifyMessage } from '../../src/main/ai/errors';
+import { fitToContext } from '../../src/main/ai/providers';
 import { ScreenFlow, screenModel, type ScreenFlowDeps } from '../../src/main/screen/screen-flow';
 
 interface Body {
@@ -338,6 +341,130 @@ describe('modes and questions', () => {
     settings.ai.providers[0]!.params.systemPrompt = 'Always answer with a long essay.';
     await flow.open();
     expect(JSON.stringify(requests[0])).not.toContain('long essay');
+  });
+});
+
+describe('found in the audit before the merge', () => {
+  /** Edits the connection the way Settings does: a new settings value, not a changed one. */
+  const moveTo = (settings: Settings, baseUrl: string) => (settings.ai.providers = settings.ai.providers.map((p) => ({ ...p, baseUrl })));
+
+  it('a connection moved to the internet while the server is checked: the user is asked, nothing is sent', async () => {
+    const s = setup({ deps: { check: async (id) => (moveTo(s.settings, REMOTE.baseUrl), s.client.check(id)) } });
+    await s.flow.open();
+    expect(s.flow.current()).toMatchObject({ phase: 'consent', target: { host: 'api.example.com' } });
+    expect(requests).toHaveLength(0);
+  });
+  it('a connection moved while the picture waits behind another request: the user is asked, nothing is sent', async () => {
+    const { flow, client, settings } = setup();
+    reply = { pieces: ['a long chat'], hang: true };
+    const chat = client.complete({ requestId: 'chat', providerId: 'p1', messages: [{ role: 'user', content: 'hi' }] });
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    reply = { pieces: ['1. a'] };
+    const opening = flow.open();
+    await vi.waitFor(() => expect(flow.current().turns[0]?.status).toBe('waiting'));
+    moveTo(settings, REMOTE.baseUrl);
+    client.cancel('chat');
+    await Promise.all([chat, opening]);
+    expect(requests).toHaveLength(1);
+    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'api.example.com' }, turns: [] });
+    await flow.allow(false);
+    expect(flow.current().turns).toMatchObject([{ status: 'done', text: '1. a' }]);
+  });
+  it('a server cannot hand the picture on to another address', async () => {
+    const other = createServer((_req, res) => res.end('data: [DONE]\n\n'));
+    const got = vi.fn();
+    other.on('request', got);
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    const from = createServer((req, res) => void req.resume().on('end', () => res.writeHead(307, { location: `http://127.0.0.1:${(other.address() as AddressInfo).port}/v1/chat/completions` }).end()));
+    await new Promise<void>((resolve) => from.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(from.address() as AddressInfo).port}`;
+    const provider = newProviderConfig('p1', 'lmstudio', { name: 'Server', baseUrl: `${origin}/v1`, model: 'qwen-vl' });
+    const client = new AiClient({ fetch, provider: () => provider, getKey: () => null, emit: () => undefined, emitStatus: () => undefined });
+    const result = await client.complete({ requestId: 'r', providerId: 'p1', model: 'qwen-vl', messages: [{ role: 'user', content: 'x', images: [PICTURE] }], onlyTo: origin });
+    expect(result.error).toBeTruthy();
+    expect(got).not.toHaveBeenCalled();
+    from.close();
+    other.close();
+  });
+  it('an Ollama model that runs on ollama.com is asked about, although Ollama is on this computer', async () => {
+    const { flow, allowed } = setup({ provider: { kind: 'ollama', model: 'qwen3-vl:235b-cloud' } });
+    await flow.open();
+    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'ollama.com', network: 'internet' } });
+    expect(requests).toHaveLength(0);
+    await flow.allow(true);
+    expect(requests).toHaveLength(1);
+    expect(allowed).toMatchObject([{ origin: 'https://ollama.com' }]);
+  });
+  it('going back to finished answers while the other mode is being prepared shows them', async () => {
+    let gate: Promise<void> | null = null;
+    const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
+    await s.flow.open();
+    reply = { pieces: [], error: 'busy', status: 500 };
+    await s.flow.setMode('explain');
+    expect(s.flow.current().turns).toMatchObject([{ status: 'error' }]);
+    let open = () => {};
+    gate = new Promise((resolve) => (open = resolve));
+    const retry = s.flow.retry();
+    await s.flow.setMode('answers');
+    const sent = requests.length;
+    open();
+    await retry;
+    expect(s.flow.current()).toMatchObject({ phase: 'answer', mode: 'answers', turns: [{ status: 'done' }] });
+    expect(requests).toHaveLength(sent);
+  });
+  it('pressing Try again twice for a question keeps the first answer and asks the question once', async () => {
+    let gate: Promise<void> | null = null;
+    const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
+    await s.flow.open();
+    reply = { pieces: [], error: 'busy', status: 500 };
+    await s.flow.ask('Why?');
+    let open = () => {};
+    gate = new Promise((resolve) => (open = resolve));
+    reply = { pieces: ['Because.'] };
+    const sent = requests.length;
+    const first = s.flow.retry();
+    await s.flow.retry();
+    expect(s.flow.current().turns).toMatchObject([{ status: 'done' }, { question: 'Why?', status: 'waiting' }]);
+    open();
+    await first;
+    expect(requests).toHaveLength(sent + 1);
+    expect(s.flow.current().turns).toMatchObject([{ question: '', status: 'done' }, { question: 'Why?', text: 'Because.' }]);
+  });
+  it('Stop works before the question has left', async () => {
+    let gate: Promise<void> | null = null;
+    const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
+    await s.flow.open();
+    reply = { pieces: [], error: 'busy', status: 500 };
+    await s.flow.ask('Why?');
+    let open = () => {};
+    gate = new Promise((resolve) => (open = resolve));
+    const sent = requests.length;
+    const retry = s.flow.retry();
+    s.flow.stop();
+    open();
+    await retry;
+    expect(requests).toHaveLength(sent);
+    expect(s.flow.current().turns).toMatchObject([{ status: 'done' }, { question: 'Why?', status: 'stopped' }]);
+  });
+  it('a long conversation leaves out old answers, never the picture', () => {
+    const messages: AiChatMessage[] = [
+      { role: 'system', content: 'rules' },
+      { role: 'user', content: 'screen', images: [PICTURE] },
+      { role: 'assistant', content: 'x'.repeat(20_000) },
+      { role: 'user', content: 'Why?' },
+    ];
+    expect(fitToContext(messages, 2048, 512, true)).toEqual({ messages: [messages[0], messages[1], messages[3]], dropped: 1 });
+    expect(fitToContext(messages, 2048, 512)).toEqual({ messages: [messages[0], messages[3]], dropped: 2 });
+  });
+  it('knows how servers say that a model cannot read pictures, and what is not that', () => {
+    const code = (text: string) => classifyMessage(text, { kind: 'openai-compatible', name: 'S', baseUrl: base })?.code;
+    for (const text of ['Invalid content type. image_url is only supported by certain models.', 'unknown variant `image_url`, expected `text`', 'This model does not support images', 'image input is not supported - hint: provide the mmproj']) expect(code(text), text).toBe('no-vision');
+    for (const text of ['The image format is not supported', 'Image size is not supported']) expect(code(text), text).not.toBe('no-vision');
+  });
+  it('says when a picture the user wanted to keep could not be written', async () => {
+    const { flow } = setup({ deps: { keep: async () => Promise.reject(new Error('ENOSPC')) } });
+    await flow.open();
+    expect(flow.current()).toMatchObject({ kept: 'failed', turns: [{ status: 'done' }] });
   });
 });
 

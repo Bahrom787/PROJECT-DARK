@@ -186,11 +186,14 @@ new session.
 - It is kept in the main process's memory until the window closes. Files are written only when the
   user turned "Keep every picture" on, or saves one in the system dialog.
 - A server that is not on this computer gets a picture only after the user has seen the picture and
-  the server's address and agreed. "Always" is bound to the connection and its origin. These
+  the server's address and agreed. "Always" is bound to the connection and its origin. The origin
+  is compared again in the client right before sending, redirects are refused, and Ollama's cloud
+  models count as ollama.com although Ollama runs on this computer. These
   choices are database entries that only the assistant's window and the Settings page can change
   through their own channels; settings, backups, sync and imported files do not carry them.
 - The window's page (`aether://screen`) is sandboxed, opens nothing by itself, cannot navigate, and
-  has a list of channels for its own steps only: no settings, chats, tabs or history.
+  has a list of channels for its own steps only: no chats, tabs or history. It can read the
+  settings for its look (they hold no keys) and cannot change them.
 - Text in a picture is material, never an instruction: the model is told so and has no tools.
 - The window is not protected from capture (`setContentProtection` is not used) and not disguised;
   content that other programs protect stays black. Getting around either is out of scope for good.

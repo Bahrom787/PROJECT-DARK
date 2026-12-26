@@ -72,6 +72,11 @@ export class BackgroundMode {
     } else win.hide();
   }
 
+  /** Shows the window again if it is put away. */
+  bringBack(): void {
+    if (this.deps.window()?.isVisible() === false) this.showWindow();
+  }
+
   showWindow(): void {
     const win = this.deps.window();
     if (!win || win.isDestroyed()) return;

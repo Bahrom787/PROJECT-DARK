@@ -410,7 +410,7 @@ export class AetherController {
       }
       if (!this.confirmQuitWithDownloads()) {
         event.preventDefault();
-        this.unsavedConfirmed = false;
+        this.resetCloseChecks();
         return;
       }
       this.saveSession();
@@ -1587,10 +1587,13 @@ export class AetherController {
       const { contents } = sender;
       this.recordingTabId = recording ? this.tabIdOf(contents) : null;
       this.screenAssistant.suspend(recording);
-      // A settings page that closes while recording must not leave the shortcut off.
+      // A settings page that closes, crashes or goes elsewhere while recording must not leave the shortcut off.
       if (recording && !this.recorders.has(contents)) {
         this.recorders.add(contents);
-        contents.once('destroyed', () => this.screenAssistant.suspend(false));
+        const ended = () => this.screenAssistant.suspend(false);
+        contents.once('destroyed', ended);
+        contents.on('render-process-gone', ended);
+        contents.on('did-navigate', ended);
       }
     });
     router.handle('command:run', (_s, id) => {
@@ -2283,7 +2286,7 @@ export class AetherController {
     router.handle('update:download', () => this.updates.download());
     router.handle('update:install', () => {
       // The installer closes the window itself; it must not be put away in the background then.
-      this.background.leaving = true;
+      this.background.leaving = this.updates.current.state === 'ready';
       this.updates.install();
     });
     router.handle('app:info', () => ({
@@ -2343,8 +2346,11 @@ export class AetherController {
   async confirmCloseUnsaved(): Promise<boolean> {
     if (this.unsavedConfirmed) return true;
     const unsaved = await this.tabs.tabsWithUnsavedInput(this.model.tabs.filter((x) => !x.sleeping).map((x) => x.id));
+    // Asked in front of the window the question is about, also when that is put away.
+    if (unsaved.length) this.background.bringBack();
     const ok = !unsaved.length || this.tabs.confirmDiscard(unsaved);
     this.unsavedConfirmed = ok;
+    if (!ok) this.background.leaving = false;
     return ok;
   }
 
@@ -2450,10 +2456,12 @@ export class AetherController {
   /** The quit was cancelled after all: ask about typed text again next time. */
   resetCloseChecks(): void {
     this.unsavedConfirmed = false;
+    this.background.leaving = false;
   }
 
   confirmQuitWithDownloads(): boolean {
     if (this.quitWithDownloadsConfirmed || !this.downloads.hasActiveDownloads()) return true;
+    this.background.bringBack();
     const { t } = this.tr();
     const options: Electron.MessageBoxSyncOptions = {
       type: 'question',

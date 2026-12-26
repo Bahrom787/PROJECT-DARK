@@ -35,6 +35,9 @@ const lanAddress = Object.values(networkInterfaces())
 test.beforeAll(async () => {
   server = createServer((req, res) => {
     const json = (body: unknown) => void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    // A server that hands requests on: its list is its own, the answers come from elsewhere.
+    if (req.url === '/moved/v1/models') return json({ data: [{ id: 'qwen-vl' }] });
+    if (req.url === '/moved/v1/chat/completions') return void res.writeHead(307, { location: '/v1/chat/completions' }).end();
     if (req.url === '/v1/models') return json({ data: [{ id: 'qwen-vl' }, { id: 'text-only' }] });
     if (req.url === '/api/v0/models') return json({ data: [{ id: 'qwen-vl', type: 'vlm', state: 'loaded' }, { id: 'text-only', type: 'llm', state: 'loaded' }] });
     if (req.url === '/tasks') {
@@ -298,6 +301,15 @@ test('a picture leaves this computer only after the user says so', async () => {
   await expect(settings.getByText('None: Aether asks every time.')).toBeVisible();
   await openAssistant();
   await expect(page.getByTestId('screen-consent')).toBeVisible();
+  await closeAssistant();
+  await setProviders([provider('local', `http://127.0.0.1:${port}/v1`)]);
+});
+
+test('a server cannot redirect the picture to another address', async () => {
+  await setProviders([provider('moved', `http://127.0.0.1:${port}/moved/v1`)]);
+  const page = await openAssistant();
+  await expect(page.locator('[data-status="error"]')).toHaveCount(1);
+  expect(received).toHaveLength(0);
   await closeAssistant();
   await setProviders([provider('local', `http://127.0.0.1:${port}/v1`)]);
 });

@@ -59,3 +59,13 @@ export function isTailscaleHost(rawHost: string): boolean {
   const v4 = ipv4(host);
   return !!v4 && v4[0] === 100 && v4[1]! >= 64 && v4[1]! <= 127;
 }
+
+/** Scheme, host and port of a server address; null for anything that is not http(s). */
+export function serverOrigin(baseUrl: string): string | null {
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}

@@ -48,8 +48,13 @@ one, or a certain one. The window can open on the captured monitor or on another
   you turn on "Keep every picture on this computer", or save one picture yourself.
 - A model on this computer gets it at once. Before it goes to **any other computer**, also one in
   your own network, the window shows the picture, the server's name and address, and asks: once,
-  always for this server, or not at all. "Always" ends when the connection's address changes, and
+  always for this server, or not at all. "Always" holds only for the address it was given for, and
   is listed and taken back in Settings.
+- The address is compared once more right before the picture leaves, and a server cannot redirect
+  it to another one. If the connection was changed meanwhile, Aether asks again.
+- Ollama also lists models that run on ollama.com (names ending in `-cloud` or `:cloud`). For them
+  Aether asks, although Ollama itself is on this computer. If you run another program here that
+  passes requests on to the internet, Aether cannot see that.
 - These answers and the "keep" choice are stored apart from the settings: no page, imported file,
   backup or sync can turn them on.
 - The picture and the answers are not added to the AI chats.

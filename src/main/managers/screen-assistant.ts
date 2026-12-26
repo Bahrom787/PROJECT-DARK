@@ -19,6 +19,7 @@ import { HudDragSession, hudBounds, translationTarget, type HudDragPhase } from 
 import type { Translator } from '@shared/i18n';
 import {
   SCREEN_DETAIL_PIXELS,
+  PressFilter,
   globalAccelerator,
   parsePermissions,
   windowDisplay,
@@ -41,8 +42,6 @@ import { ScreenFlow } from '../screen/screen-flow';
 const PERMISSIONS_KEY = 'screenAi.permissions';
 const KEEP_KEY = 'screenAi.keepScreenshots';
 
-/** A held-down shortcut repeats; only the first press counts. */
-const REPEAT_MS = 400;
 /** Time for the assistant's own window to leave the screen before a new picture. */
 const HIDE_MS = 180;
 /** The hidden window is closed after this, to give its memory back. */
@@ -71,7 +70,9 @@ export class ScreenAssistant {
   private keys: string | null = null;
   private shortcut: ScreenInfo['shortcut'] = { registered: false, problem: 'off' };
   private suspended = false;
-  private lastPress = 0;
+  private readonly presses = new PressFilter(() => {
+    if (this.deps.settings().screenAi.enabled) void this.flow.toggle();
+  });
   private idleTimer: NodeJS.Timeout | null = null;
   private streamTimer: NodeJS.Timeout | null = null;
   private lastSent = 0;
@@ -143,11 +144,7 @@ export class ScreenAssistant {
 
   /** The shortcut, from the system or (when the system kept it from us) from a browser window. */
   pressed(): void {
-    const now = Date.now();
-    const repeat = now - this.lastPress < REPEAT_MS;
-    this.lastPress = now;
-    if (repeat || !this.deps.settings().screenAi.enabled) return;
-    void this.flow.toggle();
+    if (this.deps.settings().screenAi.enabled) this.presses.press();
   }
 
   // ---------------- monitors and pictures ----------------
@@ -333,6 +330,8 @@ export class ScreenAssistant {
       // Said again each time: a full-screen program may have pushed the window down meanwhile.
       win.setAlwaysOnTop(true, 'screen-saver');
       win.moveTop();
+      // On a monitor with another scale the first placing can be measured with the old one.
+      this.place();
     }
     this.send(state);
   }
@@ -441,6 +440,7 @@ export class ScreenAssistant {
     this.keys = null;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.streamTimer) clearTimeout(this.streamTimer);
+    this.presses.cancel();
     this.flow.close();
     this.destroyWindow();
   }
