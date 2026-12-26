@@ -20,7 +20,6 @@ interface Body {
 let server: Server;
 let base = '';
 let requests: Body[] = [];
-let modelChecks = 0;
 /** What the stand-in server answers next. */
 let reply: { pieces: string[]; status?: number; error?: string; hang?: boolean } = { pieces: ['2. B\n', '5. $x = 3$'] };
 const MODELS = [
@@ -33,7 +32,6 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     const json = (status: number, body: unknown) => void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (req.url === '/v1/models') {
-      modelChecks++;
       return json(200, { data: [...MODELS, { id: 'mystery' }].map(({ id }) => ({ id })) });
     }
     if (req.url === '/api/v0/models') return json(200, { data: MODELS });
@@ -56,7 +54,6 @@ afterAll(() => {
 });
 beforeEach(() => {
   requests = [];
-  modelChecks = 0;
   reply = { pieces: ['2. B\n', '5. $x = 3$'] };
 });
 

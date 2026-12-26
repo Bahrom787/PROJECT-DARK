@@ -123,14 +123,11 @@ export class ScreenAssistant {
       if (this.keys) globalShortcut.unregister(this.keys);
       this.keys = null;
       if (keys) {
-        let taken = false;
         try {
-          taken = !globalShortcut.register(keys, () => this.pressed());
+          if (globalShortcut.register(keys, () => this.pressed())) this.keys = keys;
         } catch (error) {
           debugLog('screen shortcut', String(error));
-          taken = true;
         }
-        if (!taken) this.keys = keys;
       }
     }
     if (this.suspended) return;
@@ -333,6 +330,8 @@ export class ScreenAssistant {
       this.place();
       // Shown without taking the keyboard, so the program under it (and its full screen) goes on.
       win.showInactive();
+      // Said again each time: a full-screen program may have pushed the window down meanwhile.
+      win.setAlwaysOnTop(true, 'screen-saver');
       win.moveTop();
     }
     this.send(state);

@@ -23,7 +23,7 @@ let ctx: Launched;
 let server: Server;
 let port = 0;
 let received: Received[] = [];
-let answer = '2. B — went\n5. $x = \\frac{3}{4}$\n7. | not a table |';
+const answer = '2. B — went\n5. $x = \\frac{3}{4}$\n7. | not a table |';
 let pieceMs = 5;
 
 const hasXdotool = !spawnSync('xdotool', ['version']).error && !!process.env['DISPLAY'];
@@ -143,11 +143,17 @@ const shareOf = (url: string, rgb: [number, number, number]) =>
     [url, rgb] as const,
   );
 
+/** The same for what is on the screen right now, so a test starts when a window is really drawn. */
+const shareOnScreen = async (rgb: [number, number, number]) => {
+  const url = await ctx.app.evaluate(async ({ desktopCapturer }) => (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 720, height: 450 } }))[0]!.thumbnail.toDataURL());
+  return (await shareOf(url, rgb)).share;
+};
+
 test('a press takes one picture of the screen, answers with the tasks’ own numbers and leaves the keyboard alone; the next press closes', async () => {
   test.skip(!hasXdotool, 'needs an X server and xdotool for a real system-wide key press');
   await call('tab:create', { url: `http://127.0.0.1:${port}/tasks`, activate: true });
   await expect.poll(() => call<{ tabs: { url: string; loading: boolean }[] }>('state:get').then((s) => s.tabs.some((x) => x.url.endsWith('/tasks') && !x.loading))).toBe(true);
-  await new Promise((r) => setTimeout(r, 500));
+  await expect.poll(() => shareOnScreen([255, 0, 200])).toBeGreaterThan(0.2);
 
   const page = await openAssistant();
   await expect.poll(() => received.length).toBe(1);
@@ -180,9 +186,12 @@ test('works over another full-screen window while the browser window is minimise
     const other = new BrowserWindow({ ...screen.getPrimaryDisplay().bounds, frame: false, fullscreen: true, title: 'other-program', backgroundColor: '#00c800' });
     await other.loadURL('data:text/html,<title>other-program</title><body style="background:%2300c800"></body>');
     other.focus();
+    // The test display has no window manager, which is what keeps an "always on top" window above
+    // others on Linux; there only a window made after the other one comes in front of it.
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('aether://screen'))?.destroy();
   });
   try {
-    await new Promise((r) => setTimeout(r, 600));
+    await expect.poll(() => shareOnScreen([0, 200, 0])).toBeGreaterThan(0.95);
     const page = await openAssistant();
     await expect.poll(() => received.length).toBe(1);
     // The picture is of the other window: the browser's page is not in it.
@@ -305,10 +314,8 @@ test('a model that reads only text is named, and one with vision is offered', as
 });
 
 test('pictures are kept only when the user turns that on, and can be deleted', async () => {
-  const settings = await tabPage(ctx.app, 'aether://settings/').catch(async () => {
-    await call('tab:create', { url: 'aether://settings/#screen-ai', activate: true });
-    return tabPage(ctx.app, 'aether://settings/');
-  });
+  if (!ctx.app.windows().some((p) => p.url().startsWith('aether://settings/'))) await call('tab:create', { url: 'aether://settings/#screen-ai', activate: true });
+  const settings = await tabPage(ctx.app, 'aether://settings/');
   const info = () => callOn<{ keepScreenshots: boolean; saved: { count: number }; shortcut: { registered: boolean } }>(settings, 'screen:info');
   expect(await info()).toMatchObject({ keepScreenshots: false, saved: { count: 0 }, shortcut: { registered: true } });
   await settings.getByRole('switch', { name: 'Keep every picture on this computer' }).click();
