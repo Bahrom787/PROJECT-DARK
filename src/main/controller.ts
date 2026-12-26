@@ -628,6 +628,8 @@ export class AetherController {
   // ---------------- shortcuts ----------------
 
   /** Tab whose settings page is recording a new shortcut: its keys are not treated as commands. */
+  /** Settings pages that have recorded a shortcut, each watched once for being closed. */
+  private readonly recorders = new WeakSet<WebContents>();
   private recordingTabId: string | null = null;
 
   private onInput(tabId: string | null, input: Input, event: Electron.Event): void {
@@ -1581,10 +1583,15 @@ export class AetherController {
     );
 
     router.handle('shortcuts:recording', (sender, active) => {
-      this.recordingTabId = bool(active) ? this.tabIdOf(sender.contents) : null;
-      this.screenAssistant.suspend(active);
+      const recording = bool(active);
+      const { contents } = sender;
+      this.recordingTabId = recording ? this.tabIdOf(contents) : null;
+      this.screenAssistant.suspend(recording);
       // A settings page that closes while recording must not leave the shortcut off.
-      if (active) sender.contents.once('destroyed', () => this.screenAssistant.suspend(false));
+      if (recording && !this.recorders.has(contents)) {
+        this.recorders.add(contents);
+        contents.once('destroyed', () => this.screenAssistant.suspend(false));
+      }
     });
     router.handle('command:run', (_s, id) => {
       if (!COMMAND_IDS.includes(id as CommandId)) throw new Error('Unknown command');
