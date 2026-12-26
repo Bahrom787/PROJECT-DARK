@@ -52,6 +52,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_event, argv) => {
     const win = controller?.window;
     if (win) {
+      // It may be put away while Aether keeps running for the screen assistant.
+      if (!win.isVisible()) win.show();
       if (win.isMinimized()) win.restore();
       win.focus();
     }

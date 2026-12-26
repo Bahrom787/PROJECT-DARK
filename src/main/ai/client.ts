@@ -10,6 +10,7 @@ import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiModelInfo, AiRe
 import { LOCAL_SERVER_CANDIDATES, effortToSend } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
+import { serverOrigin } from '@shared/network';
 import type { AiProviderConfig } from '@shared/settings';
 import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyCode, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
@@ -32,7 +33,7 @@ import {
   type ServerTimings,
 } from './providers';
 
-export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<Response>;
+export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal; redirect?: 'error' }) => Promise<Response>;
 
 export interface AiClientDeps {
   fetch: FetchFn;
@@ -115,7 +116,7 @@ export class AiClient {
    * Fetch with a deadline for the response headers. The outer signal (cancel, idle limit) keeps
    * working on the response body after the headers arrive.
    */
-  private async request(http: HttpRequest, timeoutMs: number, ctx: ErrorContext, outer?: AbortSignal, phase: TimeoutPhase = 'connect'): Promise<Response> {
+  private async request(http: HttpRequest, timeoutMs: number, ctx: ErrorContext, outer?: AbortSignal, phase: TimeoutPhase = 'connect', noRedirect = false): Promise<Response> {
     const deadline = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -124,7 +125,7 @@ export class AiClient {
     }, timeoutMs);
     const signal = outer ? AbortSignal.any([outer, deadline.signal]) : deadline.signal;
     try {
-      return await this.deps.fetch(http.url, { method: http.method, headers: http.headers, ...(http.body ? { body: http.body } : {}), signal });
+      return await this.deps.fetch(http.url, { method: http.method, headers: http.headers, ...(http.body ? { body: http.body } : {}), signal, ...(noRedirect ? { redirect: 'error' as const } : {}) });
     } catch (error) {
       if (timedOut) throw timeoutError(phase, Math.round(timeoutMs / 1000), ctx);
       if (outer?.aborted) throw error;
@@ -356,8 +357,8 @@ export class AiClient {
     else this.deps.emit(event);
   }
 
-  /** Runs one request to the end and returns its text and figures. */
-  async complete(request: AiChatRequest): Promise<AiCompletion> {
+  /** Runs one request to the end and returns its text and figures; `onEvent` sees it being written. */
+  async complete(request: AiChatRequest, onEvent?: (event: AiStreamEvent) => void): Promise<AiCompletion> {
     const out: AiCompletion = { text: '', reasoning: '' };
     this.collectors.set(request.requestId, (event) => {
       if (event.type === 'delta') out.text += event.text;
@@ -369,6 +370,7 @@ export class AiClient {
         if (event.stats) out.stats = event.stats;
         if (event.cancelled) out.cancelled = true;
       }
+      onEvent?.(event);
     });
     try {
       await this.chat(request);
@@ -434,6 +436,11 @@ export class AiClient {
       model = request.model?.trim() || provider.model;
       ctx = this.ctx(provider, model);
       if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
+      // The connection is read again here, maybe minutes after the user was asked (requests to one
+      // server wait for each other), so what they allowed is compared with what is there now.
+      if (request.onlyTo !== undefined && (serverOrigin(provider.baseUrl) !== request.onlyTo || model !== request.model?.trim())) {
+        throw new AiError('server-changed', t('The connection was changed in the meantime, so nothing was sent.'));
+      }
       const messages = withSystemPrompt(
         request.messages.slice(-MAX_MESSAGES).map((m) => ({ role: m.role, content: m.content.slice(0, 400_000), ...(m.images?.length ? { images: m.images } : {}) })),
         // A request may replace the connection's system prompt ('' leaves it out, as the benchmark does).
@@ -443,7 +450,7 @@ export class AiClient {
       const loadedContext = this.statuses.get(providerId)?.models.find((m) => m.id === model)?.loadedContext;
       const contextLength = request.params?.contextLength ?? provider.params.contextLength ?? loadedContext ?? null;
       const maxTokens = request.params?.maxTokens ?? provider.params.maxTokens;
-      const fitted = fitToContext(messages, contextLength, maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)));
+      const fitted = fitToContext(messages, contextLength, maxTokens ?? Math.min(2048, Math.floor((contextLength ?? 4096) / 4)), request.onlyTo !== undefined);
       this.emit({ requestId, type: 'started', model, ...(fitted.dropped ? { trimmed: fitted.dropped } : {}) });
 
       const key = this.deps.getKey(provider.id);
@@ -459,6 +466,7 @@ export class AiClient {
           ctx,
           controller.signal,
           'first-token',
+          request.onlyTo !== undefined,
         );
       const usageOption = isOpenAiStyle(provider.kind);
       let response = await send(usageOption);

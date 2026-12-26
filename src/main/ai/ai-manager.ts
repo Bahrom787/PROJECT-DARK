@@ -16,7 +16,7 @@ import type { AppDatabase } from '../db/database';
 import type { Broadcaster } from '../broadcaster';
 import type { SettingsManager } from '../managers/settings-manager';
 import { mainTranslator } from '../i18n';
-import { AiClient } from './client';
+import { AiClient, type AiCompletion } from './client';
 import { keyMatches, keyOrigin, readStoredKey, storedKeyRecord, type StoredKey } from './key-binding';
 
 const LAST_ONLINE_PREFIX = 'ai.lastOnline.';
@@ -167,6 +167,19 @@ export class AiManager {
       this.requesters.delete(request.requestId);
       this.requestProviders.delete(request.requestId);
     });
+  }
+
+  /**
+   * A request of the browser itself (the screen assistant): its events go to the caller, not to a
+   * page. It counts as a running request, so stopping local answers for Gaming stops it too.
+   */
+  async ask(request: AiChatRequest, onEvent: (event: AiStreamEvent) => void): Promise<AiCompletion> {
+    this.requestProviders.set(request.requestId, request.providerId);
+    try {
+      return await this.client.complete(request, onEvent);
+    } finally {
+      this.requestProviders.delete(request.requestId);
+    }
   }
 
   /** The answer streams to this page; closing or reloading the page stops it. */

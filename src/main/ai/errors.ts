@@ -76,6 +76,14 @@ export function classifyMessage(text: string, ctx: ErrorContext): AiError | null
         : t("The conversation is longer than the model's context window. Start a new chat or send less page text."),
     );
   }
+  // A picture went to a model that reads only text (LM Studio, llama.cpp, vLLM, Ollama, OpenRouter).
+  if (
+    /(?:does(?: not|n['’]t)|do(?: not|n['’]t)|cannot|can['’]?t|not) (?:support|accept|process|handle|read) (?:any )?(?:image|picture|vision|visual|multi-?modal)|(?:image|vision|multi-?modal)s?(?:_url)?(?![^.]{0,40}\b(?:format|type|size|dimensions?|resolution|encoding)\b)[^.]{0,40}(?:not supported|unsupported|not enabled)|image(?:s|_url)?\W[^.]{0,30}only supported (?:by|for|with)|unknown variant \W?image|mmproj|not (?:a )?(?:multi-?modal|vision)(?: model)?|no endpoints found that support image/i.test(
+      text,
+    )
+  ) {
+    return new AiError('no-vision', t('The model "{model}" cannot read pictures. Choose a model with vision (its page or its list usually says "vision", "VL" or "multimodal").', { model: ctx.model ?? '' }));
+  }
   if (/no models? (?:is |are )?loaded|no model loaded|load a model/i.test(text)) {
     return new AiError(
       'no-model-loaded',

@@ -112,14 +112,16 @@ export function estimateTokens(text: string): number {
 
 /**
  * Drops the oldest turns until the conversation fits the context length, keeping every system
- * message and the newest message. Returns how many messages were dropped.
+ * message and the newest message. Returns how many messages were dropped. With `keepPictures`
+ * messages with pictures stay too: the conversation is about them.
  */
-export function fitToContext(messages: AiChatMessage[], contextLength: number | null | undefined, reserve: number): { messages: AiChatMessage[]; dropped: number } {
+export function fitToContext(messages: AiChatMessage[], contextLength: number | null | undefined, reserve: number, keepPictures = false): { messages: AiChatMessage[]; dropped: number } {
   if (!contextLength) return { messages, dropped: 0 };
   const budget = Math.max(256, contextLength - reserve);
   const system = messages.filter((m) => m.role === 'system');
-  const rest = messages.filter((m) => m.role !== 'system');
-  let used = system.reduce((n, m) => n + estimateTokens(m.content), 0);
+  const pinned = messages.filter((m) => keepPictures && m.role !== 'system' && !!m.images?.length);
+  const rest = messages.filter((m) => m.role !== 'system' && !pinned.includes(m));
+  let used = [...system, ...pinned].reduce((n, m) => n + estimateTokens(m.content), 0);
   const kept: AiChatMessage[] = [];
   for (let i = rest.length - 1; i >= 0; i--) {
     const cost = estimateTokens(rest[i]!.content);
@@ -127,7 +129,8 @@ export function fitToContext(messages: AiChatMessage[], contextLength: number | 
     kept.unshift(rest[i]!);
     used += cost;
   }
-  return { messages: [...system, ...kept], dropped: rest.length - kept.length };
+  if (!pinned.length) return { messages: [...system, ...kept], dropped: rest.length - kept.length };
+  return { messages: messages.filter((m) => m.role === 'system' || pinned.includes(m) || kept.includes(m)), dropped: rest.length - kept.length };
 }
 
 export function buildChatRequest(
@@ -255,6 +258,9 @@ export function parseLmStudioModels(json: unknown): AiModelInfo[] {
         ['loadedContext', num(m['loaded_context_length'])],
       ];
       for (const [key, value] of optional) if (value !== undefined) (info as unknown as Record<string, unknown>)[key] = value;
+      // LM Studio lists models that read pictures as "vlm" and text-only ones as "llm".
+      if (info.type === 'vlm') info.vision = true;
+      else if (info.type === 'llm') info.vision = false;
       return info;
     });
 }

@@ -77,7 +77,10 @@ export type AiErrorCode =
   | 'no-model-loaded'
   | 'out-of-memory'
   | 'context-overflow'
+  | 'no-vision'
   | 'bad-address'
+  /** The connection changed after the user allowed its server; nothing was sent. */
+  | 'server-changed'
   | 'empty-response'
   | 'rate-limited'
   | 'server'

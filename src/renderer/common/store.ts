@@ -58,6 +58,21 @@ export function startCoreSync(): void {
 }
 
 /**
+ * Only the settings and the colour scheme, for a surface that has no business knowing the open
+ * tabs (the screen assistant's window).
+ */
+export function startSettingsSync(): void {
+  if (started) return;
+  started = true;
+  on('settings', (settings) => queue.received(settings));
+  on('system:theme', (systemDark) => useCore.setState({ systemDark }));
+  void Promise.all([call('settings:get'), call('settings:systemDark')]).then(([settings, systemDark]) => {
+    useCore.setState({ systemDark, ready: true });
+    queue.received(settings);
+  });
+}
+
+/**
  * The workspace this surface belongs to: an internal page's own tab's workspace (a background
  * tab or split pane may be in another one), otherwise the workspace on screen.
  */
