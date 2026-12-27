@@ -1,28 +1,34 @@
 /**
  * The steps of the AI Screen Assistant, without any Electron import so every one of them is
- * unit-tested: take one picture, decide whether it may be sent and to which model, ask, show.
+ * unit-tested: take one picture, let the user look at it and leave things out, ask, show.
  *
  * The rules that protect the user are here and not in the window's page:
- *  - one picture for each press of the shortcut (or of "New picture"), never a series;
- *  - the picture stays in this object's memory and is dropped when the window closes;
- *  - it goes to a server outside this computer only after the user allowed that server, for this
- *    picture or always, and "always" ends when the connection's address changes;
- *  - it is written to disk only through `keep`, which acts only when the user turned that on.
+ *  - nothing happens while the assistant is off, also when it is turned off halfway;
+ *  - one picture for each press of the shortcut (or of "New picture"), never a series, and never
+ *    of another monitor than the one the user chose;
+ *  - no model gets the picture, not even one on this computer, before the user saw it and pressed
+ *    Send; what they cut away or hid is removed from the picture itself, and the whole one is wiped;
+ *  - that consent is for this picture, this connection and its exact address, and ends when any
+ *    of them changes;
+ *  - the picture stays in this object's memory, is overwritten when the window closes, and is
+ *    written to disk only through `keep`, which acts only when the user turned that on.
  */
 import { splitThinking, type AiConnectionStatus } from '@shared/ai';
 import { modelCapabilities } from '@shared/ai-capabilities';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
-import { serverOrigin } from '@shared/network';
+import { serverAddress } from '@shared/network';
 import {
   CLOSED_STATE,
   chooseDisplay,
-  needsPermission,
+  covers,
   pictureDestination,
   saysNoPicture,
   screenMessages,
+  type PictureEdit,
+  type ScreenConsent,
+  type ScreenDelivery,
   type ScreenDisplay,
   type ScreenMode,
-  type ScreenPermission,
   type ScreenState,
   type ScreenTarget,
   type ScreenTurn,
@@ -30,13 +36,9 @@ import {
 import type { AiProviderConfig, Settings } from '@shared/settings';
 import type { AiCompletion } from '../ai/client';
 
-export interface CapturedPicture {
-  /** The picture to send, as a data: URL. */
-  picture: string;
-  thumbnail: string;
-}
-
 export interface ScreenFlowDeps {
+  /** The user turned the assistant on. Asked again after every wait. */
+  active: () => boolean;
   settings: () => Pick<Settings, 'screenAi' | 'ai'>;
   /** The language explanations are written in, in English ("Russian"). */
   language: () => string;
@@ -48,12 +50,12 @@ export interface ScreenFlowDeps {
   mayCapture: () => boolean;
   /** Asks the system for that permission, once per press. */
   requestAccess: () => Promise<void>;
-  /** Takes one picture of one monitor, with the assistant's own window out of the way. */
-  capture: (display: ScreenDisplay) => Promise<CapturedPicture>;
+  /** Takes one picture (PNG or JPEG bytes) of one monitor, with the assistant's own window out of the way. */
+  capture: (display: ScreenDisplay) => Promise<Buffer>;
+  /** A new picture with only what the user left in it, in the size that is sent. */
+  edit: (picture: Buffer, edit: PictureEdit) => Buffer;
   /** Keeps the picture on this computer when the user turned that on; says whether it did. */
-  keep: (picture: string) => Promise<boolean>;
-  permissions: () => ScreenPermission[];
-  allowAlways: (permission: ScreenPermission) => void;
+  keep: (picture: Buffer) => Promise<boolean>;
   lastStatus: (providerId: string) => AiConnectionStatus | null;
   check: (providerId: string) => Promise<AiConnectionStatus>;
   ask: (request: AiChatRequest, onEvent: (event: AiStreamEvent) => void) => Promise<AiCompletion>;
@@ -61,6 +63,16 @@ export interface ScreenFlowDeps {
   chooseModel: (providerId: string, model: string) => void;
   changed: (state: ScreenState) => void;
   newId: () => string;
+  now?: () => number;
+}
+
+/** Overwrites a picture that is not needed any more; freeing alone would leave it in memory. */
+export function wipe(picture: Buffer | null): void {
+  picture?.fill(0);
+}
+
+export function pictureUrl(picture: Buffer): string {
+  return `data:image/${picture[0] === 0x89 ? 'png' : 'jpeg'};base64,${picture.toString('base64')}`;
 }
 
 /** The connection for pictures of the screen: its own choice, else the active one. */
@@ -81,16 +93,15 @@ export function screenModel(settings: Pick<Settings, 'screenAi'>, provider: AiPr
   return pick?.id ?? '';
 }
 
-const sameConnection = (a: AiProviderConfig, b: AiProviderConfig | null): boolean => !!b && a.id === b.id && a.baseUrl === b.baseUrl && a.model === b.model;
+const sameConnection = (a: AiProviderConfig, b: AiProviderConfig | null): boolean => !!b && a.id === b.id && a.kind === b.kind && a.baseUrl === b.baseUrl && a.model === b.model;
 
 export class ScreenFlow {
   private state: ScreenState = CLOSED_STATE;
   /** Counts openings and closings; work of an earlier one is dropped when it comes back. */
   private session = 0;
-  private picture: string | null = null;
-  /** The server the user allowed for this picture only. */
-  private allowedOnce: { providerId: string; origin: string } | null = null;
-  /** The question waiting while the user decides about sending or picks a model. */
+  private picture: Buffer | null = null;
+  private consent: (ScreenConsent & { kind: string }) | null = null;
+  /** The question waiting while the user looks at the picture or picks a model. */
   private pendingQuestion = '';
   private readonly threads: Record<ScreenMode, ScreenTurn[]> = { answers: [], explain: [] };
   private running: string | null = null;
@@ -101,6 +112,8 @@ export class ScreenFlow {
   /** The send that is still asking the server what it has; 0 when there is none. */
   private preparing = 0;
   private opening = false;
+  /** `chooseModel` changes the settings; that change is not one the user made elsewhere. */
+  private choosing = false;
 
   constructor(private readonly deps: ScreenFlowDeps) {}
 
@@ -118,13 +131,14 @@ export class ScreenFlow {
     else await this.open();
   }
 
-  /** The picture as it is sent, for a full-size look or for saving it by hand. */
-  currentPicture(): string | null {
+  /** The picture as it is now: the whole one before Send, what was sent after it. */
+  currentPicture(): Buffer | null {
     return this.picture;
   }
 
-  /** Takes a picture and answers it. Without a monitor, the one chosen in Settings is used. */
+  /** Takes a picture and shows it. Without a monitor, the one chosen in Settings is used. */
   async open(displayId?: number): Promise<void> {
+    if (!this.deps.active()) return this.close();
     this.opening = true;
     const mine = this.session + 1;
     try {
@@ -135,112 +149,210 @@ export class ScreenFlow {
   }
 
   private async start(displayId?: number): Promise<void> {
-    const keepMode = this.isOpen ? this.state.mode : this.deps.settings().screenAi.mode;
+    const mode = this.isOpen ? this.state.mode : this.deps.settings().screenAi.firstMode;
     this.drop();
     const session = this.session;
+    /** Closed, opened anew or turned off in the meantime. */
+    const over = () => session !== this.session || !this.deps.active();
     const displays = this.deps.displays();
-    const chosen = chooseDisplay(displays, this.deps.settings().screenAi, this.deps.cursorDisplay());
-    const asked = displayId === undefined ? undefined : displays.find((d) => d.id === displayId);
-    const display = asked ?? chosen?.display ?? null;
-    const base: ScreenState = {
-      ...CLOSED_STATE,
-      mode: keepMode,
-      display: display ? { id: display.id, name: display.name, index: displays.indexOf(display) + 1 } : null,
-      displays: displays.map(({ id, name, width, height, primary }) => ({ id, name, width, height, primary })),
-      displayMissing: !asked && !!chosen?.missing,
-    };
-    if (!display) return this.set({ ...base, phase: 'capture-failed', message: this.deps.t('No monitor was found.') });
+    const base: ScreenState = { ...CLOSED_STATE, mode, picture: this.state.picture, displays: displays.map(({ id, name, width, height, primary }) => ({ id, name, width, height, primary })) };
+    if (!displays.length) return this.set({ ...base, phase: 'capture-failed', message: this.deps.t('No monitor was found.') });
+    const display = displayId === undefined ? chooseDisplay(displays, this.deps.settings().screenAi, this.deps.cursorDisplay())?.display : displays.find((d) => d.id === displayId);
+    // Never another monitor instead: it may show something the user does not want in a picture.
+    if (!display) return this.set({ ...base, phase: 'no-monitor' });
+    base.display = { id: display.id, name: display.name, index: displays.indexOf(display) + 1 };
     if (!this.deps.mayCapture()) {
       await this.deps.requestAccess().catch(() => undefined);
-      if (session !== this.session) return;
+      if (over()) return this.abandon(session);
       return this.set({ ...base, phase: 'permission' });
     }
-    let shot: CapturedPicture;
+    let shot: Buffer;
     try {
       shot = await this.deps.capture(display);
     } catch (error) {
-      if (session !== this.session) return;
+      if (over()) return this.abandon(session);
       return this.set({ ...base, phase: 'capture-failed', message: error instanceof Error ? error.message : String(error) });
     }
-    if (session !== this.session) return;
+    if (over()) {
+      wipe(shot);
+      return this.abandon(session);
+    }
     this.opening = false;
-    this.picture = shot.picture;
-    this.set({ ...base, phase: 'working', thumbnail: shot.thumbnail });
-    void this.deps.keep(shot.picture).then(
-      (kept) => {
-        if (kept && session === this.session) this.set({ ...this.state, kept });
-      },
-      () => {
-        // The user counts on the copy, so a full disk or a missing folder is said.
-        if (session === this.session) this.set({ ...this.state, kept: 'failed' });
-      },
-    );
-    await this.send('');
+    this.picture = shot;
+    this.state = { ...base, takenAt: (this.deps.now ?? Date.now)(), picture: base.picture + 1 };
+    await this.review('');
+  }
+
+  /** Turned off while something was being waited for: closed, unless a newer opening took over. */
+  private abandon(session: number): void {
+    if (session === this.session) this.close();
   }
 
   /** Stops everything and forgets the picture and the answers. */
   close(): void {
-    if (!this.isOpen && !this.picture) {
-      // A press while the picture is still being taken calls it off.
-      this.session++;
-      this.opening = false;
-      return;
-    }
+    const something = this.isOpen || this.opening || !!this.picture;
     this.drop();
     this.opening = false;
-    this.set(CLOSED_STATE);
+    if (something) this.set({ ...CLOSED_STATE, picture: this.state.picture });
   }
 
-  /** The user allowed the server shown in the window: for this picture, or always. */
-  async allow(always: boolean): Promise<void> {
-    const target = this.state.target;
-    if (this.state.phase !== 'consent' || !target) return;
-    const provider = this.deps.settings().ai.providers.find((p) => p.id === target.providerId);
-    const { origin, host } = pictureDestination(provider?.baseUrl ?? '', target.model);
-    // Only the server the user was shown: a connection changed meanwhile is asked about again.
-    if (provider && origin && host === target.host) {
-      this.allowedOnce = { providerId: provider.id, origin };
-      if (always) this.deps.allowAlways({ providerId: provider.id, origin, name: provider.name, at: Date.now() });
+  private describe(provider: AiProviderConfig, status: AiConnectionStatus | null): ScreenTarget {
+    const model = screenModel(this.deps.settings(), provider, status);
+    const { vision } = modelCapabilities(status, model);
+    const { address, network } = pictureDestination(provider.baseUrl, model);
+    return { providerId: provider.id, name: provider.name, address: address ?? '', network, model, ...(vision !== undefined ? { vision } : {}) };
+  }
+
+  /** Shows the picture and where it would go. Nothing leaves before `confirm`. */
+  private async review(question: string, moved = false): Promise<void> {
+    this.pendingQuestion = question;
+    const provider = screenProvider(this.deps.settings());
+    if (!provider) return this.set({ ...this.state, phase: 'no-connection', target: null });
+    const target = this.describe(provider, this.deps.lastStatus(provider.id));
+    this.set({ ...this.state, phase: 'review', target, moved, message: null });
+    // A server on this computer can be asked now what its model reads; that sends nothing of the
+    // picture. Any other server hears from Aether only after Send.
+    if (target.network !== 'this-device') return;
+    const session = this.session;
+    const mine = ++this.sends;
+    const status = await this.deps.check(provider.id).catch(() => null);
+    if (session !== this.session || mine !== this.sends || this.state.phase !== 'review') return;
+    if (!sameConnection(provider, screenProvider(this.deps.settings()))) return this.review(question, true);
+    if (!status || status.state === 'offline' || status.state === 'unauthorized') return;
+    this.checked = `${provider.id}|${provider.baseUrl}`;
+    const now = this.describe(provider, status);
+    if (now.vision === false) this.set({ ...this.state, phase: 'no-vision', target: now, choices: this.choices(status, now.model) });
+    else this.set({ ...this.state, target: now, moved: moved || now.address !== target.address });
+  }
+
+  private choices(status: AiConnectionStatus | null, model: string): string[] {
+    return (status?.models ?? []).filter((m) => m.vision === true && m.id !== model).map((m) => m.id);
+  }
+
+  /**
+   * Send, pressed under the picture: what to leave out, and the address the window showed. When
+   * the connection leads elsewhere by now, the user is shown that and asked again.
+   */
+  async confirm(edit: PictureEdit, address: string, picture = this.state.picture): Promise<void> {
+    const provider = screenProvider(this.deps.settings());
+    if (this.state.phase !== 'review' || !this.picture || !this.deps.active()) return;
+    // Pressed under an earlier picture, just before this one was shown: this one was not looked over.
+    if (picture !== this.state.picture) return;
+    const target = provider ? this.describe(provider, this.deps.lastStatus(provider.id)) : null;
+    if (!provider || !target?.address || target.address !== address) return this.review(this.pendingQuestion, true);
+    let sent: Buffer;
+    try {
+      sent = this.deps.edit(this.picture, edit);
+    } catch (error) {
+      return this.set({ ...this.state, message: error instanceof Error ? error.message : String(error) });
     }
+    if (sent !== this.picture) wipe(this.picture);
+    this.picture = sent;
+    this.consent = { providerId: provider.id, address, kind: provider.kind };
+    // Answers so far may tell what was just hidden, and may come from another server than this one.
+    this.threads.answers = [];
+    this.threads.explain = [];
+    this.set({ ...this.state, picture: this.state.picture + 1, moved: false, message: null });
+    const session = this.session;
+    // A copy, because this one is wiped when the window closes.
+    const copy = Buffer.from(sent);
+    void this.deps
+      .keep(copy)
+      .then(
+        (kept) => {
+          if (kept && session === this.session) this.set({ ...this.state, kept });
+        },
+        () => {
+          // The user counts on the copy, so a full disk or a missing folder is said.
+          if (session === this.session) this.set({ ...this.state, kept: 'failed' });
+        },
+      )
+      .finally(() => wipe(copy));
     await this.send(this.pendingQuestion);
+  }
+
+  /**
+   * A connection, its key or the choice of it changed. Consent given for the earlier one ends:
+   * a request that still waits or runs is stopped, and the next one asks first.
+   */
+  connectionChanged(keyOf?: string): void {
+    if (!this.isOpen || this.choosing || !this.picture) return;
+    const provider = screenProvider(this.deps.settings());
+    const target = provider ? this.describe(provider, this.deps.lastStatus(provider.id)) : null;
+    const holds = !!target && !!provider && keyOf !== provider.id && covers(this.consent, target) && this.consent?.kind === provider.kind;
+    const { phase } = this.state;
+    if (this.consent && !holds) {
+      this.consent = null;
+      this.checked = null;
+      if (phase !== 'working') this.stop();
+    }
+    const elsewhere = !target || target.address !== this.state.target?.address || target.providerId !== this.state.target.providerId;
+    if (phase === 'review' || phase === 'no-connection') void this.review(this.pendingQuestion, phase === 'review' && elsewhere);
+    else if (phase === 'no-vision' && (elsewhere || target.model !== this.state.target?.model)) void this.proceed();
+    else if (phase === 'working' && !holds) {
+      // Nothing was sent yet: back to the picture, with the new address.
+      this.stop();
+      this.sends++;
+      this.preparing = 0;
+      void this.review(this.pendingQuestion, true);
+    }
+  }
+
+  /** On with the question, or first to the picture when the user has not agreed to this server. */
+  private async proceed(): Promise<void> {
+    const provider = screenProvider(this.deps.settings());
+    if (provider && covers(this.consent, this.describe(provider, this.deps.lastStatus(provider.id)))) await this.send(this.pendingQuestion);
+    else await this.review(this.pendingQuestion);
   }
 
   /** Uses another model of the same server for pictures of the screen, from now on. */
   async useModel(model: string): Promise<void> {
     const target = this.state.target;
     if (this.state.phase !== 'no-vision' || !target || !this.state.choices.includes(model)) return;
-    this.deps.chooseModel(target.providerId, model);
+    this.choosing = true;
+    try {
+      this.deps.chooseModel(target.providerId, model);
+    } finally {
+      this.choosing = false;
+    }
     this.threads.answers = [];
     this.threads.explain = [];
-    await this.send(this.pendingQuestion);
+    await this.proceed();
   }
 
-  /** Short answers or explanations. An answer already written for this picture is shown again. */
+  /** Explanations or short answers. An answer already written for this picture is shown again. */
   async setMode(mode: ScreenMode): Promise<void> {
     if (mode === this.state.mode || !this.isOpen) return;
-    this.stop();
-    // Whatever was being prepared was for the other mode.
-    this.sends++;
-    this.preparing = 0;
+    const { phase } = this.state;
+    if (phase === 'answer' || phase === 'working') {
+      this.stop();
+      // Whatever was being prepared was for the other mode.
+      this.sends++;
+      this.preparing = 0;
+    }
     this.pendingQuestion = '';
     const thread = this.threads[mode];
     const ready = thread[0]?.status === 'done';
     if (!ready) this.threads[mode] = [];
-    this.set({ ...this.state, mode, phase: ready ? 'answer' : this.state.phase, turns: ready ? thread.map((x) => ({ ...x })) : [] });
-    if (!ready && this.picture && (this.state.phase === 'answer' || this.state.phase === 'working')) await this.send('');
+    this.set({ ...this.state, mode, phase: ready ? 'answer' : phase, turns: ready ? thread.map((x) => ({ ...x })) : [] });
+    if (!ready && this.picture && (phase === 'answer' || phase === 'working')) await this.send('');
+  }
+
+  /** There is an answer to ask about, and none is being written. */
+  get canAsk(): boolean {
+    return this.state.phase === 'answer' && !this.busy && !!this.picture && this.threads[this.state.mode][0]?.status === 'done';
   }
 
   /** A question about the same picture. */
   async ask(question: string): Promise<void> {
     const text = question.trim();
-    if (!text || this.state.phase !== 'answer' || this.busy || !this.picture) return;
-    if (this.threads[this.state.mode][0]?.status !== 'done') return;
+    if (!text || !this.canAsk) return;
     await this.send(text);
   }
 
   /** Tries the last step again: the answer that failed, or the whole thing when there is no picture. */
   async retry(): Promise<void> {
-    if (!this.isOpen || this.busy) return;
+    if (!this.isOpen || this.busy || this.state.phase === 'review') return;
     if (!this.picture) return this.open(this.state.display?.id);
     const thread = this.threads[this.state.mode];
     const last = thread[thread.length - 1];
@@ -271,8 +383,9 @@ export class ScreenFlow {
     if (this.running) this.deps.cancel(this.running);
     this.running = null;
     this.preparing = 0;
+    wipe(this.picture);
     this.picture = null;
-    this.allowedOnce = null;
+    this.consent = null;
     this.pendingQuestion = '';
     this.checked = null;
     this.threads.answers = [];
@@ -285,49 +398,39 @@ export class ScreenFlow {
   }
 
   /**
-   * Every request goes through here, so none skips a check: the connection, the user's
-   * permission for its server, and whether the model can read pictures at all.
+   * Notes where the picture is. What a server has (or may have) stays noted, whatever becomes of
+   * later requests to it; other servers that got the picture are listed next to the current one.
+   */
+  private deliver(status: ScreenDelivery['status'], target: ScreenTarget): void {
+    const arrived = (d: ScreenDelivery | null) => d?.status === 'sent' || d?.status === 'maybe';
+    const { delivery, earlier } = this.state;
+    const known = [...earlier, ...(delivery ? [delivery] : [])];
+    const before = known.find((d) => d.address === target.address) ?? null;
+    const next = before && (before.status === status || before.status === 'sent' || (before.status === 'maybe' && status !== 'sent')) ? before : { status, address: target.address, network: target.network, at: (this.deps.now ?? Date.now)() };
+    this.state = { ...this.state, delivery: next, earlier: known.filter((d) => d.address !== target.address && arrived(d)) };
+  }
+
+  /**
+   * Every request goes through here, so none skips a check: the connection, the user's consent
+   * for its exact address, and whether the model can read pictures at all.
    */
   private async send(question: string, again = false): Promise<void> {
     const session = this.session;
     const mine = ++this.sends;
     const mode = this.state.mode;
     const { t } = this.deps;
-    const settings = this.deps.settings();
-    const provider = screenProvider(settings);
+    const provider = screenProvider(this.deps.settings());
     this.pendingQuestion = question;
-    if (!this.picture) return;
+    if (!this.picture || !this.deps.active()) return;
     if (!provider) return this.set({ ...this.state, phase: 'no-connection', target: null });
-
-    const describe = (status: AiConnectionStatus | null): ScreenTarget => {
-      const model = screenModel(settings, provider, status);
-      const { vision } = modelCapabilities(status, model);
-      const { host, network } = pictureDestination(provider.baseUrl, model);
-      return {
-        providerId: provider.id,
-        name: provider.name,
-        host,
-        network,
-        model,
-        ...(vision !== undefined ? { vision } : {}),
-      };
-    };
-
-    /** True when the user has to be asked first; the window then shows the question. */
-    const mustAsk = (target: ScreenTarget): boolean => {
-      const allowed = [...this.deps.permissions(), ...(this.allowedOnce ? [this.allowedOnce] : [])];
-      if (!needsPermission({ ...provider, model: target.model }, allowed)) return false;
-      this.set({ ...this.state, phase: 'consent', target, message: null });
-      return true;
-    };
-    if (mustAsk(describe(this.deps.lastStatus(provider.id)))) return;
+    if (!covers(this.consent, this.describe(provider, this.deps.lastStatus(provider.id)))) return this.review(question, true);
 
     // Ask the server which models it has now (LM Studio may have loaded another one).
     let status = this.deps.lastStatus(provider.id);
     const key = `${provider.id}|${provider.baseUrl}`;
     if (this.checked !== key) {
       this.preparing = mine;
-      if (!question) this.set({ ...this.state, phase: 'working', target: describe(status), message: null });
+      if (!question) this.set({ ...this.state, phase: 'working', target: this.describe(provider, status), message: null });
       else {
         const waiting: ScreenTurn = { id: `screen-${this.deps.newId()}`, question, text: '', reasoning: false, status: 'waiting' };
         this.set({ ...this.state, phase: 'answer', message: null, turns: [...this.threads[mode].map((x) => ({ ...x })), waiting] });
@@ -335,19 +438,20 @@ export class ScreenFlow {
       status = await this.deps.check(provider.id).catch(() => null);
       if (session !== this.session || mine !== this.sends) return;
       this.preparing = 0;
-      // Another connection or address by now: everything is looked at again, also the permission.
-      const now = this.deps.settings();
-      if (!sameConnection(provider, screenProvider(now))) return this.send(question, again);
+      // Another connection or address by now: everything is looked at again, also the consent.
+      if (!sameConnection(provider, screenProvider(this.deps.settings()))) return this.send(question, again);
       this.checked = key;
       if (status && (status.state === 'offline' || status.state === 'unauthorized')) {
         this.checked = null;
-        return this.fail(mode, question, describe(status), status.message ?? t('The server did not answer.'), status.code);
+        const target = this.describe(provider, status);
+        this.deliver('failed', target);
+        return this.fail(mode, question, target, status.message ?? t('The server did not answer.'), status.code);
       }
     }
-    const target = describe(status);
+    const target = this.describe(provider, status);
     // The server's list can name another model than before, one that runs somewhere else.
-    if (mustAsk(target)) return;
-    const choices = (status?.models ?? []).filter((m) => m.vision === true && m.id !== target.model).map((m) => m.id);
+    if (!covers(this.consent, target)) return this.review(question, true);
+    const choices = this.choices(status, target.model);
     if (target.vision === false) return this.set({ ...this.state, phase: 'no-vision', target, choices, message: null });
 
     const thread = this.threads[mode];
@@ -360,24 +464,33 @@ export class ScreenFlow {
       if (session === this.session && mode === this.state.mode && this.threads[mode] === thread) this.set({ ...this.state, phase: 'answer', target, message: null, turns: thread.map((x) => ({ ...x })) });
     };
     show();
+    /** It is not in the queue any more. */
+    let left = false;
     const result = await this.deps.ask(
       {
         requestId: turn.id,
         providerId: provider.id,
         model: target.model,
-        messages: screenMessages({ mode, language: this.deps.language(), picture: this.picture, ...(question ? { previous, question } : {}) }),
+        messages: screenMessages({ mode, language: this.deps.language(), picture: pictureUrl(this.picture), ...(question ? { previous, question } : {}) }),
         // The connection's own system prompt is for chats; here it would undo the short form.
         params: { systemPrompt: '' },
         // What was checked above is checked once more where the request leaves (ai/client.ts).
-        onlyTo: serverOrigin(provider.baseUrl) ?? '',
+        onlyTo: serverAddress(provider.baseUrl) ?? '',
       },
       (event) => {
+        if (event.type === 'started') left = true;
         if (session !== this.session) return;
-        if (event.type === 'delta') {
+        if (event.type === 'queued') this.deliver('queued', target);
+        else if (event.type === 'started') this.deliver('sending', target);
+        else if (event.type === 'received') this.deliver('sent', target);
+        else if (event.type === 'delta') {
+          this.deliver('sent', target);
           turn.text += event.text;
           turn.status = 'writing';
-        } else if (event.type === 'reasoning') turn.reasoning = true;
-        else return;
+        } else if (event.type === 'reasoning') {
+          this.deliver('sent', target);
+          turn.reasoning = true;
+        } else return;
         show();
       },
     );
@@ -386,11 +499,15 @@ export class ScreenFlow {
     if (result.error?.code === 'server-changed' && !again) {
       thread.splice(thread.indexOf(turn), 1);
       this.checked = null;
+      this.deliver('not-sent', target);
       if (mine !== this.sends) return;
       this.set({ ...this.state, turns: thread.map((x) => ({ ...x })) });
       await this.send(question, true);
       return;
     }
+    if (left && !result.error?.neverSent) this.deliver('maybe', target);
+    // A request that a newer one replaced says nothing about where the newer one is.
+    else if (mine === this.sends) this.deliver(result.error ? 'failed' : 'not-sent', target);
     turn.text = result.text;
     if (result.stats) turn.stats = result.stats;
     const { answer } = splitThinking(result.text);

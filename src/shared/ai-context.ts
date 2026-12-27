@@ -98,6 +98,31 @@ export function redactSensitive(text: string): { text: string; redactions: Redac
   return { text: out, redactions: [...counts].map(([kind, count]) => ({ kind, count })) };
 }
 
+/** Personal details that are fine in a page's text but worth pointing out in a picture of the screen. */
+const PERSONAL: RegExp[] = [
+  // Text recognition puts a space after a full stop now and then.
+  /[\p{L}\d][\p{L}\d._%+-]*(?:\. ?[\p{L}\d_%+-]+)*@[\p{L}\d-]+(?:\. ?[\p{L}\d-]+)+/giu,
+  /(?<![\d.,])\+\d[\d ()-]{8,18}\d(?!\d)/g,
+  /(?<![\d.,])\(?\d{2,3}\)?[ -]\d{3}[ -]\d{2}[ -]\d{2}(?!\d)/g,
+];
+
+/** Where such details are in a line of text; used to suggest what to hide in a picture. */
+export function findPrivate(text: string): { from: number; to: number }[] {
+  const found: { from: number; to: number }[] = [];
+  for (const rule of RULES) {
+    for (const m of text.matchAll(rule.pattern)) if (rule.replace(m[0], ...m.slice(1).map(String)) !== null) found.push({ from: m.index, to: m.index + m[0].length });
+  }
+  for (const pattern of PERSONAL) for (const m of text.matchAll(pattern)) found.push({ from: m.index, to: m.index + m[0].length });
+  // Two rules can meet in one number: that is one place.
+  const merged: { from: number; to: number }[] = [];
+  for (const f of found.sort((a, b) => a.from - b.from)) {
+    const last = merged[merged.length - 1];
+    if (last && f.from < last.to) last.to = Math.max(last.to, f.to);
+    else merged.push(f);
+  }
+  return merged;
+}
+
 const INJECTION_PATTERNS: RegExp[] = [
   /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|your)\b[^.\n]{0,30}\b(instructions?|prompts?|rules|messages?)/i,
   /\b(you are now|from now on,? you|act as|pretend to be|new instructions?|system prompt|developer mode|jailbreak)\b/i,

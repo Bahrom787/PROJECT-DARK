@@ -181,16 +181,30 @@ new session.
 
 ## AI Screen Assistant (2.4)
 
+- The assistant is off until the user turns it on in Settings (`screenAi.active` in the database).
+  Off means no registered keys and no capture; it is asked again after every wait, so turning it off
+  halfway drops and overwrites the picture.
 - A picture of the screen is taken only on the user's press (the shortcut, or a button of the
-  assistant), one for each press. Web pages, extensions and the model cannot start one.
-- It is kept in the main process's memory until the window closes. Files are written only when the
-  user turned "Keep every picture" on, or saves one in the system dialog.
-- A server that is not on this computer gets a picture only after the user has seen the picture and
-  the server's address and agreed. "Always" is bound to the connection and its origin. The origin
-  is compared again in the client right before sending, redirects are refused, and Ollama's cloud
-  models count as ollama.com although Ollama runs on this computer. These
-  choices are database entries that only the assistant's window and the Settings page can change
-  through their own channels; settings, backups, sync and imported files do not carry them.
+  assistant), one for each press. Web pages, extensions and the model cannot start one. Only the
+  monitor the user chose is used; with several, the system hands over a picture of each and the
+  others are dropped unread, because Electron cannot ask for one.
+- No model, local or not, gets a picture before the user saw it and pressed Send. Crop and hidden
+  areas are applied to the pixels in the main process; areas the window could not have made are
+  refused.
+- Consent is for one picture, one connection and its exact address. It ends when the address, kind,
+  key or choice of the connection changes. The address is compared again in the client right before
+  sending, redirects are refused, and Ollama's cloud models are shown with both addresses and count
+  as the internet. A new consent starts without the earlier answers, which may tell what was hidden.
+- The picture is a Buffer in the main process, overwritten with zeros after Send (the whole one) and
+  when the window closes (the sent one); the window's process ends with it. A test searches the main
+  process's heap and every file of the profile for the picture afterwards. Decoded
+  pictures inside Chromium, copies in its network code and the system's page file are freed but
+  cannot be overwritten by Aether.
+- Files are written only when the user turned "Keep every picture" on, or saves one in the system
+  dialog. "On" and "keep" are database entries that only the Settings page can change through its own
+  channels; settings, backups, sync and imported files do not carry them.
+- Text recognition runs in a utility process without network code of ours, on files shipped with
+  Aether; the process ends when the text is read or the window closes.
 - The window's page (`aether://screen`) is sandboxed, opens nothing by itself, cannot navigate, and
   has a list of channels for its own steps only: no chats, tabs or history. It can read the
   settings for its look (they hold no keys) and cannot change them.

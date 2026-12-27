@@ -1,6 +1,7 @@
 /**
- * AI Screen Assistant (Aether 2.4): one picture of the screen on a global shortcut, read by a
- * model that accepts pictures, with short numbered answers in a window of its own.
+ * AI Screen Assistant (Aether 2.4): one picture of the screen on a global shortcut, shown to the
+ * user first, then read by a model that accepts pictures. Explanations or short numbered answers
+ * appear in a window of its own.
  *
  * This file holds what every side needs and what can be tested without Electron: the settings,
  * which monitor is captured, what the model is asked, when a server needs the user's permission,
@@ -11,11 +12,13 @@ import { z } from 'zod';
 import type { AiErrorCode, AiRequestStats } from './ai';
 import { parseAccelerator } from './commands';
 import { HUD_ANCHORS, HUD_FONTS, HUD_MAX, HUD_MIN } from './hud';
-import { networkOfUrl, serverOrigin, type AiNetwork } from './network';
+import { networkOfUrl, serverAddress, type AiNetwork } from './network';
+import { findPrivate } from './ai-context';
 import type { AiChatMessage } from './ipc';
 import type { Rect } from './types';
 
-export const SCREEN_MODES = ['answers', 'explain'] as const;
+/** Explanations come first: the assistant is for learning. */
+export const SCREEN_MODES = ['explain', 'answers'] as const;
 export type ScreenMode = (typeof SCREEN_MODES)[number];
 
 export const SCREEN_DETAILS = ['standard', 'high'] as const;
@@ -23,10 +26,9 @@ export const SCREEN_DETAILS = ['standard', 'high'] as const;
 export const SCREEN_DETAIL_PIXELS: Record<(typeof SCREEN_DETAILS)[number], number> = { standard: 1568, high: 2560 };
 
 export const screenAiSchema = z.object({
-  /** Off: the shortcut is not registered with the system and nothing is captured. */
-  enabled: z.boolean().default(true),
-  /** What the window shows first: short numbered answers, or answers with explanations. */
-  mode: z.enum(SCREEN_MODES).default('answers'),
+  // Whether the assistant is on at all is not a setting: see `active` in ScreenInfo.
+  /** What the window shows first: explanations step by step, or short numbered answers. */
+  firstMode: z.enum(SCREEN_MODES).default('explain'),
   /** The connection for pictures of the screen; null uses the active one. */
   providerId: z.string().max(64).nullable().default(null),
   /** Model on that connection (counts only with providerId); empty uses the connection's own. */
@@ -35,7 +37,14 @@ export const screenAiSchema = z.object({
   display: z.enum(['cursor', 'primary', 'fixed']).default('cursor'),
   /** The monitor for "fixed". Systems may renumber monitors, so its name and size are kept too. */
   fixedDisplay: z
-    .object({ id: z.number(), name: z.string().max(120), width: z.number(), height: z.number() })
+    .object({
+      id: z.number(),
+      name: z.string().max(120),
+      width: z.number(),
+      height: z.number(),
+      /** It was the only one with this name and size when it was chosen. */
+      unique: z.boolean().default(false),
+    })
     .nullable()
     .default(null),
   /** Show the window on the captured monitor, or on another one when there is one. */
@@ -163,26 +172,34 @@ export interface ScreenDisplay {
   workArea: Rect;
 }
 
+/** The monitor chosen in Settings among those connected now, or null when that is not certain. */
+export function findFixed<T extends Pick<ScreenDisplay, 'id' | 'name' | 'width' | 'height'>>(displays: readonly T[], want: NonNullable<ScreenAiSettings['fixedDisplay']>): T | null {
+  const same = (d: T) => d.name === want.name && d.width === want.width && d.height === want.height;
+  // Systems number monitors anew, so the number alone can be another monitor's by now. With a name
+  // the size may have changed; without one it is all there is to tell them apart.
+  const byId = displays.find((d) => d.id === want.id);
+  if (byId && (want.name ? byId.name === want.name : same(byId))) return byId;
+  // The only one with the same name and size is the one meant, unless there were two of a kind and
+  // the other one may have been unplugged.
+  const alike = displays.filter(same);
+  return want.unique && want.name && alike.length === 1 ? alike[0]! : null;
+}
+
 /**
- * The monitor to capture. `missing` is set when the monitor chosen in Settings is not connected:
- * the one with the pointer is used then, and the window says so.
+ * The monitor to capture. When the monitor chosen in Settings is not connected there is none
+ * (`missing`): another one may show something private, so the user picks it in the window.
  */
 export function chooseDisplay(
   displays: readonly ScreenDisplay[],
   settings: Pick<ScreenAiSettings, 'display' | 'fixedDisplay'>,
   cursorId: number,
-): { display: ScreenDisplay; missing: boolean } | null {
+): { display: ScreenDisplay; missing: false } | { display: null; missing: true } | null {
   const cursor = displays.find((d) => d.id === cursorId) ?? displays.find((d) => d.primary) ?? displays[0];
   if (!cursor) return null;
   if (settings.display === 'primary') return { display: displays.find((d) => d.primary) ?? cursor, missing: false };
-  if (settings.display === 'fixed' && settings.fixedDisplay) {
-    const want = settings.fixedDisplay;
-    const byId = displays.find((d) => d.id === want.id);
-    if (byId) return { display: byId, missing: false };
-    // The system renumbered the monitors: the only one with the same name and size is the one meant.
-    const alike = displays.filter((d) => d.name === want.name && d.width === want.width && d.height === want.height);
-    if (alike.length === 1 && want.name) return { display: alike[0]!, missing: false };
-    return { display: cursor, missing: true };
+  if (settings.display === 'fixed') {
+    const display = settings.fixedDisplay && findFixed(displays, settings.fixedDisplay);
+    return display ? { display, missing: false } : { display: null, missing: true };
   }
   return { display: cursor, missing: false };
 }
@@ -204,23 +221,16 @@ export function fitPicture(width: number, height: number, max: number): { width:
 
 /**
  * The picture source of a monitor. Windows and macOS name the monitor of each source. Where the
- * system does not (some Linux desktops), a source is used only when there can be no mistake.
+ * system does not (some Linux desktops), a source is used only when there can be no mistake. A
+ * source that names another monitor is never used, also when it is the only one left.
  */
 export function sourceForDisplay<T extends { display_id: string }>(sources: readonly T[], displayId: number, displayCount: number): T | null {
   const named = sources.find((s) => s.display_id === String(displayId));
   if (named) return named;
-  return sources.length === 1 && displayCount === 1 ? sources[0]! : null;
+  return sources.length === 1 && displayCount === 1 && !sources[0]!.display_id ? sources[0]! : null;
 }
 
 // ---------------- permission to send ----------------
-
-/** "Always allow" for one server: the connection and the address it had when the user allowed it. */
-export interface ScreenPermission {
-  providerId: string;
-  origin: string;
-  name: string;
-  at: number;
-}
 
 /**
  * Ollama lists models that run on its own servers next to the local ones ("qwen3-vl:235b-cloud",
@@ -229,33 +239,111 @@ export interface ScreenPermission {
 const CLOUD_MODEL = /[:-]cloud$/i;
 const OLLAMA_CLOUD = 'https://ollama.com';
 
-/** Where a picture really ends up: the connection's server, or the one that server passes it on to. */
-export function pictureDestination(baseUrl: string, model: string): { origin: string | null; host: string; network: AiNetwork } {
+/**
+ * Where a picture really ends up: the connection's server, or the one that server passes it on
+ * to, with both addresses. The second also holds for an Ollama on another computer of the network.
+ */
+export function pictureDestination(baseUrl: string, model: string): { address: string | null; network: AiNetwork } {
   const network = networkOfUrl(baseUrl);
-  if (network === 'this-device' && CLOUD_MODEL.test(model.trim())) return { origin: OLLAMA_CLOUD, host: new URL(OLLAMA_CLOUD).host, network: 'internet' };
-  const origin = serverOrigin(baseUrl);
-  return { origin, host: origin ? new URL(origin).host : baseUrl, network };
+  const address = serverAddress(baseUrl);
+  if (address && network !== 'internet' && CLOUD_MODEL.test(model.trim())) return { address: `${address} → ${OLLAMA_CLOUD}`, network: 'internet' };
+  return { address, network };
 }
 
 /**
- * Whether the user must be asked before a picture of the screen goes there. A model on this
- * computer needs no permission, because the picture stays here. Any other one does, also in the
- * home network; the permission holds only for the address it was given for.
+ * What the user agreed to by pressing Send under the picture: this picture, this connection, this
+ * exact address. It is kept with the picture only, and dropped with it or when the connection
+ * changes.
  */
-export function needsPermission(target: { id: string; baseUrl: string; model?: string }, allowed: readonly Pick<ScreenPermission, 'providerId' | 'origin'>[]): boolean {
-  const { origin, network } = pictureDestination(target.baseUrl, target.model ?? '');
-  if (network === 'this-device') return false;
-  return !origin || !allowed.some((p) => p.providerId === target.id && p.origin === origin);
+export interface ScreenConsent {
+  providerId: string;
+  address: string;
 }
 
-export function parsePermissions(raw: unknown): ScreenPermission[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((p): p is ScreenPermission => {
-      const x = p as Partial<ScreenPermission> | null;
-      return !!x && typeof x === 'object' && typeof x.providerId === 'string' && typeof x.origin === 'string' && typeof x.name === 'string' && typeof x.at === 'number';
-    })
-    .slice(-50);
+export function covers(consent: ScreenConsent | null, target: Pick<ScreenTarget, 'providerId' | 'address'>): boolean {
+  return !!consent && !!target.address && consent.providerId === target.providerId && consent.address === target.address;
+}
+
+// ---------------- what the user leaves out ----------------
+
+/** A part of the picture, from 0 to 1 of its width and height, so it fits any size of it. */
+export interface PictureRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PictureEdit {
+  /** Only this part is sent; null sends all of it. */
+  crop: PictureRect | null;
+  /** Painted over in black, so what was there is not in the picture any more. */
+  hide: PictureRect[];
+}
+
+export const MAX_HIDDEN = 1000;
+/** Smaller than this (a slip of the pointer) is not a selection. */
+export const MIN_SELECTION = 0.01;
+
+const between = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+function parseRect(raw: unknown): PictureRect | null {
+  const r = raw as Partial<PictureRect> | null;
+  if (!r || typeof r !== 'object' || !between(r.x) || !between(r.y) || !between(r.width) || !between(r.height)) return null;
+  return { x: r.x, y: r.y, width: Math.min(r.width, 1 - r.x), height: Math.min(r.height, 1 - r.y) };
+}
+
+/**
+ * The edit as the window sent it, or null when any part of it is not usable. Nothing is skipped:
+ * a hidden area that was dropped silently would send what the user wanted to leave out.
+ */
+export function parseEdit(raw: unknown): PictureEdit | null {
+  const e = raw as Partial<Record<keyof PictureEdit, unknown>> | null;
+  if (!e || typeof e !== 'object' || !Array.isArray(e.hide) || e.hide.length > MAX_HIDDEN) return null;
+  const crop = e.crop === null ? null : parseRect(e.crop);
+  if (e.crop !== null && (!crop || crop.width < MIN_SELECTION || crop.height < MIN_SELECTION)) return null;
+  const hide = e.hide.map(parseRect);
+  return hide.every((r): r is PictureRect => r !== null) ? { crop, hide } : null;
+}
+
+/** The rectangle in whole pixels, always covering at least what was marked. */
+export function toPixels(r: PictureRect, width: number, height: number): Rect {
+  const x = Math.max(0, Math.floor(r.x * width));
+  const y = Math.max(0, Math.floor(r.y * height));
+  return { x, y, width: Math.max(1, Math.min(width, Math.ceil((r.x + r.width) * width)) - x), height: Math.max(1, Math.min(height, Math.ceil((r.y + r.height) * height)) - y) };
+}
+
+/** Text read from the picture on this computer (main/screen/ocr.ts). */
+export interface ReadLine {
+  text: string;
+  words: { text: string; box: PictureRect }[];
+}
+
+/**
+ * Areas that look like personal details in text read from the picture: card numbers, keys,
+ * passwords and IBANs (as for page text), e-mail addresses and phone numbers. A suggestion only;
+ * the user sees every area and decides.
+ */
+export function privateAreas(lines: readonly ReadLine[]): PictureRect[] {
+  const areas: PictureRect[] = [];
+  for (const line of lines) {
+    let text = '';
+    const spans = line.words.map((w) => {
+      const from = text.length ? text.length + 1 : 0;
+      text += (text.length ? ' ' : '') + w.text;
+      return { from, to: text.length, box: w.box };
+    });
+    for (const found of findPrivate(text)) {
+      const hit = spans.filter((s) => s.from < found.to && s.to > found.from);
+      if (!hit.length) continue;
+      const pad = 0.003;
+      const x = Math.max(0, Math.min(...hit.map((h) => h.box.x)) - pad);
+      const y = Math.max(0, Math.min(...hit.map((h) => h.box.y)) - pad);
+      const right = Math.min(1, Math.max(...hit.map((h) => h.box.x + h.box.width)) + pad);
+      const bottom = Math.min(1, Math.max(...hit.map((h) => h.box.y + h.box.height)) + pad);
+      areas.push({ x, y, width: right - x, height: bottom - y });
+    }
+  }
+  return areas;
 }
 
 // ---------------- what the model is asked ----------------
@@ -280,8 +368,8 @@ const MODE_RULES: Record<ScreenMode, string[]> = {
     'If there is no task on the screen, write at most three short numbered points with the most important facts it shows.',
   ],
   explain: [
-    'The user is studying and wants to understand. For each task write the number and the answer in bold on one line, then explain in short steps how to get there and which rule or fact it uses, so that they can solve a similar one alone.',
-    'Keep each explanation as short as it can be while still complete. Explain in {language}; keep terms and quotes from the task in its own language.',
+    'The user is studying and wants to learn to solve such tasks alone. For each task write its number in bold with a few words on what is asked. Then explain step by step: each step on a line of its own that starts with the word for "Step" and its number, one action or thought in each, and the rule or fact it uses. Finish the task with its answer in bold.',
+    'Keep the steps short, but leave none out. Explain in {language}; keep terms and quotes from the task in its own language.',
     'If there is no task on the screen, explain in short numbered points what it shows.',
   ],
 };
@@ -302,7 +390,7 @@ export interface ScreenExchange {
  * picture goes with the first message only.
  */
 export function screenMessages(o: { mode: ScreenMode; language: string; picture: string; previous?: readonly ScreenExchange[]; question?: string }): AiChatMessage[] {
-  const first = o.mode === 'answers' ? 'Here is my screen. Give the short answers.' : 'Here is my screen. Give the answers and explain them.';
+  const first = o.mode === 'answers' ? 'Here is my screen. Give the short answers.' : 'Here is my screen. Explain the tasks step by step.';
   const messages: AiChatMessage[] = [
     { role: 'system', content: screenSystemPrompt(o.mode, o.language, !!o.question) },
     { role: 'user', content: first, images: [o.picture] },
@@ -344,7 +432,8 @@ export function keepTaskNumbers(text: string): string {
 export interface ScreenTarget {
   providerId: string;
   name: string;
-  host: string;
+  /** The exact address the picture goes to; empty when the connection has no usable one. */
+  address: string;
   network: AiNetwork;
   model: string;
   /** What the server says about pictures; undefined when it says nothing. */
@@ -369,26 +458,52 @@ export type ScreenPhase =
   | 'working'
   /** macOS has not allowed Aether to record the screen. */
   | 'permission'
+  /** The monitor chosen in Settings is not connected: nothing is taken until the user picks one. */
+  | 'no-monitor'
   /** The picture could not be taken. */
   | 'capture-failed'
   /** No AI connection yet. */
   | 'no-connection'
   /** The model cannot read pictures; `choices` lists models of the same server that can. */
   | 'no-vision'
-  /** The picture would leave this computer: the user decides first. */
-  | 'consent'
+  /** The picture is shown; nothing was sent. The user picks a part, hides areas, and sends or not. */
+  | 'review'
   | 'answer';
+
+/** Where the picture is on its way, for the line the window always shows. */
+export interface ScreenDelivery {
+  status:
+    | 'not-sent'
+    /** Behind another request to the same server; still here. */
+    | 'queued'
+    /** On its way; no answer yet. */
+    | 'sending'
+    /** The server answered, so it has the picture. */
+    | 'sent'
+    /** It broke off before an answer: the server may have the picture. */
+    | 'maybe'
+    /** The server was not reached. */
+    | 'failed';
+  address: string;
+  network: AiNetwork | null;
+  at: number;
+}
 
 export interface ScreenState {
   phase: ScreenPhase;
   mode: ScreenMode;
   target: ScreenTarget | null;
-  /** A small copy of the picture, so the user sees what is being sent. */
-  thumbnail: string | null;
+  /** When the picture was taken; null when there is none. */
+  takenAt: number | null;
+  /** Counts pictures and changes to them, so the window knows when to ask for it again. */
+  picture: number;
+  delivery: ScreenDelivery | null;
+  /** Other addresses that got (or may have got) this picture before, after the user's Send for each. */
+  earlier: ScreenDelivery[];
+  /** The connection changed after the user agreed, so they are asked again. */
+  moved: boolean;
   display: { id: number; name: string; index: number } | null;
   displays: { id: number; name: string; width: number; height: number; primary: boolean }[];
-  /** The monitor chosen in Settings is not connected. */
-  displayMissing: boolean;
   /** Models of the same server that accept pictures, when the current one does not. */
   choices: string[];
   turns: ScreenTurn[];
@@ -400,12 +515,15 @@ export interface ScreenState {
 
 export const CLOSED_STATE: ScreenState = {
   phase: 'closed',
-  mode: 'answers',
+  mode: 'explain',
   target: null,
-  thumbnail: null,
+  takenAt: null,
+  picture: 0,
+  delivery: null,
+  earlier: [],
+  moved: false,
   display: null,
   displays: [],
-  displayMissing: false,
   choices: [],
   turns: [],
   message: null,
@@ -414,12 +532,17 @@ export const CLOSED_STATE: ScreenState = {
 
 /** What Settings → AI Screen Assistant shows besides the settings themselves. */
 export interface ScreenInfo {
+  /**
+   * The user turned the assistant on, on this computer. Off after an installation: the shortcut
+   * is not registered with the system and nothing is captured. Kept apart from the settings, so no
+   * page, backup, imported file or sync turns it on.
+   */
+  active: boolean;
   /** The shortcut as the system has it. */
   shortcut: { registered: boolean; problem: GlobalShortcutProblem | null };
   displays: ScreenState['displays'];
   /** macOS: whether Aether may record the screen. Other systems do not ask. */
   access: 'granted' | 'needed' | 'not-asked-by-system';
-  permissions: ScreenPermission[];
   keepScreenshots: boolean;
   saved: { count: number; bytes: number };
 }

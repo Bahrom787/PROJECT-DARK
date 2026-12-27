@@ -27,23 +27,22 @@ work, and sync between your computers through a folder you already share.
 
 ## Status
 
-Version 2.4.0-beta.1, not released yet (what is new: [CHANGELOG.md](CHANGELOG.md), in Russian
+Version 2.4.0-beta.2, not released yet (what is new: [CHANGELOG.md](CHANGELOG.md), in Russian
 with how to use it: [docs/WHATS_NEW_2.4.ru.md](docs/WHATS_NEW_2.4.ru.md)). What has been
 verified, and how:
 
 | Area | Linux (where development happens) | Windows / macOS |
 | --- | --- | --- |
-| Typecheck, ESLint, unit tests (Vitest) | Passing: 511 tests in 48 files | CI runs the unit tests on Windows and macOS for every pull request |
-| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 90 tests; on a loaded machine a test can time out now and then | Not run |
+| Typecheck, ESLint, unit tests (Vitest) | Passing: 550 tests in 49 files | CI runs the unit tests on Windows and macOS for every pull request |
+| End-to-end tests in a real Electron window (Playwright + Xvfb) | Passing: 96 tests; on a loaded machine a test can time out now and then | Not run |
 | AI features (providers, Magnitude, HUD, AI Control Center, routing, benchmark) | Tested against stand-in servers that speak each provider's protocol | The Magnitude integration of 2.1 was checked by the maintainer on a Windows PC with a real model; the 2.3 additions were not |
-| AI Screen Assistant | End-to-end with a real system-wide key press, a real picture of the virtual screen, full screen and a minimised browser window; one virtual monitor and a stand-in model server | Not run: other programs' full screen, the macOS permission and real models still need a person |
+| AI Screen Assistant | End-to-end with a real system-wide key press, a real picture of the virtual screen, looking over and editing it, full screen and a minimised browser window; one virtual monitor and a stand-in model server | Not run: other programs' full screen, the macOS permission and real models still need a person |
 | Several monitors, display scaling 125–200 % | Not available here | Not run |
 | Packaged app (`electron-builder --dir`), Electron fuses | Checked for 2.0 | Installers are built in GitHub Actions into an unpublished draft release; unsigned; not tried on real machines for 2.3 |
 | Code signing, notarisation, update feed | Not configured on purpose | Needs certificates and a feed from the maintainers |
 
-What the AI HUD had and lacked for the screen assistant is in
-[docs/AUDIT_2.4.md](docs/AUDIT_2.4.md). The 2.3 audit is in [docs/AUDIT_2.3.md](docs/AUDIT_2.3.md);
-before/after measurements in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#aether-23-2026-12-23).
+The audits of the screen assistant are in [docs/AUDIT_2.4.md](docs/AUDIT_2.4.md). The 2.3 audit is in [docs/AUDIT_2.3.md](docs/AUDIT_2.3.md);
+before/after measurements in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#aether-240-beta2-2026-12-26).
 
 Electron 45.8 (Chromium 156) supports Windows 10 and later (64-bit) and macOS 13 Ventura and
 later. Aether does not pin an older, unsupported Electron to reach older systems. Details are
@@ -92,10 +91,11 @@ in [docs/PLATFORMS.md](docs/PLATFORMS.md).
   Vision models, saved chats, Markdown with formulas and code, prompt and generation speed
   measured separately. Local requests never move to a cloud service by themselves. See
   [docs/AI_SETUP.md](docs/AI_SETUP.md) and [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md).
-- **AI Screen Assistant (2.4):** a shortcut that works in every program takes one picture of the
-  screen, and a model with vision answers in a small window on top, also over full screen: short
-  answers with the numbers of the tasks, or explanations for studying. Pictures are not kept, and
-  Aether asks before one leaves this computer. See
+- **AI Screen Assistant (2.4, off until you turn it on):** a shortcut that works in every program
+  takes one picture of the screen and shows it to you; you can send only a part and hide personal
+  details. After Send, a model with vision explains the tasks step by step or gives short answers
+  with their numbers, in a small window on top, also over full screen. Pictures are not kept, and
+  text can be read from them on this computer. See
   [docs/AI_SCREEN_ASSISTANT.md](docs/AI_SCREEN_ASSISTANT.md).
 - **AI Performance Center and AI Benchmark** (`aether://performance`): measured speed, time to
   first token, tokens and context of every answer, a history, and a benchmark of 12 tasks

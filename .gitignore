@@ -19,3 +19,4 @@ playwright-report/
 
 # Performance measurements (npm run perf)
 perf-results.json
+perf-screen.json

@@ -11,8 +11,9 @@ import {
   fitPicture,
   globalAccelerator,
   keepTaskNumbers,
-  needsPermission,
-  parsePermissions,
+  covers,
+  parseEdit,
+  pictureDestination,
   saysNoPicture,
   screenAiSchema,
   screenMessages,
@@ -41,12 +42,12 @@ const display = (id: number, patch: Partial<ScreenDisplay> = {}): ScreenDisplay 
 });
 
 describe('settings', () => {
-  it('start with short answers, the monitor with the pointer and no background mode', () => {
-    expect(defaultSettings().screenAi).toMatchObject({ enabled: true, mode: 'answers', display: 'cursor', providerId: null, model: '', background: false });
+  it('start with explanations, the monitor with the pointer and no background mode', () => {
+    expect(defaultSettings().screenAi).toMatchObject({ firstMode: 'explain', display: 'cursor', providerId: null, model: '', background: false });
     expect(settingsSchema.parse({ hud: {} }).screenAi.width).toBeGreaterThan(0);
   });
-  it('hold neither permissions to send nor the choice to keep pictures', () => {
-    expect(Object.keys(screenAiSchema.shape).filter((k) => /allow|permission|keep|save/i.test(k))).toEqual([]);
+  it('hold neither whether it is on, nor consent, nor the choice to keep pictures', () => {
+    expect(Object.keys(screenAiSchema.shape).filter((k) => /enable|active|allow|permission|consent|keep|save/i.test(k))).toEqual([]);
     // A backup or another computer cannot bring the assistant's settings here either.
     expect(interfaceSettings(defaultSettings())).not.toHaveProperty('screenAi');
     expect(SYNC_SETTINGS_SECTIONS as readonly string[]).not.toContain('screenAi');
@@ -90,13 +91,15 @@ describe('monitors', () => {
   it('takes the one with the pointer, the main one or the chosen one', () => {
     expect(chooseDisplay(two, { display: 'cursor', fixedDisplay: null }, 2)).toMatchObject({ display: { id: 2 }, missing: false });
     expect(chooseDisplay(two, { display: 'primary', fixedDisplay: null }, 2)).toMatchObject({ display: { id: 1 } });
-    expect(chooseDisplay(two, { display: 'fixed', fixedDisplay: { id: 2, name: 'Screen 2', width: 1920, height: 1080 } }, 1)).toMatchObject({ display: { id: 2 }, missing: false });
+    expect(chooseDisplay(two, { display: 'fixed', fixedDisplay: { id: 2, name: 'Screen 2', width: 1920, height: 1080, unique: true } }, 1)).toMatchObject({ display: { id: 2 }, missing: false });
   });
   it('finds the chosen monitor again after the system renumbered it, but never guesses between two alike', () => {
-    const want = { display: 'fixed' as const, fixedDisplay: { id: 77, name: 'DELL', width: 2560, height: 1440 } };
+    const want = { display: 'fixed' as const, fixedDisplay: { id: 77, name: 'DELL', width: 2560, height: 1440, unique: true } };
     const dell = display(5, { name: 'DELL', width: 2560, height: 1440 });
     expect(chooseDisplay([display(1), dell], want, 1)).toMatchObject({ display: { id: 5 }, missing: false });
-    expect(chooseDisplay([display(1), dell, { ...dell, id: 6 }], want, 1)).toMatchObject({ display: { id: 1 }, missing: true });
+    expect(chooseDisplay([display(1), dell, { ...dell, id: 6 }], want, 1)).toEqual({ display: null, missing: true });
+    // There were two of a kind: the one left may be the other one.
+    expect(chooseDisplay([display(1), dell], { ...want, fixedDisplay: { ...want.fixedDisplay, unique: false } }, 1)).toEqual({ display: null, missing: true });
     expect(chooseDisplay([], want, 1)).toBeNull();
   });
   it('shows the window on the captured monitor or, when asked, on another one', () => {
@@ -110,6 +113,8 @@ describe('monitors', () => {
     expect(sourceForDisplay([{ display_id: '' }], 2, 1)).toEqual({ display_id: '' });
     expect(sourceForDisplay([{ display_id: '' }, { display_id: '' }], 2, 2)).toBeNull();
     expect(sourceForDisplay([{ display_id: '' }], 2, 2)).toBeNull();
+    // Unplugged between the choice and the picture: the one left is another monitor.
+    expect(sourceForDisplay([{ display_id: '1' }], 2, 1)).toBeNull();
   });
   it('makes large pictures smaller and never enlarges', () => {
     expect(fitPicture(3840, 2160, 2560)).toEqual({ width: 2560, height: 1440 });
@@ -141,27 +146,25 @@ describe('a held-down shortcut', () => {
   });
 });
 
-describe('permission to send', () => {
-  const local = { id: 'lm', baseUrl: 'http://127.0.0.1:1234/v1' };
-  const home = { id: 'home', baseUrl: 'http://192.168.1.20:1234/v1' };
-  const cloud = { id: 'cloud', baseUrl: 'https://api.example.com/v1' };
-  it('is not needed on this computer, and is everywhere else', () => {
-    expect(needsPermission(local, [])).toBe(false);
-    expect(needsPermission(home, [])).toBe(true);
-    expect(needsPermission(cloud, [])).toBe(true);
-    expect(needsPermission({ id: 'x', baseUrl: 'not an address' }, [])).toBe(true);
+describe('consent to send', () => {
+  it('names where a picture ends up', () => {
+    expect(pictureDestination('http://127.0.0.1:1234/v1/', 'qwen-vl')).toEqual({ address: 'http://127.0.0.1:1234/v1', network: 'this-device' });
+    expect(pictureDestination('http://192.168.1.20:1234/v1', 'qwen-vl').network).toBe('private-network');
+    expect(pictureDestination('http://127.0.0.1:11434/v1', 'glm:cloud')).toEqual({ address: 'http://127.0.0.1:11434/v1 → https://ollama.com', network: 'internet' });
+    expect(pictureDestination('not an address', 'x').address).toBeNull();
   });
-  it('holds for one connection at the address it was given for', () => {
-    const allowed = [{ providerId: 'cloud', origin: 'https://api.example.com' }];
-    expect(needsPermission(cloud, allowed)).toBe(false);
-    expect(needsPermission({ ...cloud, baseUrl: 'https://api.example.com/other' }, allowed)).toBe(false);
-    expect(needsPermission({ ...cloud, baseUrl: 'https://evil.example.net/v1' }, allowed)).toBe(true);
-    expect(needsPermission({ ...cloud, id: 'another' }, allowed)).toBe(true);
+  it('holds for one connection and its exact address, with the path', () => {
+    const consent = { providerId: 'p', address: 'https://api.example.com/v1' };
+    expect(covers(consent, { providerId: 'p', address: 'https://api.example.com/v1' })).toBe(true);
+    for (const address of ['https://api.example.com/other', 'https://api.example.com:8443/v1', 'http://api.example.com/v1', 'https://evil.example.net/v1', '']) expect(covers(consent, { providerId: 'p', address }), address).toBe(false);
+    expect(covers(consent, { providerId: 'q', address: consent.address })).toBe(false);
+    expect(covers(null, { providerId: 'p', address: consent.address })).toBe(false);
   });
-  it('drops damaged entries', () => {
-    const good = { providerId: 'a', origin: 'https://a.example', name: 'A', at: 1 };
-    expect(parsePermissions([good, null, 'x', { providerId: 'b' }])).toEqual([good]);
-    expect(parsePermissions({})).toEqual([]);
+  it('refuses a marked area it cannot use instead of leaving it out silently', () => {
+    const area = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
+    expect(parseEdit({ crop: null, hide: [area] })).toEqual({ crop: null, hide: [area] });
+    expect(parseEdit({ crop: { ...area, x: 0.9 }, hide: [] })?.crop?.width).toBeCloseTo(0.1);
+    for (const bad of [null, {}, { crop: null }, { crop: null, hide: [area, { x: 0.1 }] }, { crop: null, hide: [{ ...area, x: -1 }] }, { crop: null, hide: [{ ...area, y: Number.NaN }] }, { crop: { ...area, width: 0 }, hide: [] }]) expect(parseEdit(bad)).toBeNull();
   });
 });
 
@@ -174,7 +177,7 @@ describe('what the model is asked', () => {
   });
   it('explanations: the steps, in the interface language', () => {
     expect(screenSystemPrompt('explain', 'Russian', false)).toMatch(/Explain in Russian[\s\S]*/);
-    expect(screenSystemPrompt('explain', 'Russian', false)).toContain('solve a similar one alone');
+    expect(screenSystemPrompt('explain', 'Russian', false)).toContain('explain step by step');
   });
   it('sends one picture, once, also with a follow-up question', () => {
     const first = screenMessages({ mode: 'answers', language: 'English', picture });
@@ -217,19 +220,20 @@ describe("the window’s channels", () => {
     expect(classifySender(SCREEN_URL, false, false, false, false, false, true)).toBeNull();
   });
   it('can steer its own steps and nothing else', () => {
-    for (const c of ['screen:allow', 'screen:ask', 'screen:newPicture', 'screen:close'] as const) expect(isChannelAllowed('screen', c)).toBe(true);
-    for (const c of ['ai:chat', 'settings:update', 'settings:replaceSection', 'state:get', 'chats:list', 'history:query', 'hud:capture', 'tab:create', 'screen:setKeep', 'screen:clearSaved', 'screen:revoke'] as const) {
+    for (const c of ['screen:send', 'screen:readText', 'screen:ask', 'screen:newPicture', 'screen:close'] as const) expect(isChannelAllowed('screen', c)).toBe(true);
+    for (const c of ['ai:chat', 'settings:update', 'settings:replaceSection', 'state:get', 'chats:list', 'history:query', 'hud:capture', 'tab:create', 'screen:setKeep', 'screen:clearSaved', 'screen:setActive'] as const) {
       expect(isChannelAllowed('screen', c), c).toBe(false);
     }
     expect(SCREEN_CHANNELS.every((c) => c.startsWith('screen:') || c === 'settings:get' || c === 'settings:systemDark')).toBe(true);
   });
-  it('no page can allow sending or take a picture; only Settings changes what is kept', () => {
-    for (const c of ['screen:allow', 'screen:newPicture', 'screen:picture', 'screen:state'] as const) {
+  it('no page can send or take a picture; only Settings turns it on and changes what is kept', () => {
+    for (const c of ['screen:send', 'screen:readText', 'screen:newPicture', 'screen:picture', 'screen:state'] as const) {
       expect(INTERNAL_CHANNELS.includes(c), c).toBe(false);
       expect(UI_CHANNELS.includes(c), c).toBe(false);
     }
     expect(PAGE_ONLY_CHANNELS['screen:setKeep']).toEqual(['settings']);
-    expect(isChannelAllowed('internal', 'screen:setKeep', 'newtab')).toBe(false);
+    expect(PAGE_ONLY_CHANNELS['screen:setActive']).toEqual(['settings']);
+    for (const c of ['screen:setKeep', 'screen:setActive'] as const) expect(isChannelAllowed('internal', c, 'newtab')).toBe(false);
   });
   it('gets its state and no list of open tabs', () => {
     expect(receivesEvent(SCREEN_URL, 'screen:state')).toBe(true);

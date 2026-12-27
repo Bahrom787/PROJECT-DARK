@@ -6,12 +6,11 @@ import { desktopCapturer, nativeImage, type NativeImage } from 'electron';
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MAX_IMAGE_CHARS } from '@shared/ai-images';
-import { fitPicture, sourceForDisplay, type ScreenDisplay } from '@shared/screen-ai';
-import type { CapturedPicture } from './screen-flow';
+import { fitPicture, sourceForDisplay, toPixels, type PictureEdit, type ScreenDisplay } from '@shared/screen-ai';
+import type { Rect } from '@shared/types';
 
 /** A PNG up to this size is sent as it is (sharp letters and formulas); a larger one as JPEG. */
 const PNG_LIMIT_BYTES = 3_500_000;
-const THUMBNAIL_WIDTH = 480;
 
 export type CaptureProblem = 'not-found' | 'empty';
 
@@ -26,6 +25,9 @@ export class CaptureError extends Error {
  * One picture of one monitor, at the monitor's own resolution. This asks the system for a still
  * picture; no screen stream is opened. Windows that a program protects from capture arrive black,
  * as the system draws them, and stay so.
+ *
+ * With several monitors the system hands over a picture of each; Electron has no way to ask for
+ * one. Only the one of `display` is looked at, the others are dropped unread.
  */
 export async function takePicture(display: ScreenDisplay, displayCount: number): Promise<NativeImage> {
   const size = { width: Math.round(display.width * display.scale), height: Math.round(display.height * display.scale) };
@@ -36,20 +38,45 @@ export async function takePicture(display: ScreenDisplay, displayCount: number):
   return source.thumbnail;
 }
 
-/** The picture as a data: URL no longer than `maxSide`, and a small copy to show. */
-export function preparePicture(image: NativeImage, maxSide: number): CapturedPicture {
-  const { width, height } = image.getSize();
-  const fitted = fitPicture(width, height, maxSide);
-  const sized = fitted.width === width ? image : image.resize({ ...fitted, quality: 'best' });
-  let picture = '';
-  const png = sized.toPNG();
-  if (png.length <= PNG_LIMIT_BYTES) picture = `data:image/png;base64,${png.toString('base64')}`;
-  for (const quality of [90, 75, 60]) {
-    if (picture && picture.length <= MAX_IMAGE_CHARS) break;
-    picture = `data:image/jpeg;base64,${sized.toJPEG(quality).toString('base64')}`;
+/** Paints areas of raw pixels (4 bytes each) black, so nothing of what was there is left. */
+export function blackOut(pixels: Buffer, width: number, height: number, areas: readonly Rect[]): void {
+  const black = Buffer.from([0, 0, 0, 255]);
+  for (const a of areas) {
+    const right = Math.min(width, a.x + a.width);
+    const bottom = Math.min(height, a.y + a.height);
+    for (let y = Math.max(0, a.y); y < bottom; y++) pixels.fill(black, (y * width + Math.max(0, a.x)) * 4, (y * width + right) * 4);
   }
-  const thumb = width > THUMBNAIL_WIDTH ? image.resize({ width: THUMBNAIL_WIDTH, quality: 'good' }) : image;
-  return { picture, thumbnail: `data:image/jpeg;base64,${thumb.toJPEG(70).toString('base64')}` };
+}
+
+/**
+ * The picture that is sent: hidden areas painted black in the pixels themselves, then cut to the
+ * chosen part, then made no longer than `maxSide`. It is a new picture; no copy of what was left
+ * out goes with it.
+ */
+export function editPicture(picture: Buffer, edit: PictureEdit, maxSide: number): Buffer {
+  let image = nativeImage.createFromBuffer(picture);
+  const { width, height } = image.getSize();
+  if (!width || !height) throw new CaptureError('empty');
+  if (edit.hide.length) {
+    const pixels = image.toBitmap();
+    blackOut(pixels, width, height, edit.hide.map((r) => toPixels(r, width, height)));
+    image = nativeImage.createFromBitmap(pixels, { width, height });
+    pixels.fill(0);
+  }
+  if (edit.crop) image = image.crop(toPixels(edit.crop, width, height));
+  const size = image.getSize();
+  const fitted = fitPicture(size.width, size.height, maxSide);
+  if (fitted.width !== size.width) image = image.resize({ ...fitted, quality: 'best' });
+  const png = image.toPNG();
+  if (png.length <= PNG_LIMIT_BYTES) return png;
+  png.fill(0);
+  let jpeg = image.toJPEG(90);
+  for (const quality of [75, 60]) {
+    // As base64, which is a third longer.
+    if ((jpeg.length * 4) / 3 + 40 <= MAX_IMAGE_CHARS) break;
+    jpeg = image.toJPEG(quality);
+  }
+  return jpeg;
 }
 
 /** Only files this class wrote are counted or deleted. */
@@ -60,18 +87,16 @@ export function pictureFileName(date: Date, type: 'png' | 'jpg', n = 0): string 
   return `screen-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}${n ? `-${n}` : ''}.${type}`;
 }
 
-/** The bytes and file type of a picture made by preparePicture. */
-export function pictureBytes(dataUrl: string): { bytes: Buffer; type: 'png' | 'jpg' } {
-  const [head = '', data = ''] = dataUrl.split(',', 2);
-  return { bytes: Buffer.from(data, 'base64'), type: head.includes('image/png') ? 'png' : 'jpg' };
+export function pictureType(picture: Buffer): 'png' | 'jpg' {
+  return picture[0] === 0x89 ? 'png' : 'jpg';
 }
 
 /** The user's own folder of kept pictures. */
 export class PictureStore {
   constructor(readonly folder: string) {}
 
-  async save(dataUrl: string, now = new Date()): Promise<string> {
-    const { bytes, type } = pictureBytes(dataUrl);
+  async save(bytes: Buffer, now = new Date()): Promise<string> {
+    const type = pictureType(bytes);
     await mkdir(this.folder, { recursive: true });
     for (let n = 0; ; n++) {
       const path = join(this.folder, pictureFileName(now, type, n));

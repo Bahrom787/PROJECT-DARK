@@ -3,6 +3,46 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [2.4.0-beta.2] - not released yet
+
+Fixes from a second audit of the AI Screen Assistant (docs/AUDIT_2.4.md has each point with its
+test). Connections, keys, and the Magnitude and LM Studio integrations work as before. Checked on
+Linux with one virtual monitor and stand-in servers; the unit tests run on Windows and macOS in CI
+and the installers are built there. It has not been tried on a Windows or Mac desktop, with several
+monitors, with a real model or with a real Magnitude.
+
+### Changed
+- **The screen assistant is off until you turn it on** in Settings → AI Screen Assistant, also after
+  an update from beta.1. While it is off the keys are free and nothing is captured.
+- **Every picture is shown before any model gets it**, also a model on this computer. You can send
+  only a part of it and hide areas; hidden areas are painted black in the picture itself. An answer
+  now takes one more press: Send.
+- **Consent is for one picture and one exact address** (it was the server's origin). It ends when
+  the address, the kind of connection, its key or the choice of connection changes, also while the
+  picture waits behind another request. "Always send" is gone, and permissions given for it in
+  beta.1 are deleted.
+- **Explanations step by step come first**, with the answer after the steps. Short answers are one
+  press away, and Settings can put them first.
+
+### Added
+- **Find text and personal details:** Aether reads the picture on this computer (Tesseract; Russian,
+  English and Uzbek), suggests hiding addresses, phone and card numbers, passwords and keys, and
+  shows the text for people who cannot see the picture. It works without the internet and adds about
+  12 MB. It does not find everything, and formulas and tables are beyond it.
+- **A line that says where the picture is:** taken at what time, not sent, waiting, being sent, sent
+  to which address and when, broken off (the server may have it), or not delivered.
+- Areas can be marked with the keyboard.
+
+### Fixed
+- **A monitor that is not connected** is no longer replaced by another one: nothing is captured until
+  you pick a monitor in the window.
+- **Turning the assistant off while a picture was being taken** no longer opens the window with it.
+- **A monitor that took over the number of the chosen one** is not captured instead of it.
+- **Ollama's cloud models** on another computer of the network are shown as going to the internet.
+- **Stopping a request that waits behind another one** works at once, also in AI Chat and the HUD.
+- **Pictures are overwritten in memory** when the window closes, and the window is destroyed; it used
+  to stay hidden with the picture for up to five minutes.
+
 ## [2.4.0-beta.1] - not released yet
 
 AI Screen Assistant. Built on 2.3.0-beta.1; connections, keys, the Magnitude and LM Studio

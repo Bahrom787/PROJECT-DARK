@@ -4,10 +4,10 @@
  * what the user presses; the picture, the request and the permission to send stay in the main
  * process (main/screen/screen-flow.ts).
  */
-import { Camera, Image as ImageIcon, RotateCcw, ScanText, Send, Settings, Square, X } from 'lucide-react';
+import { Camera, Check, EyeOff, Hourglass, Image as ImageIcon, RotateCcw, ScanText, Send, Settings, Square, TriangleAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { formatStats, splitThinking } from '@shared/ai';
-import { CLOSED_STATE, SCREEN_MODES, keepTaskNumbers, type ScreenMode, type ScreenState, type ScreenTarget, type ScreenTurn } from '@shared/screen-ai';
+import { CLOSED_STATE, SCREEN_MODES, keepTaskNumbers, type ScreenDelivery, type ScreenMode, type ScreenState, type ScreenTurn } from '@shared/screen-ai';
 import { msg } from '@shared/i18n';
 import type { AiNetwork } from '@shared/network';
 import { call, on } from '@common/api';
@@ -17,6 +17,7 @@ import { applyAppearance } from '@common/theme';
 import { useEffects } from '@common/effects';
 import { ASSISTANT_FONTS, startDrag } from '@common/floating';
 import { CopyButton } from '@common/chat/CopyButton';
+import { ScreenReview } from './ScreenReview';
 
 const Answer = lazy(() =>
   import('@common/chat/Markdown').then(({ Markdown, OpenLink }) => ({
@@ -76,15 +77,18 @@ export default function ScreenAssistant() {
         style={{ background: `color-mix(in srgb, var(--ae-surface-solid) ${Math.round(look.opacity * 100)}%, transparent)` }}
       />
       <Header state={state} onMove={drag('move')} />
+      <Indicator state={state} />
       <div className="relative flex-1 min-h-0 flex flex-col">
         <Body state={state} />
       </div>
-      <div
-        className={`absolute w-4 h-4 z-10 ${right ? 'left-0' : 'right-0'} ${bottom ? 'top-0' : 'bottom-0'} ${right === bottom ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}`}
-        onPointerDown={drag('resize')}
-        aria-hidden
-        data-testid="screen-resize"
-      />
+      {state.phase === 'review' ? null : (
+        <div
+          className={`absolute w-4 h-4 z-10 ${right ? 'left-0' : 'right-0'} ${bottom ? 'top-0' : 'bottom-0'} ${right === bottom ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}`}
+          onPointerDown={drag('resize')}
+          aria-hidden
+          data-testid="screen-resize"
+        />
+      )}
     </div>
   );
 }
@@ -169,6 +173,27 @@ function Body({ state }: { state: ScreenState }) {
           {t('Turn on Aether Browser under Privacy & Security → Screen & System Audio Recording. macOS may ask to restart Aether after that.')}
         </Notice>
       );
+    case 'no-monitor':
+      return (
+        <Notice
+          title={t('The chosen monitor is not connected')}
+          testId="screen-no-monitor"
+          actions={
+            <>
+              {state.displays.map((d, i) => (
+                <button key={d.id} className="ae-btn subtle !h-7" onClick={() => void call('screen:newPicture', d.id)} data-monitor={d.id}>
+                  {t('Take {monitor}', { monitor: d.name || t('Monitor {n}', { n: i + 1 }) })}
+                </button>
+              ))}
+              <button className="ae-btn subtle !h-7" onClick={() => void call('screen:openSettings', 'screen-ai')}>
+                {t('Settings')}
+              </button>
+            </>
+          }
+        >
+          {t('No picture was taken. Aether does not take another monitor by itself: choose one for this time, or change the choice in Settings.')}
+        </Notice>
+      );
     case 'capture-failed':
       return (
         <Notice title={t('No picture was taken')} actions={<Again />}>
@@ -191,7 +216,7 @@ function Body({ state }: { state: ScreenState }) {
     case 'no-vision':
       return (
         <Notice title={t('This model cannot read pictures')} testId="screen-no-vision" actions={<button className="ae-btn subtle !h-7" onClick={() => void call('screen:openSettings', 'screen-ai')}>{t('Choose another connection')}</button>}>
-          <p>{t('“{model}” on {name} reads only text, so nothing was answered. Choose a model with vision.', { model: target?.model || '—', name: target?.name ?? '' })}</p>
+          <p>{t('“{model}” on {name} reads only text, so it cannot answer. Choose a model with vision.', { model: target?.model || '—', name: target?.name ?? '' })}</p>
           {state.choices.length ? (
             <div className="flex flex-col items-start gap-1 mt-2">
               <span className="text-muted">{t('Models with vision on the same server:')}</span>
@@ -206,8 +231,8 @@ function Body({ state }: { state: ScreenState }) {
           )}
         </Notice>
       );
-    case 'consent':
-      return target ? <Consent state={state} target={target} /> : null;
+    case 'review':
+      return target ? <ScreenReview key={state.picture} state={state} target={target} /> : null;
     case 'answer':
       return <Answers state={state} />;
     default:
@@ -237,33 +262,38 @@ function Notice({ title, children, actions, testId }: { title?: string; children
   );
 }
 
-/** The picture would leave this computer: what goes, where it goes, and the user's choice. */
-function Consent({ state, target }: { state: ScreenState; target: ScreenTarget }) {
-  const { t } = useT();
+const DELIVERY: Record<ScreenDelivery['status'], { icon: typeof Camera; text: string; tone: string }> = {
+  'not-sent': { icon: EyeOff, text: msg('Not sent'), tone: 'text-muted' },
+  queued: { icon: Hourglass, text: msg('Waiting for an earlier request, not sent yet'), tone: 'text-[var(--ae-warning)]' },
+  sending: { icon: Send, text: msg('On its way to {address}, no answer yet'), tone: 'text-[var(--ae-accent)]' },
+  sent: { icon: Check, text: msg('Sent to {address} at {time}'), tone: 'text-[var(--ae-accent)]' },
+  maybe: { icon: TriangleAlert, text: msg('Broken off, but {address} may have it'), tone: 'text-[var(--ae-warning)]' },
+  failed: { icon: TriangleAlert, text: msg('Not delivered to {address}'), tone: 'text-[var(--ae-danger)]' },
+};
+
+/** What was taken and where it is: always on screen while there is a picture. */
+function Indicator({ state }: { state: ScreenState }) {
+  const { t, locale } = useT();
+  if (state.takenAt === null) return null;
+  const time = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const d = state.delivery;
+  const all: (ScreenDelivery | null)[] = [...state.earlier, d];
   return (
-    <Notice
-      title={target.network === 'internet' ? t('Send this picture to the internet?') : t('Send this picture to another computer?')}
-      testId="screen-consent"
-      actions={
-        <>
-          <button className="ae-btn primary !h-7" onClick={() => void call('screen:allow', false)} data-testid="screen-allow-once">
-            {t('Send this one')}
-          </button>
-          <button className="ae-btn subtle !h-7" onClick={() => void call('screen:allow', true)} data-testid="screen-allow-always">
-            {t('Always send to {host}', { host: target.host })}
-          </button>
-          <button className="ae-btn subtle !h-7" onClick={() => void call('screen:close')} data-testid="screen-deny">
-            {t('Do not send')}
-          </button>
-        </>
-      }
-    >
-      {state.thumbnail ? <img src={state.thumbnail} alt={t('The picture of the screen')} className="w-full max-h-[88px] object-contain rounded-[8px] border border-ae-border mb-2" /> : null}
-      <p>
-        {t('Everything in this picture goes to {name} ({host}), model {model}. It has not been sent yet.', { name: target.name, host: target.host, model: target.model || '—' })}
-      </p>
-      {target.vision === undefined ? <p className="text-muted mt-1">{t('The server does not say whether this model accepts pictures.')}</p> : null}
-    </Notice>
+    <div className="relative shrink-0 flex flex-wrap items-start gap-x-2.5 px-3 pb-1 text-[11px] leading-[1.45] min-w-0" role="status" data-testid="screen-indicator" data-delivery={d?.status ?? 'not-sent'}>
+      <span className="flex items-center gap-1 shrink-0">
+        <Camera size={11} aria-hidden /> {t('Picture taken at {time}', { time: time(state.takenAt) })}
+      </span>
+      {all.map((x) => {
+        const { icon: Icon, text, tone } = DELIVERY[x?.status ?? 'not-sent'];
+        return (
+          <span key={x?.address ?? ''} className={`flex items-start gap-1 min-w-0 ${tone}`} title={x?.address}>
+            <Icon size={11} aria-hidden className={`shrink-0 mt-[3px] ${x?.status === 'sending' ? 'animate-pulse' : ''}`} />
+            {/* The whole address: where the picture went must not be cut off. */}
+            <span className="[overflow-wrap:anywhere]">{t(text, { address: x?.network === 'this-device' ? t('the model on this computer') : (x?.address ?? ''), time: x ? time(x.at) : '' })}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -287,8 +317,7 @@ function Answers({ state }: { state: ScreenState }) {
   const ask = () => {
     const text = question.trim();
     if (!text || !canAsk) return;
-    setQuestion('');
-    void call('screen:ask', text);
+    void call('screen:ask', text).then((asked) => asked && setQuestion((now) => (now.trim() === text ? '' : now)));
   };
   const all = turns.filter((x) => x.status === 'done' || x.status === 'stopped').map((x) => splitThinking(x.text).answer.trim()).filter(Boolean).join('\n\n');
 
@@ -317,14 +346,13 @@ function Answers({ state }: { state: ScreenState }) {
 
   return (
     <>
-      {state.displayMissing ? <p className="px-3 pb-1 text-[11px] text-[var(--ae-warning)]">{t('The monitor chosen in Settings is not connected, so the one with the pointer was used.')}</p> : null}
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-3 pb-1 leading-relaxed select-text" aria-live="polite" aria-busy={busy} data-testid="screen-answers">
         {turns.map((turn, i) => (
           <Turn key={turn.id} turn={turn} last={i === turns.length - 1} />
         ))}
       </div>
       <div className="px-3 h-5 shrink-0 flex items-center gap-2 text-[10.5px] text-muted">
-        <span className="truncate" title={state.target ? `${state.target.name} · ${state.target.host} · ${state.target.model}` : undefined} data-testid="screen-target">
+        <span className="truncate" title={state.target ? `${state.target.name} · ${state.target.address} · ${state.target.model}` : undefined} data-testid="screen-target">
           {state.target ? `${state.target.model || state.target.name} · ${t(NETWORK_LABELS[state.target.network])}` : ''}
           {last?.stats && last.status === 'done' ? ` · ${formatStats(last.stats, tr)}` : ''}
         </span>

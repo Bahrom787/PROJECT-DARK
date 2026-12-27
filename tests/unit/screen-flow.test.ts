@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newProviderConfig } from '@shared/ai';
-import type { ScreenDisplay, ScreenPermission, ScreenState } from '@shared/screen-ai';
+import type { PictureEdit, ScreenDisplay, ScreenState } from '@shared/screen-ai';
 import { defaultSettings, type AiProviderConfig, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import { AiClient } from '../../src/main/ai/client';
@@ -61,6 +61,15 @@ beforeEach(() => {
 });
 
 const PICTURE = 'data:image/png;base64,iVBORw0KGgo=';
+const shot = () => Buffer.from('iVBORw0KGgo=', 'base64');
+const ALL: PictureEdit = { crop: null, hide: [] };
+/** Send, pressed for the picture and the address the window shows. */
+const press = (flow: ScreenFlow) => flow.confirm(ALL, flow.current().target?.address ?? '');
+/** What the user does for an answer: the shortcut, a look at the picture, Send. */
+const openAndSend = async (flow: ScreenFlow, displayId?: number) => {
+  await flow.open(displayId);
+  await press(flow);
+};
 const DISPLAYS: ScreenDisplay[] = [1, 2].map((id) => ({ id, name: `M${id}`, width: 800, height: 600, scale: 1, primary: id === 1, workArea: { x: 0, y: 0, width: 800, height: 600 } }));
 
 /** Everything the flow needs; the "internet" is the same stand-in server behind a pretend address. */
@@ -70,8 +79,9 @@ function setup(o: { provider?: Partial<AiProviderConfig>; none?: boolean; deps?:
   settings.ai.providers = o.none ? [] : [provider];
   settings.ai.activeProviderId = 'p1';
   Object.assign(settings.screenAi, o.screenAi);
+  // Most tests here are about the short answers.
+  if (!o.screenAi?.firstMode) settings.screenAi.firstMode = 'answers';
   const states: ScreenState[] = [];
-  const allowed: ScreenPermission[] = [];
   const hosts: string[] = [];
   const client = new AiClient({
     fetch: (url, init) => {
@@ -89,6 +99,7 @@ function setup(o: { provider?: Partial<AiProviderConfig>; none?: boolean; deps?:
   const captured: number[] = [];
   const keep = vi.fn(async () => false);
   const flow = new ScreenFlow({
+    active: () => true,
     settings: () => settings,
     language: () => 'Russian',
     t: (text) => text,
@@ -98,11 +109,10 @@ function setup(o: { provider?: Partial<AiProviderConfig>; none?: boolean; deps?:
     requestAccess: async () => undefined,
     capture: async (d) => {
       captured.push(d.id);
-      return { picture: PICTURE, thumbnail: 'data:image/jpeg;base64,AA==' };
+      return shot();
     },
+    edit: (picture) => Buffer.from(picture),
     keep,
-    permissions: () => allowed,
-    allowAlways: (p) => allowed.push(p),
     lastStatus: (id) => client.lastStatus(id) ?? null,
     check: (id) => client.check(id),
     ask: (request, onEvent) => client.complete(request, onEvent),
@@ -112,30 +122,32 @@ function setup(o: { provider?: Partial<AiProviderConfig>; none?: boolean; deps?:
     newId: () => String(++n),
     ...o.deps,
   });
-  return { flow, settings, states, allowed, captured, hosts, keep, client };
+  return { flow, settings, states, captured, hosts, keep, client };
 }
 
 const pictures = (b: Body) => b.messages.flatMap((m) => (typeof m.content === 'string' ? [] : m.content.filter((c) => c.type === 'image_url')));
 const REMOTE = { baseUrl: 'https://api.example.com/v1' };
 
 describe('a press of the shortcut', () => {
-  it('takes one picture, sends it to the model on this computer and shows the numbered answers', async () => {
+  it('takes one picture and shows it; Send gives it to the model on this computer, and the numbered answers appear', async () => {
     const { flow, captured, states } = setup();
     await flow.toggle();
     expect(captured).toEqual([1]);
+    expect(requests).toHaveLength(0);
+    // The window opens only after the picture was taken, so it is never in it.
+    expect(states[0]).toMatchObject({ phase: 'review', delivery: null });
+    await press(flow);
     expect(requests).toHaveLength(1);
     expect(pictures(requests[0]!)).toHaveLength(1);
     expect(requests[0]!.model).toBe('qwen-vl');
     expect(JSON.stringify(requests[0]!.messages[0])).toContain('only the final answers');
     expect(flow.current()).toMatchObject({ phase: 'answer', mode: 'answers', turns: [{ status: 'done', text: '2. B\n5. $x = 3$' }], target: { network: 'this-device', vision: true } });
-    // The window opens only after the picture was taken, so it is never in it.
-    expect(states[0]).toMatchObject({ phase: 'working' });
   });
   it('closes the window on the second press and forgets the picture and the answers', async () => {
     const { flow, captured } = setup();
     await flow.toggle();
     await flow.toggle();
-    expect(flow.current()).toMatchObject({ phase: 'closed', turns: [], thumbnail: null });
+    expect(flow.current()).toMatchObject({ phase: 'closed', turns: [], takenAt: null });
     expect(flow.currentPicture()).toBeNull();
     expect(captured).toEqual([1]);
     await flow.toggle();
@@ -143,24 +155,23 @@ describe('a press of the shortcut', () => {
   });
   it('called off while the picture is being taken: nothing is shown or sent', async () => {
     let release: (() => void) | undefined;
-    const { flow, states } = setup({
-      deps: { capture: () => new Promise((resolve) => (release = () => resolve({ picture: PICTURE, thumbnail: '' }))) },
-    });
+    const { flow, states } = setup({ deps: { capture: () => new Promise((resolve) => (release = () => resolve(shot()))) } });
     const opening = flow.toggle();
     await flow.toggle();
     release!();
     await opening;
-    expect(states).toEqual([]);
+    expect(states.every((x) => x.phase === 'closed')).toBe(true);
     expect(requests).toHaveLength(0);
     expect(flow.isOpen).toBe(false);
   });
   it('stops an answer that is being written', async () => {
     reply = { pieces: ['1. a'], hang: true };
     const { flow } = setup();
-    const opening = flow.toggle();
+    await flow.toggle();
+    const sending = press(flow);
     await vi.waitFor(() => expect(flow.current().turns[0]?.status).toBe('writing'));
     await flow.toggle();
-    await opening;
+    await sending;
     expect(flow.current().phase).toBe('closed');
   });
   it('uses the monitor asked for in the window for a new picture', async () => {
@@ -188,66 +199,41 @@ describe('a press of the shortcut', () => {
 });
 
 describe('a server that is not this computer', () => {
-  it('gets nothing at all, not even a check, before the user allows it', async () => {
+  it('gets nothing at all, not even a check, before the user presses Send', async () => {
     const { flow, hosts } = setup({ provider: REMOTE });
     await flow.open();
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'api.example.com', network: 'internet' } });
-    expect(flow.current().thumbnail).toBeTruthy();
+    expect(flow.current()).toMatchObject({ phase: 'review', target: { address: 'https://api.example.com/v1', network: 'internet' } });
     expect(hosts).toEqual([]);
     expect(requests).toHaveLength(0);
   });
-  it('allowed once: this picture only', async () => {
-    const { flow, allowed } = setup({ provider: REMOTE });
-    await flow.open();
-    await flow.allow(false);
+  it('gets this picture only: the other mode and questions are covered, a new picture is not', async () => {
+    const { flow } = setup({ provider: REMOTE });
+    await openAndSend(flow);
     expect(requests).toHaveLength(1);
-    expect(allowed).toEqual([]);
-    // The other mode and a question use the same picture, so they are covered.
     await flow.setMode('explain');
     await flow.ask('Why?');
     expect(requests).toHaveLength(3);
-    // A new picture is asked about again.
     await flow.open();
-    expect(flow.current().phase).toBe('consent');
+    expect(flow.current().phase).toBe('review');
     expect(requests).toHaveLength(3);
   });
-  it('allowed always: until its address changes', async () => {
-    const { flow, allowed, settings } = setup({ provider: REMOTE });
-    await flow.open();
-    await flow.allow(true);
-    expect(allowed).toMatchObject([{ providerId: 'p1', origin: 'https://api.example.com' }]);
-    await flow.open();
-    expect(requests).toHaveLength(2);
-    settings.ai.providers[0]!.baseUrl = 'https://other.example.net/v1';
-    await flow.open();
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'other.example.net' } });
-    expect(requests).toHaveLength(2);
-  });
-  it('a connection changed while the question is on screen is asked about again', async () => {
-    const { flow, settings, hosts, allowed } = setup({ provider: REMOTE });
-    await flow.open();
-    settings.ai.providers[0]!.baseUrl = 'https://other.example.net/v1';
-    await flow.allow(true);
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'other.example.net' } });
-    expect(hosts).toEqual([]);
-    expect(allowed).toEqual([]);
-  });
-  it('in the home network needs permission too', async () => {
+  it('in the home network is named as one that is not this computer', async () => {
     const { flow } = setup({ provider: { baseUrl: 'http://192.168.1.20:1234/v1' } });
     await flow.open();
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { network: 'private-network' } });
+    expect(flow.current()).toMatchObject({ phase: 'review', target: { network: 'private-network' } });
   });
 });
 
 describe('models that cannot read pictures', () => {
   it('known from the server’s list: nothing is sent, and models with vision are offered', async () => {
     const { flow, settings } = setup({ provider: { model: 'text-only' } });
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current()).toMatchObject({ phase: 'no-vision', choices: expect.arrayContaining(['qwen-vl', 'gemma-vision']) });
     expect(requests).toHaveLength(0);
     await flow.useModel('not-offered');
     expect(requests).toHaveLength(0);
     await flow.useModel('gemma-vision');
+    await press(flow);
     expect(requests[0]!.model).toBe('gemma-vision');
     expect(flow.current().phase).toBe('answer');
     // Only the assistant uses it; the connection keeps its own model for chats.
@@ -256,13 +242,13 @@ describe('models that cannot read pictures', () => {
   it('found out from the server’s refusal', async () => {
     reply = { pieces: [], error: 'image input is not supported - hint: if this is unexpected, you may need to provide the mmproj' };
     const { flow } = setup({ provider: { model: 'mystery' } });
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current()).toMatchObject({ phase: 'no-vision', turns: [] });
   });
   it('found out when the server dropped the picture without a word', async () => {
     reply = { pieces: ['NO_', 'PICTURE'] };
     const { flow } = setup({ provider: { model: 'mystery' } });
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current().phase).toBe('no-vision');
   });
   it('with no model chosen anywhere, one that reads pictures is taken', () => {
@@ -280,7 +266,7 @@ describe('models that cannot read pictures', () => {
 describe('modes and questions', () => {
   it('explains the same picture and shows an answer already written without asking again', async () => {
     const { flow, captured } = setup();
-    await flow.open();
+    await openAndSend(flow);
     reply = { pieces: ['**2. B**\nBecause…'] };
     await flow.setMode('explain');
     expect(captured).toEqual([1]);
@@ -291,13 +277,13 @@ describe('modes and questions', () => {
     expect(requests).toHaveLength(2);
   });
   it('starts with explanations when Settings say so', async () => {
-    const { flow } = setup({ screenAi: { mode: 'explain' } });
-    await flow.open();
+    const { flow } = setup({ screenAi: { firstMode: 'explain' } });
+    await openAndSend(flow);
     expect(flow.current().mode).toBe('explain');
   });
   it('answers a question about the picture with what was said before', async () => {
     const { flow } = setup();
-    await flow.open();
+    await openAndSend(flow);
     reply = { pieces: ['Because of the past tense.'] };
     await flow.ask('  Why B?  ');
     const texts = requests[1]!.messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content[0]!.text ?? '')));
@@ -309,7 +295,7 @@ describe('modes and questions', () => {
   it('switching while the answer is written stops the first and does not mix them', async () => {
     reply = { pieces: ['1. a'], hang: true };
     const { flow } = setup();
-    const opening = flow.open();
+    const opening = openAndSend(flow);
     await vi.waitFor(() => expect(flow.current().turns[0]?.status).toBe('writing'));
     reply = { pieces: ['explained'] };
     await flow.setMode('explain');
@@ -323,7 +309,7 @@ describe('modes and questions', () => {
   it('an error is shown, and trying again sends the same picture', async () => {
     reply = { pieces: [], error: 'busy', status: 500 };
     const { flow, captured } = setup();
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current().turns).toMatchObject([{ status: 'error' }]);
     reply = { pieces: ['1. ok'] };
     await flow.retry();
@@ -332,14 +318,14 @@ describe('modes and questions', () => {
   });
   it('a server that is off is reported from the check, before anything is sent', async () => {
     const { flow } = setup({ deps: { check: async () => ({ providerId: 'p1', state: 'offline', baseUrl: base, checkedAt: 0, models: [], code: 'unreachable', message: 'LM Studio is not answering' }) } });
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current().turns).toMatchObject([{ status: 'error', error: 'LM Studio is not answering', code: 'unreachable' }]);
     expect(requests).toHaveLength(0);
   });
   it('leaves the connection’s chat instructions out', async () => {
     const { flow, settings } = setup();
     settings.ai.providers[0]!.params.systemPrompt = 'Always answer with a long essay.';
-    await flow.open();
+    await openAndSend(flow);
     expect(JSON.stringify(requests[0])).not.toContain('long essay');
   });
 });
@@ -351,7 +337,7 @@ describe('found in the audit before the merge', () => {
   it('a connection moved to the internet while the server is checked: the user is asked, nothing is sent', async () => {
     const s = setup({ deps: { check: async (id) => (moveTo(s.settings, REMOTE.baseUrl), s.client.check(id)) } });
     await s.flow.open();
-    expect(s.flow.current()).toMatchObject({ phase: 'consent', target: { host: 'api.example.com' } });
+    expect(s.flow.current()).toMatchObject({ phase: 'review', moved: true, target: { address: 'https://api.example.com/v1' } });
     expect(requests).toHaveLength(0);
   });
   it('a connection moved while the picture waits behind another request: the user is asked, nothing is sent', async () => {
@@ -360,14 +346,14 @@ describe('found in the audit before the merge', () => {
     const chat = client.complete({ requestId: 'chat', providerId: 'p1', messages: [{ role: 'user', content: 'hi' }] });
     await vi.waitFor(() => expect(requests).toHaveLength(1));
     reply = { pieces: ['1. a'] };
-    const opening = flow.open();
+    const opening = openAndSend(flow);
     await vi.waitFor(() => expect(flow.current().turns[0]?.status).toBe('waiting'));
     moveTo(settings, REMOTE.baseUrl);
     client.cancel('chat');
     await Promise.all([chat, opening]);
     expect(requests).toHaveLength(1);
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'api.example.com' }, turns: [] });
-    await flow.allow(false);
+    expect(flow.current()).toMatchObject({ phase: 'review', moved: true, target: { address: 'https://api.example.com/v1' }, turns: [] });
+    await press(flow);
     expect(flow.current().turns).toMatchObject([{ status: 'done', text: '1. a' }]);
   });
   it('a server cannot hand the picture on to another address', async () => {
@@ -377,28 +363,26 @@ describe('found in the audit before the merge', () => {
     await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
     const from = createServer((req, res) => void req.resume().on('end', () => res.writeHead(307, { location: `http://127.0.0.1:${(other.address() as AddressInfo).port}/v1/chat/completions` }).end()));
     await new Promise<void>((resolve) => from.listen(0, '127.0.0.1', resolve));
-    const origin = `http://127.0.0.1:${(from.address() as AddressInfo).port}`;
-    const provider = newProviderConfig('p1', 'lmstudio', { name: 'Server', baseUrl: `${origin}/v1`, model: 'qwen-vl' });
+    const address = `http://127.0.0.1:${(from.address() as AddressInfo).port}/v1`;
+    const provider = newProviderConfig('p1', 'lmstudio', { name: 'Server', baseUrl: address, model: 'qwen-vl' });
     const client = new AiClient({ fetch, provider: () => provider, getKey: () => null, emit: () => undefined, emitStatus: () => undefined });
-    const result = await client.complete({ requestId: 'r', providerId: 'p1', model: 'qwen-vl', messages: [{ role: 'user', content: 'x', images: [PICTURE] }], onlyTo: origin });
+    const result = await client.complete({ requestId: 'r', providerId: 'p1', model: 'qwen-vl', messages: [{ role: 'user', content: 'x', images: [PICTURE] }], onlyTo: address });
     expect(result.error).toBeTruthy();
     expect(got).not.toHaveBeenCalled();
     from.close();
     other.close();
   });
-  it('an Ollama model that runs on ollama.com is asked about, although Ollama is on this computer', async () => {
-    const { flow, allowed } = setup({ provider: { kind: 'ollama', model: 'qwen3-vl:235b-cloud' } });
+  it('an Ollama model that runs on ollama.com is named as such, although Ollama is on this computer', async () => {
+    const { flow } = setup({ provider: { kind: 'ollama', model: 'qwen3-vl:235b-cloud' } });
     await flow.open();
-    expect(flow.current()).toMatchObject({ phase: 'consent', target: { host: 'ollama.com', network: 'internet' } });
-    expect(requests).toHaveLength(0);
-    await flow.allow(true);
+    expect(flow.current()).toMatchObject({ phase: 'review', target: { address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/v1 → https:\/\/ollama\.com$/) as string, network: 'internet' } });
+    await press(flow);
     expect(requests).toHaveLength(1);
-    expect(allowed).toMatchObject([{ origin: 'https://ollama.com' }]);
   });
   it('going back to finished answers while the other mode is being prepared shows them', async () => {
     let gate: Promise<void> | null = null;
     const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
-    await s.flow.open();
+    await openAndSend(s.flow);
     reply = { pieces: [], error: 'busy', status: 500 };
     await s.flow.setMode('explain');
     expect(s.flow.current().turns).toMatchObject([{ status: 'error' }]);
@@ -415,7 +399,7 @@ describe('found in the audit before the merge', () => {
   it('pressing Try again twice for a question keeps the first answer and asks the question once', async () => {
     let gate: Promise<void> | null = null;
     const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
-    await s.flow.open();
+    await openAndSend(s.flow);
     reply = { pieces: [], error: 'busy', status: 500 };
     await s.flow.ask('Why?');
     let open = () => {};
@@ -433,7 +417,7 @@ describe('found in the audit before the merge', () => {
   it('Stop works before the question has left', async () => {
     let gate: Promise<void> | null = null;
     const s = setup({ deps: { check: async (id) => (await gate, s.client.check(id)) } });
-    await s.flow.open();
+    await openAndSend(s.flow);
     reply = { pieces: [], error: 'busy', status: 500 };
     await s.flow.ask('Why?');
     let open = () => {};
@@ -463,7 +447,7 @@ describe('found in the audit before the merge', () => {
   });
   it('says when a picture the user wanted to keep could not be written', async () => {
     const { flow } = setup({ deps: { keep: async () => Promise.reject(new Error('ENOSPC')) } });
-    await flow.open();
+    await openAndSend(flow);
     expect(flow.current()).toMatchObject({ kept: 'failed', turns: [{ status: 'done' }] });
   });
 });
@@ -471,10 +455,10 @@ describe('found in the audit before the merge', () => {
 describe('keeping pictures', () => {
   it('is left to the user’s choice, and the window says when one was kept', async () => {
     const off = setup();
-    await off.flow.open();
+    await openAndSend(off.flow);
     expect(off.flow.current().kept).toBe(false);
     const on = setup({ deps: { keep: async () => true } });
-    await on.flow.open();
+    await openAndSend(on.flow);
     expect(on.flow.current().kept).toBe(true);
   });
 });

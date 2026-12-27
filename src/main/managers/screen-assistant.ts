@@ -8,6 +8,10 @@
  * screen; the assistant is for studying and everyday work, not for getting past rules. What
  * another program protects from capture stays black in the picture.
  *
+ * It is off until the user turns it on (Settings → AI Screen Assistant): no shortcut, no window,
+ * no picture. When it closes, its window and the page in it are destroyed, not just hidden, so no
+ * copy of the picture stays behind there.
+ *
  * It does not need the browser window: it works while that one is minimised, behind another
  * program or on another monitor, and, when the user turns it on, after it was closed.
  */
@@ -21,12 +25,12 @@ import {
   SCREEN_DETAIL_PIXELS,
   PressFilter,
   globalAccelerator,
-  parsePermissions,
+  type PictureEdit,
+  type ReadLine,
   windowDisplay,
   type ScreenAiSettings,
   type ScreenDisplay,
   type ScreenInfo,
-  type ScreenPermission,
   type ScreenState,
 } from '@shared/screen-ai';
 import { effectiveKeybindings, type Settings } from '@shared/settings';
@@ -35,19 +39,22 @@ import { SCREEN_URL } from '@shared/url';
 import type { AiManager } from '../ai/ai-manager';
 import type { AppDatabase } from '../db/database';
 import { PRELOAD_INTERNAL, debugLog } from '../paths';
-import { CaptureError, PictureStore, pictureBytes, pictureFileName, preparePicture, takePicture } from '../screen/picture';
-import { ScreenFlow } from '../screen/screen-flow';
+import { readPicture } from '../screen/ocr';
+import { CaptureError, PictureStore, editPicture, pictureFileName, pictureType, takePicture } from '../screen/picture';
+import { ScreenFlow, pictureUrl, wipe } from '../screen/screen-flow';
 
-/** Kept outside the settings, so no page, backup, theme file or sync can grant them. */
-const PERMISSIONS_KEY = 'screenAi.permissions';
+/** Kept outside the settings, so no page, backup, theme file or sync can turn them on. */
+const ACTIVE_KEY = 'screenAi.active';
+/** Servers beta.1 could send to without asking. Every picture is asked about now. */
+const OLD_PERMISSIONS_KEY = 'screenAi.permissions';
 const KEEP_KEY = 'screenAi.keepScreenshots';
 
 /** Time for the assistant's own window to leave the screen before a new picture. */
 const HIDE_MS = 180;
-/** The hidden window is closed after this, to give its memory back. */
-const IDLE_CLOSE_MS = 5 * 60_000;
 /** While an answer is written, the window is updated at most this often. */
 const STREAM_MS = 60;
+/** While the user looks over the picture, the window takes up to this much of the monitor. */
+const REVIEW = { share: 0.8, width: 1280, height: 900 };
 
 export interface ScreenAssistantDeps {
   db: AppDatabase;
@@ -70,17 +77,20 @@ export class ScreenAssistant {
   private keys: string | null = null;
   private shortcut: ScreenInfo['shortcut'] = { registered: false, problem: 'off' };
   private suspended = false;
-  private readonly presses = new PressFilter(() => {
-    if (this.deps.settings().screenAi.enabled) void this.flow.toggle();
-  });
-  private idleTimer: NodeJS.Timeout | null = null;
+  private readonly presses = new PressFilter(() => void this.flow.toggle());
   private streamTimer: NodeJS.Timeout | null = null;
   private lastSent = 0;
   /** The monitor the window was put on when it opened. */
   private shownOn: number | null = null;
+  /** Stops the reading of text that is running. */
+  private reading: AbortController | null = null;
+  private readingOf = 0;
+  private shownPhase: ScreenState['phase'] | null = null;
 
   constructor(private readonly deps: ScreenAssistantDeps) {
+    if (this.deps.db.getJson<unknown>(OLD_PERMISSIONS_KEY)) this.deps.db.setJson(OLD_PERMISSIONS_KEY, null);
     this.flow = new ScreenFlow({
+      active: () => this.active,
       settings: () => this.deps.settings(),
       language: () => {
         const name = translationTarget(this.deps.translator().locale);
@@ -95,13 +105,12 @@ export class ScreenAssistant {
         await takePicture({ id: -1, name: '', width: 16, height: 16, scale: 1, primary: false, workArea: { x: 0, y: 0, width: 16, height: 16 } }, 0).catch(() => undefined);
       },
       capture: (display) => this.capture(display),
+      edit: (picture, edit) => editPicture(picture, edit, SCREEN_DETAIL_PIXELS[this.deps.settings().screenAi.detail]),
       keep: async (picture) => {
         if (!this.keepsScreenshots()) return false;
         await this.pictures.save(picture);
         return true;
       },
-      permissions: () => this.permissions(),
-      allowAlways: (p) => this.deps.db.setJson(PERMISSIONS_KEY, [...this.permissions().filter((x) => x.providerId !== p.providerId || x.origin !== p.origin), p].slice(-50)),
       lastStatus: (id) => this.deps.ai.status(id),
       check: (id) => this.deps.ai.check(id),
       ask: (request, onEvent) => this.deps.ai.ask(request, onEvent),
@@ -112,12 +121,28 @@ export class ScreenAssistant {
     });
   }
 
+  // ---------------- on and off ----------------
+
+  get active(): boolean {
+    return this.deps.db.getJson<unknown>(ACTIVE_KEY) === true;
+  }
+
+  /** The user turns the assistant on or off. Off takes effect at once, also halfway a picture. */
+  setActive(active: boolean): void {
+    this.deps.db.setJson(ACTIVE_KEY, active);
+    if (!active) {
+      this.presses.cancel();
+      this.flow.close();
+    }
+    this.applyShortcut();
+  }
+
   // ---------------- the shortcut ----------------
 
   /** Registers the shortcut from Settings with the system, or lets go of it. */
   applyShortcut(): void {
     const settings = this.deps.settings();
-    const wanted = settings.screenAi.enabled ? effectiveKeybindings(settings, process.platform)['ai.screen'] : null;
+    const wanted = this.active ? effectiveKeybindings(settings, process.platform)['ai.screen'] : null;
     const result = globalAccelerator(wanted, process.platform);
     const keys = result.ok && !this.suspended ? result.keys : null;
     if (keys !== this.keys) {
@@ -144,7 +169,7 @@ export class ScreenAssistant {
 
   /** The shortcut, from the system or (when the system kept it from us) from a browser window. */
   pressed(): void {
-    if (this.deps.settings().screenAi.enabled) this.presses.press();
+    if (this.active) this.presses.press();
   }
 
   // ---------------- monitors and pictures ----------------
@@ -167,15 +192,19 @@ export class ScreenAssistant {
     return systemPreferences.getMediaAccessStatus('screen') === 'granted' ? 'granted' : 'needed';
   }
 
-  private async capture(display: ScreenDisplay) {
-    if (this.window?.isVisible()) {
-      this.window.hide();
+  private async capture(display: ScreenDisplay): Promise<Buffer> {
+    // The window starts loading now, unseen, so that it is there as soon as the picture is.
+    const win = this.ensureWindow();
+    if (win.isVisible()) {
+      win.hide();
       await new Promise((r) => setTimeout(r, HIDE_MS));
     }
     const { t } = this.deps.translator();
+    // Turned off during that moment: the flow drops this, but then nothing needs to be taken.
+    if (!this.active) throw new Error('off');
     try {
       const image = await takePicture(display, screen.getAllDisplays().length);
-      return preparePicture(image, SCREEN_DETAIL_PIXELS[this.deps.settings().screenAi.detail]);
+      return image.toPNG();
     } catch (error) {
       debugLog('screen capture', String(error));
       if (error instanceof CaptureError && error.problem === 'not-found') {
@@ -187,30 +216,19 @@ export class ScreenAssistant {
 
   // ---------------- what the user allowed ----------------
 
-  private permissions(): ScreenPermission[] {
-    return parsePermissions(this.deps.db.getJson<unknown>(PERMISSIONS_KEY));
-  }
-
   private keepsScreenshots(): boolean {
     return this.deps.db.getJson<unknown>(KEEP_KEY) === true;
   }
 
   async info(): Promise<ScreenInfo> {
     return {
+      active: this.active,
       shortcut: this.shortcut,
       displays: this.displays().map(({ id, name, width, height, primary }) => ({ id, name, width, height, primary })),
       access: this.access(),
-      permissions: this.permissions(),
       keepScreenshots: this.keepsScreenshots(),
       saved: await this.pictures.usage(),
     };
-  }
-
-  revoke(providerId: string, origin: string): void {
-    this.deps.db.setJson(
-      PERMISSIONS_KEY,
-      this.permissions().filter((p) => p.providerId !== providerId || p.origin !== origin),
-    );
   }
 
   setKeep(keep: boolean): void {
@@ -245,8 +263,27 @@ export class ScreenAssistant {
     return this.flow.current();
   }
 
-  get steps(): Pick<ScreenFlow, 'allow' | 'useModel' | 'setMode' | 'ask' | 'retry' | 'stop' | 'close' | 'currentPicture'> {
+  get steps(): Pick<ScreenFlow, 'useModel' | 'setMode' | 'canAsk' | 'ask' | 'retry' | 'stop' | 'close'> {
     return this.flow;
+  }
+
+  /** The picture for the window to show, as a data: URL. */
+  picture(): string | null {
+    const picture = this.flow.currentPicture();
+    return picture ? pictureUrl(picture) : null;
+  }
+
+  async send(edit: PictureEdit, address: string, picture: number): Promise<void> {
+    await this.flow.confirm(edit, address, picture);
+  }
+
+  /** Reads the text in the picture on this computer; nothing of it is sent or kept. */
+  async readText(): Promise<ReadLine[]> {
+    const picture = this.flow.currentPicture();
+    this.reading?.abort();
+    this.reading = new AbortController();
+    this.readingOf = this.flow.current().picture;
+    return picture ? readPicture(Buffer.from(picture), this.reading.signal) : [];
   }
 
   async newPicture(displayId: number | null): Promise<void> {
@@ -259,15 +296,22 @@ export class ScreenAssistant {
     const win = this.window;
     if (!picture || !win) return false;
     const { t } = this.deps.translator();
-    const { bytes, type } = pictureBytes(picture);
+    // Its own copy: the picture is wiped if the assistant closes while the dialog is open.
+    const bytes = Buffer.from(picture);
+    const type = pictureType(bytes);
     const result = await dialog.showSaveDialog(win, {
       title: t('Save the picture of the screen'),
       defaultPath: pictureFileName(new Date(), type),
       filters: [{ name: type.toUpperCase(), extensions: [type] }],
     });
-    if (result.canceled || !result.filePath) return false;
-    await writeFile(result.filePath, bytes);
-    return true;
+    try {
+      // Closed or turned off while the dialog was open: that picture is gone.
+      if (result.canceled || !result.filePath || this.flow.currentPicture() !== picture) return false;
+      await writeFile(result.filePath, bytes);
+      return true;
+    } finally {
+      wipe(bytes);
+    }
   }
 
   openSettings(section: 'screen-ai' | 'ai'): void {
@@ -276,6 +320,8 @@ export class ScreenAssistant {
 
   /** Moving by the top bar and resizing by the corner, inside the monitor the window is on. */
   dragTo(kind: 'move' | 'resize', phase: HudDragPhase, x: number, y: number): void {
+    // Large and in the middle while the picture is looked over; only the small window is placed.
+    if (this.reviewing) return this.drag.cancel();
     const patch = this.drag.step(kind, phase, x, y, this.area(), this.deps.settings().screenAi, false);
     if (patch) {
       const { offsetX, offsetY, width, height } = patch;
@@ -294,8 +340,16 @@ export class ScreenAssistant {
   /** Settings changed: the shortcut, the place or the look. */
   settingsChanged(): void {
     this.applyShortcut();
-    if (!this.deps.settings().screenAi.enabled && this.flow.isOpen) this.flow.close();
     if (this.window?.isVisible()) this.place();
+  }
+
+  /** A connection, its key or the choice of it changed: what the user agreed to may not hold. */
+  connectionChanged(keyOf?: string): void {
+    this.flow.connectionChanged(keyOf);
+  }
+
+  private get reviewing(): boolean {
+    return this.flow.current().phase === 'review';
   }
 
   private area(): Rect | null {
@@ -306,19 +360,24 @@ export class ScreenAssistant {
   private place(): void {
     const area = this.area();
     if (!this.window || this.window.isDestroyed() || !area) return;
+    if (this.reviewing) {
+      const width = Math.round(Math.min(REVIEW.width, area.width * REVIEW.share));
+      const height = Math.round(Math.min(REVIEW.height, area.height * REVIEW.share));
+      this.window.setBounds({ x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2), width, height });
+      return;
+    }
     this.window.setBounds(hudBounds(area, { ...this.deps.settings().screenAi, ...(this.drag.live ?? {}) }, false));
   }
 
   private changed(state: ScreenState): void {
+    // Text is read only while that picture is looked over.
+    if (state.phase !== 'review' || state.picture !== this.readingOf) this.reading?.abort();
     if (state.phase === 'closed') {
       this.drag.cancel();
-      this.send(state);
-      this.window?.hide();
-      this.closeWhenIdle();
+      this.shownPhase = null;
+      this.destroyWindow();
       return;
     }
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = null;
     const win = this.ensureWindow();
     if (!win.isVisible()) {
       const displays = this.displays();
@@ -332,18 +391,19 @@ export class ScreenAssistant {
       win.moveTop();
       // On a monitor with another scale the first placing can be measured with the old one.
       this.place();
-    }
-    this.send(state);
+    } else if ((this.shownPhase === 'review') !== (state.phase === 'review')) this.place();
+    this.shownPhase = state.phase;
+    this.publish(state);
   }
 
   /** Sends the state to the window's page; while text streams in, not for every piece of it. */
-  private send(state: ScreenState): void {
+  private publish(state: ScreenState): void {
     const writing = state.turns.some((x) => x.status === 'writing');
     const wait = writing ? STREAM_MS - (Date.now() - this.lastSent) : 0;
     if (wait > 0) {
       this.streamTimer ??= setTimeout(() => {
         this.streamTimer = null;
-        this.send(this.flow.current());
+        this.publish(this.flow.current());
       }, wait);
       return;
     }
@@ -408,7 +468,7 @@ export class ScreenAssistant {
       if (!win.isDestroyed()) win.destroy();
     });
     // Changes that came while the page was loading.
-    wc.on('did-finish-load', () => this.send(this.flow.current()));
+    wc.on('did-finish-load', () => this.publish(this.flow.current()));
     win.on('page-title-updated', (event) => event.preventDefault());
     win.on('closed', () => {
       if (this.window !== win) return;
@@ -420,16 +480,9 @@ export class ScreenAssistant {
     return win;
   }
 
-  private closeWhenIdle(): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = null;
-      if (!this.flow.isOpen) this.destroyWindow();
-    }, IDLE_CLOSE_MS);
-    this.idleTimer.unref?.();
-  }
-
   private destroyWindow(): void {
+    if (this.streamTimer) clearTimeout(this.streamTimer);
+    this.streamTimer = null;
     const win = this.window;
     this.window = null;
     if (win && !win.isDestroyed()) win.destroy();
@@ -438,7 +491,6 @@ export class ScreenAssistant {
   destroy(): void {
     if (this.keys) globalShortcut.unregister(this.keys);
     this.keys = null;
-    if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.streamTimer) clearTimeout(this.streamTimer);
     this.presses.cancel();
     this.flow.close();

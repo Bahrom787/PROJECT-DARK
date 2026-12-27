@@ -18,7 +18,7 @@ import { GROUP_COLOR_VALUES as GROUP_COLORS } from '@shared/groups';
 import { capturesTabPreviews } from '@shared/performance';
 import type { BrowserSnapshot, SpacesExport, SplitMode, SuggestionItem, Workspace } from '@shared/types';
 import { HUD_DRAG_PHASES, hudSelfPatchSchema } from '@shared/hud';
-import { SCREEN_MODES } from '@shared/screen-ai';
+import { SCREEN_MODES, parseEdit } from '@shared/screen-ai';
 import { appearanceExportSchema, parseParamsPatch, effectiveKeybindings, parseSettingsLenient, TAB_LAYOUTS, settingsSchema, type Settings } from '@shared/settings';
 import type { AiChatMessage } from '@shared/ipc';
 import {
@@ -286,8 +286,7 @@ export class AetherController {
     this.background = new BackgroundMode({
       window: () => this.window,
       enabled: () => {
-        const s = this.settings.get().screenAi;
-        return s.enabled && s.background;
+        return this.screenAssistant.active && this.settings.get().screenAi.background;
       },
       ask: () => this.screenAssistant.pressed(),
       quit: () => app.quit(),
@@ -485,6 +484,8 @@ export class AetherController {
       if (next.language !== prev.language) this.installAppMenu();
       if (next.hud !== prev.hud) this.hud.raise();
       if (next.screenAi !== prev.screenAi || next.keybindings !== prev.keybindings) this.screenAssistant.settingsChanged();
+      // The connection, its address or the choice of it: consent to send ends with the old one.
+      if (next.ai !== prev.ai || next.screenAi !== prev.screenAi) this.screenAssistant.connectionChanged();
       if (next.screenAi !== prev.screenAi || next.language !== prev.language) this.background.update();
     });
     nativeTheme.on('updated', () => this.broadcaster.toAll('system:theme', nativeTheme.shouldUseDarkColors));
@@ -782,7 +783,7 @@ export class AetherController {
         this.hud.toggle(this.settings.get().hud.focusOnShortcut);
         break;
       case 'ai.screen':
-        if (this.settings.get().screenAi.enabled) this.screenAssistant.pressed();
+        if (this.screenAssistant.active) this.screenAssistant.pressed();
         else this.openSettingsAt('screen-ai');
         break;
       case 'math.open':
@@ -1713,9 +1714,16 @@ export class AetherController {
     });
     router.handle('site:clearCache', async (_s, profileId) => this.sessions.get(str(profileId, 64)).clearCache());
 
-    router.handle('ai:setKey', (_s, id, key) => this.ai.setKey(str(id, 64), str(key, 4096)));
+    // Another key is another account: consent for a picture of the screen does not carry over.
+    router.handle('ai:setKey', (_s, id, key) => {
+      this.ai.setKey(str(id, 64), str(key, 4096));
+      this.screenAssistant.connectionChanged(str(id, 64));
+    });
     router.handle('ai:hasKey', (_s, id) => this.ai.hasKey(str(id, 64)));
-    router.handle('ai:removeKey', (_s, id) => this.ai.removeKey(str(id, 64)));
+    router.handle('ai:removeKey', (_s, id) => {
+      this.ai.removeKey(str(id, 64));
+      this.screenAssistant.connectionChanged(str(id, 64));
+    });
     router.handle('ai:listModels', (_s, id) => this.ai.listModels(str(id, 64)));
     router.handle('ai:chat', (sender, request) => {
       if (!Array.isArray(request.messages) || request.messages.length > 200) throw new TypeError('Bad request');
@@ -1839,15 +1847,25 @@ export class AetherController {
 
     const assistant = this.screenAssistant;
     router.handle('screen:state', () => assistant.state());
-    router.handle('screen:allow', (_s, always) => void assistant.steps.allow(bool(always)));
+    router.handle('screen:send', (_s, edit, address, picture) => {
+      const parsed = parseEdit(edit);
+      if (!parsed) throw new TypeError('Bad selection');
+      void assistant.send(parsed, str(address, 2048), num(picture));
+    });
+    router.handle('screen:readText', () => assistant.readText());
     router.handle('screen:close', () => assistant.steps.close());
     router.handle('screen:setMode', (_s, mode) => void assistant.steps.setMode(oneOf(mode, SCREEN_MODES)));
-    router.handle('screen:ask', (_s, question) => void assistant.steps.ask(str(question, 4000)));
+    router.handle('screen:ask', (_s, question) => {
+      const text = str(question, 4000);
+      if (!assistant.steps.canAsk) return false;
+      void assistant.steps.ask(text);
+      return true;
+    });
     router.handle('screen:retry', () => void assistant.steps.retry());
     router.handle('screen:stop', () => assistant.steps.stop());
     router.handle('screen:newPicture', (_s, displayId) => void assistant.newPicture(displayId === null ? null : num(displayId)));
     router.handle('screen:useModel', (_s, model) => void assistant.steps.useModel(str(model, 200)));
-    router.handle('screen:picture', () => assistant.steps.currentPicture());
+    router.handle('screen:picture', () => assistant.picture());
     router.handle('screen:savePicture', () => assistant.savePicture());
     router.handle('screen:drag', (_s, kind, phase, x, y) =>
       assistant.dragTo(oneOf(kind, ['move', 'resize'] as const), oneOf(phase, HUD_DRAG_PHASES), num(x, -100_000, 100_000), num(y, -100_000, 100_000)),
@@ -1862,8 +1880,9 @@ export class AetherController {
     router.handle('screen:openAccess', () => assistant.openAccessSettings());
     router.handle('screen:restart', () => assistant.restart());
     router.handle('screen:info', () => assistant.info());
-    router.handle('screen:revoke', (_s, providerId, origin) => {
-      assistant.revoke(str(providerId, 64), str(origin, 512));
+    router.handle('screen:setActive', (_s, active) => {
+      assistant.setActive(bool(active));
+      this.background.update();
       return assistant.info();
     });
     router.handle('screen:setKeep', (_s, keep) => {

@@ -10,7 +10,7 @@ import type { AiConnectionStatus, AiDetectedServer, AiMetrics, AiModelInfo, AiRe
 import { LOCAL_SERVER_CANDIDATES, effortToSend } from '@shared/ai';
 import { translator, type Translator } from '@shared/i18n';
 import type { AiChatRequest, AiStreamEvent } from '@shared/ipc';
-import { serverOrigin } from '@shared/network';
+import { serverAddress } from '@shared/network';
 import type { AiProviderConfig } from '@shared/settings';
 import { AiError, classifyCode, classifyHttpError, classifyMessage, classifyNetworkError, errorBodyCode, errorBodyText, timeoutError, type ErrorContext, type TimeoutPhase } from './errors';
 import {
@@ -55,7 +55,7 @@ export interface AiCompletion {
   text: string;
   reasoning: string;
   stats?: AiRequestStats;
-  error?: { code: string; message: string };
+  error?: { code: string; message: string; neverSent?: boolean };
   cancelled?: boolean;
 }
 
@@ -66,7 +66,8 @@ const RECENT_LIMIT = 50;
 const MAX_MESSAGES = 200;
 
 interface Queued {
-  controller: AbortController;
+  /** Takes the request out of the queue at once, and with it what it carries (a picture, say). */
+  leave: () => void;
 }
 
 export class AiClient {
@@ -317,28 +318,43 @@ export class AiClient {
 
   cancel(requestId: string): void {
     this.controllers.get(requestId)?.abort();
-    this.waiting.get(requestId)?.controller.abort();
+    this.waiting.get(requestId)?.leave();
   }
 
   /** Starts a request. Requests to the same provider wait for the one before them. */
   chat(request: AiChatRequest): Promise<void> {
+    const { requestId, providerId } = request;
     const controller = new AbortController();
-    this.controllers.set(request.requestId, controller);
-    const previous = this.chains.get(request.providerId);
-    if (previous) {
-      this.waiting.set(request.requestId, { controller });
-      this.emit({ requestId: request.requestId, type: 'queued', position: [...this.waiting.keys()].length });
-    }
+    this.controllers.set(requestId, controller);
+    // Only this variable holds the request while it waits, so leaving the queue lets go of it.
+    let job: AiChatRequest | null = request;
+    let left: Promise<void> | null = null;
+    const previous = this.chains.get(providerId);
+    const gone = new Promise<void>((resolve) => {
+      if (!previous) return;
+      const leave = () => {
+        if (!job) return;
+        job = null;
+        this.waiting.delete(requestId);
+        // Ends the usual way for a cancelled request, only without its contents.
+        left = this.run({ requestId, providerId, messages: [] }, controller).then(resolve, () => resolve());
+      };
+      this.waiting.set(requestId, { leave });
+      this.emit({ requestId, type: 'queued', position: this.waiting.size });
+    });
     const run = (previous ?? Promise.resolve()).then(async () => {
-      this.waiting.delete(request.requestId);
-      await this.run(request, controller);
+      this.waiting.delete(requestId);
+      const mine = job;
+      job = null;
+      if (mine) await this.run(mine, controller);
+      else await left;
     });
     const tail = run.catch(() => undefined);
-    this.chains.set(request.providerId, tail);
+    this.chains.set(providerId, tail);
     void tail.then(() => {
-      if (this.chains.get(request.providerId) === tail) this.chains.delete(request.providerId);
+      if (this.chains.get(providerId) === tail) this.chains.delete(providerId);
     });
-    return tail;
+    return previous ? Promise.race([tail, gone]) : tail;
   }
 
   private record(stats: AiRequestStats): AiRequestStats {
@@ -364,7 +380,7 @@ export class AiClient {
       if (event.type === 'delta') out.text += event.text;
       else if (event.type === 'reasoning') out.reasoning += event.text;
       else if (event.type === 'error') {
-        out.error = { code: event.code ?? 'unknown', message: event.message };
+        out.error = { code: event.code ?? 'unknown', message: event.message, ...(event.neverSent ? { neverSent: true } : {}) };
         if (event.stats) out.stats = event.stats;
       } else if (event.type === 'done') {
         if (event.stats) out.stats = event.stats;
@@ -419,6 +435,8 @@ export class AiClient {
     }
     this.active++;
     const { t } = this.tr();
+    // From here on the server may have the request, whatever happens next.
+    let posted = false;
     let ctx: ErrorContext = { kind: 'openai-compatible', name: 'AI', baseUrl: '', t };
     // Which wait ended the request, if a timer did.
     let timedOut: { phase: TimeoutPhase; seconds: number } | null = null;
@@ -438,7 +456,7 @@ export class AiClient {
       if (!model) throw new AiError('no-model', t('Choose a model for {name} first.', { name: provider.name }));
       // The connection is read again here, maybe minutes after the user was asked (requests to one
       // server wait for each other), so what they allowed is compared with what is there now.
-      if (request.onlyTo !== undefined && (serverOrigin(provider.baseUrl) !== request.onlyTo || model !== request.model?.trim())) {
+      if (request.onlyTo !== undefined && (serverAddress(provider.baseUrl) !== request.onlyTo || model !== request.model?.trim())) {
         throw new AiError('server-changed', t('The connection was changed in the meantime, so nothing was sent.'));
       }
       const messages = withSystemPrompt(
@@ -459,15 +477,13 @@ export class AiClient {
       // A reasoning effort the server does not list for this model is left out (it would be refused).
       const modelInfo = this.statuses.get(providerId)?.models.find((m) => m.id === model);
       const params = { ...merged, reasoningEffort: effortToSend(merged.reasoningEffort, modelInfo) };
-      const send = async (includeUsage: boolean) =>
-        this.request(
-          buildChatRequest(provider.kind, provider.baseUrl, key, model, fitted.messages, { params, includeUsage }),
-          provider.timeouts.firstTokenSec * 1000,
-          ctx,
-          controller.signal,
-          'first-token',
-          request.onlyTo !== undefined,
-        );
+      const send = async (includeUsage: boolean) => {
+        const http = buildChatRequest(provider.kind, provider.baseUrl, key, model, fitted.messages, { params, includeUsage });
+        posted = true;
+        const answer = await this.request(http, provider.timeouts.firstTokenSec * 1000, ctx, controller.signal, 'first-token', request.onlyTo !== undefined);
+        if (request.onlyTo !== undefined) this.emit({ requestId, type: 'received' });
+        return answer;
+      };
       const usageOption = isOpenAiStyle(provider.kind);
       let response = await send(usageOption);
       if (!response.ok && usageOption && (response.status === 400 || response.status === 422)) {
@@ -545,7 +561,7 @@ export class AiClient {
         this.emit({ requestId, type: 'done', cancelled: true, stats: stats('cancelled') });
       } else {
         const e = error instanceof AiError ? error : classifyNetworkError(error, ctx);
-        this.emit({ requestId, type: 'error', message: e.message, code: e.code, stats: stats('error', e.code) });
+        this.emit({ requestId, type: 'error', message: e.message, code: e.code, ...(!posted || e.neverSent ? { neverSent: true } : {}), stats: stats('error', e.code) });
       }
     } finally {
       if (timer) clearTimeout(timer);
