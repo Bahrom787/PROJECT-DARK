@@ -96,7 +96,12 @@ test('mouse actions on tabs follow the settings', async () => {
   expect((await tabs()).length).toBe(before - 1);
   const strip = ctx.ui.getByTestId('tab-strip');
   const box = (await strip.boundingBox())!;
-  await ctx.ui.mouse.dblclick(box.x + box.width - 60, box.y + box.height / 2);
+  // Right after the "New tab" button, wherever the tabs before it end: two clicks on the button
+  // itself would open two tabs.
+  const button = (await strip.getByRole('button', { name: 'New tab' }).boundingBox())!;
+  const x = button.x + button.width + 12;
+  expect(x).toBeLessThan(box.x + box.width);
+  await ctx.ui.mouse.dblclick(x, box.y + box.height / 2);
   await expect.poll(async () => (await tabs()).length).toBe(before);
   await call('settings:update', { appearance: { tabLayout: 'left' }, tabActions: { doubleClick: 'none' } });
 });
