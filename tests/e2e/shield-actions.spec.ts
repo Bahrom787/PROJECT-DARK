@@ -53,9 +53,10 @@ test('Shield blocks an advert and a tracker, shows them, and can be turned off f
   await ctx.ui.getByTestId('shield-button').click();
   const popover = ctx.ui.getByTestId('shield-popover');
   await expect(popover).toContainText('1 adverts and 1 trackers');
-  await popover.getByLabel('Allow everything on this site').check();
-  await popover.getByRole('button', { name: 'Reload to apply' }).click();
+  // The box shows the saved setting, so it changes a moment after the click.
+  await popover.getByLabel('Allow everything on this site').click();
   await expect.poll(async () => (await call<{ shield: { sites: Record<string, string> } }>('settings:get')).shield.sites['127.0.0.1']).toBe('off');
+  await popover.getByRole('button', { name: 'Reload to apply' }).click();
   // Local pages are not on the internet, but their requests to listed servers are; with the site
   // allowed, nothing is counted after the reload.
   await expect.poll(async () => (await call<Info>('shield:tab', id)).siteMode).toBe('off');
@@ -95,6 +96,8 @@ test('mouse actions on tabs follow the settings', async () => {
   await expect.poll(async () => (await tabs()).some((t) => t.id === id)).toBe(false);
   expect((await tabs()).length).toBe(before - 1);
   const strip = ctx.ui.getByTestId('tab-strip');
+  // The closed tab keeps its place until it has faded out; the empty part is there after that.
+  await expect(strip.getByRole('tab')).toHaveCount(before - 1);
   const box = (await strip.boundingBox())!;
   // Right after the "New tab" button, wherever the tabs before it end: two clicks on the button
   // itself would open two tabs.
