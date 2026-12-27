@@ -145,6 +145,20 @@ test('split view puts two tabs side by side and closes again', async () => {
   await expect.poll(async () => (await call<Snap>('state:get')).splits.length).toBe(0);
 });
 
+test('a split made right after a new tab holds that tab, so it can be closed', async () => {
+  // Sent together: the window has not been told of the new tab when it makes the split.
+  const active = await ctx.ui.evaluate(async () => {
+    const { aether } = globalThis as unknown as { aether: Bridge };
+    const [id] = await Promise.all([aether.invoke('tab:create', { url: 'aether://newtab/', activate: true }), aether.invoke('command:run', 'split.toggle')]);
+    return id as string;
+  });
+  await expect.poll(async () => (await call<Snap>('state:get')).splits.length).toBe(1);
+  expect((await call<Snap>('state:get')).splits[0]?.tabIds).toContain(active);
+  await call('command:run', 'split.close');
+  await expect.poll(async () => (await call<Snap>('state:get')).splits.length).toBe(0);
+  await call('tab:close', active);
+});
+
 test('a new workspace keeps its own tabs', async () => {
   const before = await call<Snap>('state:get');
   const id = await call<string>('workspace:create', { name: 'Research' });

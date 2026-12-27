@@ -402,7 +402,10 @@ test('a server on another computer is named, and gets nothing after "Do not send
   await expect(page.getByTestId('screen-destination')).toContainText('leaves this computer');
   await new Promise((r) => setTimeout(r, 500));
   expect(received).toHaveLength(0);
-  await page.getByTestId('screen-deny').click();
+  // The click takes the window away, sometimes before Playwright has finished with it.
+  await page.getByTestId('screen-deny').click().catch((error: unknown) => {
+    if (!String(error).includes('has been closed')) throw error;
+  });
   await expect.poll(assistantWindow).toBeNull();
   expect(received).toHaveLength(0);
 
