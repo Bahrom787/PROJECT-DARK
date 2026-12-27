@@ -95,6 +95,23 @@ describe('ShieldManager', () => {
     expect(shield.tabInfo(1, 'https://doubleclick.net/').ads).toBe(0);
   });
 
+  it('blocks what a page asks for before the tab reports the address of the page', async () => {
+    const { shield, settings } = await setup();
+    const ad = (referrer: string) => ({ ...req('https://ad.g.doubleclick.net/x', 4), referrer });
+    for (const before of ['', 'aether://newtab/', 'https://earlier.example.net/']) {
+      pages.set(4, before);
+      shield.decide(req('https://news.example.org/article', 4, 'mainFrame'));
+      expect(shield.decide(ad('https://news.example.org/')), before).toBe(true);
+    }
+    expect(shield.tabInfo(4, 'https://news.example.org/article').ads).toBe(1);
+    // The new page's own site setting counts, not that of the page before it.
+    settings.value = { ...settings.value, shield: { ...settings.value.shield, sites: { 'news.example.org': 'off' } } };
+    expect(shield.decide(ad('https://news.example.org/'))).toBe(false);
+    // One of Aether's own pages stays out of it.
+    pages.set(4, 'aether://newtab/');
+    expect(shield.decide(ad(''))).toBe(false);
+  });
+
   it('follows the switches, site settings and own rules', async () => {
     const { shield, settings } = await setup();
     pages.set(3, 'https://shop.example.com/');

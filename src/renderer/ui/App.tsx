@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { chromeVisibility, type FullscreenPreset } from '@shared/fullscreen';
-import type { BrowserSnapshot } from '@shared/types';
 import { call, isMac, on } from '@common/api';
 import { useCore } from '@common/store';
 import { useDocumentLanguage, useT } from '@common/i18n';
@@ -38,9 +37,12 @@ import { WindowControls } from './components/WindowControls';
 
 
 /** Opens a split with the active tab and the most recently used other tab, or closes it. */
-export async function toggleSplit(snapshot: BrowserSnapshot | null): Promise<void> {
+export async function toggleSplit(): Promise<void> {
+  // Asked for now: what the window last heard can be a moment old, and a tab opened just before
+  // would then be left out of its own split, which "Close split view" could not close.
+  const snapshot = await call('state:get');
   const active = activeTabOf(snapshot);
-  if (!snapshot || !active) return;
+  if (!active) return;
   const existing = splitOf(snapshot, active.id);
   if (existing) {
     await call('split:remove', existing.id);
@@ -145,7 +147,7 @@ function useCommands() {
           ui.set({ organizerOpen: true, paletteOpen: false });
           break;
         case 'split.toggle':
-          void toggleSplit(core.snapshot);
+          void toggleSplit();
           break;
         case 'extensions.panel':
           ui.set({ extensionsOpen: !ui.extensionsOpen, paletteOpen: false });
@@ -158,7 +160,7 @@ function useCommands() {
           break;
       }
     });
-    const onSplit = () => void toggleSplit(useCore.getState().snapshot);
+    const onSplit = () => void toggleSplit();
     window.addEventListener('aether:split-toggle', onSplit);
     return () => {
       offCommand();

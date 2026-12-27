@@ -3,6 +3,14 @@
 All notable changes to Aether Browser are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+- **Split view right after opening a tab** could leave the new tab out, and "Close split view" then did
+  nothing.
+- **Aether Shield** could let an advert or a tracker through when a page asked for it in the moment
+  the page was opened.
+
 ## [2.4.0-beta.2] - not released yet
 
 Fixes from a second audit of the AI Screen Assistant (docs/AUDIT_2.4.md has each point with its

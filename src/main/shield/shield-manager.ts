@@ -42,6 +42,14 @@ interface TabStats {
   recent: ShieldBlocked[];
 }
 
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
 export class ShieldManager {
   private rules: RuleSet | null = null;
   private bundled: BundledData | null = null;
@@ -126,7 +134,7 @@ export class ShieldManager {
   }
 
   /** True to cancel the request. */
-  decide(details: Pick<OnBeforeRequestListenerDetails, 'url' | 'resourceType' | 'webContentsId'>): boolean {
+  decide(details: Pick<OnBeforeRequestListenerDetails, 'url' | 'resourceType' | 'webContentsId'> & { referrer?: string }): boolean {
     const wcId = details.webContentsId;
     if (details.resourceType === 'mainFrame') {
       // A new page: its count starts again.
@@ -143,7 +151,12 @@ export class ShieldManager {
     }
     if (networkOfHost(target.hostname) !== 'internet') return false;
     const contents = allWebContents.fromId(wcId);
-    const pageUrl = contents && !contents.isDestroyed() ? contents.getURL() : '';
+    let pageUrl = contents && !contents.isDestroyed() ? contents.getURL() : '';
+    // A new page can ask for its first files before the tab reports the page's address; it still
+    // gives the earlier page's, or none, and those requests would get through. Such a request
+    // names the page it comes from as its referrer, which is compared with the page being opened.
+    const opening = this.tabs.get(wcId)?.url;
+    if (opening && opening !== pageUrl && details.referrer && originOf(details.referrer) === originOf(opening)) pageUrl = opening;
     let pageHost: string;
     try {
       const page = new URL(pageUrl);
