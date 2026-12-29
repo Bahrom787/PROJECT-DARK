@@ -8,7 +8,7 @@ const doc = readFileSync('docs/SHORTCUTS.ru.md', 'utf8');
 const rows = new Map(
   doc
     .split('## Клавиши внутри окон')[0]!
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => line.split(' | '))
     .filter((cells) => cells.length === 3)
     .map(([title, windows, mac]) => [title!.replace(/^\| /, ''), [windows, mac!.replace(/ \|$/, '')]] as const),
