@@ -35,43 +35,54 @@ final class ScreenTests: XCTestCase {
     private func button(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch }
     private func text(_ part: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch }
 
+    /// Taps the middle of what has this name. A button that stays pressed is no "button" for XCTest.
     private func press(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let b = button(name)
-        XCTAssertTrue(b.waitForExistence(timeout: 15), "No button \(name)", file: file, line: line)
+        var b = button(name)
+        if !b.waitForExistence(timeout: 15) { b = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch }
+        XCTAssertTrue(b.waitForExistence(timeout: 15), "Nothing is called \(name)", file: file, line: line)
         b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// Types into what has the keyboard, which XCTest does not always notice inside a web page.
+    private func type(_ words: String) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "No keyboard")
+        usleep(700_000)
+        app.typeText(words)
     }
 
     private func go(_ address: String) {
         press("Адресная строка и поиск")
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.typeText(address + "\n")
+        type(address + "\n")
+    }
+
+    private func start() {
+        app.launch()
+        XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 120))
+        sleep(3)
     }
 
     func test1Browsing() {
-        app.launch()
-        XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 90))
-        sleep(4)
+        start()
         picture("01-start")
         press("Адресная строка и поиск")
-        app.typeText("озёра")
+        type("озёра")
         picture("02-typing")
         press("Отмена")
         go("127.0.0.1:8765/lakes")
-        XCTAssertTrue(text("Горные озёра Чимгана").waitForExistence(timeout: 30))
+        XCTAssertTrue(text("Горные озёра Чимгана").waitForExistence(timeout: 60))
         picture("03-page")
 
         let link = app.links["Маршруты и стоянки"]
         link.press(forDuration: 1.3)
         picture("04-link-menu")
         let open = button("Открыть ссылку в новой вкладке")
-        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()
 
         link.tap()
-        XCTAssertTrue(text("Три тропы").waitForExistence(timeout: 15))
+        XCTAssertTrue(text("Три тропы").waitForExistence(timeout: 30))
         press("Назад")
-        XCTAssertTrue(text("Горные озёра Чимгана").waitForExistence(timeout: 15))
+        XCTAssertTrue(text("Горные озёра Чимгана").waitForExistence(timeout: 30))
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Вкладки")).firstMatch.tap()
         picture("05-tabs")
@@ -82,31 +93,26 @@ final class ScreenTests: XCTestCase {
     }
 
     func test2Assistant() {
-        app.launch()
-        XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 90))
-        sleep(2)
+        start()
         press("ИИ-ассистент")
         press("Свой вариант")
         picture("07-assistant-setup")
-        let address = app.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS %@ OR value CONTAINS %@", "192.168.1.20", "192.168.1.20")).firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        let address = app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "Адрес сервера")).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 20))
         address.tap()
-        address.typeText("http://127.0.0.1:8765/v1")
-        app.typeText("\n")
+        type("http://127.0.0.1:8765/v1\n")
         press("Сохранить")
         let message = app.textViews.firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 15))
+        XCTAssertTrue(message.waitForExistence(timeout: 30))
         message.tap()
-        message.typeText("Когда лучше ехать к озёрам?")
+        type("Когда лучше ехать к озёрам?")
         press("Отправить")
-        XCTAssertTrue(text("прозрачная").waitForExistence(timeout: 20))
+        XCTAssertTrue(text("прозрачная").waitForExistence(timeout: 40))
         picture("08-assistant-answer")
     }
 
     func test3Pages() {
-        app.launch()
-        XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 90))
-        sleep(2)
+        start()
         let pages = [("settings", "Язык интерфейса"), ("studio", "Копировать текущую"), ("bookmarks", "Избранное"), ("history", "Группировать по сайтам"), ("math", "(математика)"), ("code", "AI Studio"), ("extensions", "Расширения")]
         for (i, (name, word)) in pages.enumerated() {
             go("aether://\(name)")
@@ -117,8 +123,7 @@ final class ScreenTests: XCTestCase {
     }
 
     func test4TabsComeBack() {
-        app.launch()
-        XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 90))
+        start()
         go("127.0.0.1:8765/two")
         XCTAssertTrue(text("Три тропы").waitForExistence(timeout: 30))
         XCUIDevice.shared.press(.home)

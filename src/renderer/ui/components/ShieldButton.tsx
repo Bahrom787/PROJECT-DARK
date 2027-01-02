@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import type { ShieldStatus, ShieldTabInfo, TabState } from '@shared/types';
 import { formatDate } from '@shared/i18n/format';
 import { msg } from '@shared/i18n';
-import { call } from '@common/api';
+import { call, isPhone } from '@common/api';
 import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { useOverlay } from '../hooks';
@@ -75,7 +75,8 @@ export function ShieldButton({ tab }: { tab: TabState }) {
     <div ref={root} className="relative flex items-center" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <button
         className="relative flex items-center gap-1 text-[11px] text-muted px-1 h-6 rounded hover:bg-[var(--ae-raised)]"
-        aria-label={enabled ? tp(count, 'Aether Shield: {n} request blocked', 'Aether Shield: {n} requests blocked') : t('Aether Shield is off')}
+        // WebKit blocks by itself on an iPhone and never says how much.
+        aria-label={!enabled ? t('Aether Shield is off') : isPhone ? t('Aether Shield') : tp(count, 'Aether Shield: {n} request blocked', 'Aether Shield: {n} requests blocked')}
         title={t('Aether Shield')}
         aria-expanded={open}
         data-testid="shield-button"

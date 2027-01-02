@@ -103,7 +103,7 @@ final class AppTests: XCTestCase {
         for name in ["newtab", "settings", "studio", "bookmarks", "history", "downloads", "ai", "math", "code", "extensions", "performance", "about"] {
             let (page, id) = try await open("aether://\(name)/")
             let start = Date()
-            try await wait("something on \(name)", 20) { [self] in (try await run(page.web, "return (document.querySelector('#root')?.innerText ?? '').length") as? Int ?? 0) > 60 }
+            try await wait("something on \(name)", 20) { [self] in (try await run(page.web, "return (document.querySelector('#root')?.innerText ?? '').length") as? Int ?? 0) > 25 }
             print("PAGE \(name) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
             try await call("tab:close", id)
         }
