@@ -1,0 +1,6 @@
+"NSCameraUsageDescription" = "Siz ruxsat bergan saytlar kameradan foydalana oladi, siz esa yordamchi uchun surat olishingiz mumkin.";
+"NSMicrophoneUsageDescription" = "Siz ruxsat bergan saytlar mikrofondan foydalana oladi.";
+"NSLocationWhenInUseUsageDescription" = "Siz ruxsat bergan saytlar qayerdaligingizni ko‘ra oladi.";
+"NSPhotoLibraryAddUsageDescription" = "Siz tanlagan rasmlarni Suratlar ilovasiga saqlaydi.";
+"NSLocalNetworkUsageDescription" = "Sozlasangiz, kompyuteringizdagi SI serveriga ulanadi.";
+"NSFaceIDUsageDescription" = "Saytlar shu orqali bu siz ekaningizni tasdiqlashi mumkin.";

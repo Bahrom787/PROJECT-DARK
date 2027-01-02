@@ -1,0 +1,81 @@
+name: iPhone app
+
+on:
+  push:
+    branches: ['feature/ios**']
+    paths: ['ios/**', 'src/shared/**', 'src/main/**', 'src/renderer/**', 'package-lock.json', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'src/shared/**', 'src/main/**', 'src/renderer/**', 'package-lock.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, tests on the simulator, app file
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # Only Vite and what goes into the pages; nothing of Electron is downloaded or run here.
+      - run: npm ci --ignore-scripts
+      - name: Logic and pages
+        run: node ios/build.mjs
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/Aether.xcodeproj -scheme Aether \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/DerivedData \
+            ONLY_ACTIVE_ARCH=NO ARCHS=arm64 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD|failed" | sort -u | head -150
+      - name: Tests on the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          all=[(k,d) for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for d in v if d['name'].startswith('iPhone')]
+          def version(k): return [int(x) for x in k.split('iOS-')[1].split('-')]
+          newest=max(version(k) for k,_ in all)
+          same=[d for k,d in all if version(k)==newest]
+          pick=next((d for d in same if d['name'].endswith('Pro')), same[0])
+          print(pick['name'], newest, file=sys.stderr); print(pick['udid'])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          set -o pipefail
+          xcodebuild test-without-building -project ios/Aether.xcodeproj -scheme Aether \
+            -destination "id=$id" -derivedDataPath ios/DerivedData -resultBundlePath ios/DerivedData/result.xcresult 2>&1 | tee test.log | grep -E "Test (Case|Suite)|error:|\[aether|TEST|failed" | head -200
+      - name: Pictures of the screens
+        if: always()
+        run: |
+          mkdir -p pictures
+          xcrun xcresulttool export attachments --path ios/DerivedData/result.xcresult --output-path pictures || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-and-logs
+          path: |
+            pictures
+            build.log
+            test.log
+          retention-days: 14
+      # Not signed: the tool that puts it on an iPhone signs it with the owner's own Apple Account.
+      - name: App file for an iPhone
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/Aether.xcodeproj -scheme Aether -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ios/DerivedData-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= 2>&1 | tee device.log | grep -E "error:|BUILD" | sort -u
+          mkdir -p Payload && cp -R ios/DerivedData-device/Build/Products/Release-iphoneos/Aether.app Payload/
+          zip -qry Aether.ipa Payload && ls -l Aether.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aether-iPhone
+          path: Aether.ipa
+          retention-days: 30

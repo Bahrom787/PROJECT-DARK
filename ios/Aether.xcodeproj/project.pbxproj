@@ -1,0 +1,404 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		AE0000000000000000000024 = {isa = PBXBuildFile; fileRef = AE0000000000000000000023; };
+		AE0000000000000000000023 /* build */ = {isa = PBXFileReference; lastKnownFileType = folder; path = build; sourceTree = "<group>"; };
+		AE0000000000000000000007 /* Aether.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aether.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE0000000000000000000008 /* AetherTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AetherTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE0000000000000000000009 /* AetherUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AetherUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE0000000000000000000029 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/Info.plist; sourceTree = "<group>"; };
+		AE000000000000000000000A /* Aether */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Aether;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000B /* AetherTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AetherTests;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000C /* AetherUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AetherUITests;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				AE000000000000000000000A,
+				AE000000000000000000000B,
+				AE000000000000000000000C,
+				AE0000000000000000000029,
+				AE0000000000000000000023,
+				AE0000000000000000000003,
+			);
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AE0000000000000000000007,
+				AE0000000000000000000008,
+				AE0000000000000000000009,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000004 /* Aether */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE0000000000000000000018;
+			buildPhases = (
+				AE000000000000000000000E,
+				AE000000000000000000000F,
+				AE0000000000000000000010,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AE000000000000000000000A,
+			);
+			name = Aether;
+			packageProductDependencies = (
+			);
+			productName = Aether;
+			productReference = AE0000000000000000000007;
+			productType = "com.apple.product-type.application";
+		};
+		AE0000000000000000000005 /* AetherTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE0000000000000000000019;
+			buildPhases = (
+				AE0000000000000000000011,
+				AE0000000000000000000012,
+				AE0000000000000000000013,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AE0000000000000000000027,
+			);
+			fileSystemSynchronizedGroups = (
+				AE000000000000000000000B,
+			);
+			name = AetherTests;
+			packageProductDependencies = (
+			);
+			productName = AetherTests;
+			productReference = AE0000000000000000000008;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		AE0000000000000000000006 /* AetherUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE000000000000000000001A;
+			buildPhases = (
+				AE0000000000000000000014,
+				AE0000000000000000000015,
+				AE0000000000000000000016,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AE0000000000000000000028,
+			);
+			fileSystemSynchronizedGroups = (
+				AE000000000000000000000C,
+			);
+			name = AetherUITests;
+			packageProductDependencies = (
+			);
+			productName = AetherUITests;
+			productReference = AE0000000000000000000009;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AE0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					AE0000000000000000000005 = {
+						TestTargetID = AE0000000000000000000004;
+					};
+					AE0000000000000000000006 = {
+						TestTargetID = AE0000000000000000000004;
+					};
+				};
+			};
+			buildConfigurationList = AE0000000000000000000017;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ru,
+				uz,
+				Base,
+			);
+			mainGroup = AE0000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AE0000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AE0000000000000000000004,
+				AE0000000000000000000005,
+				AE0000000000000000000006,
+			);
+		};
+		AE000000000000000000000E = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000011 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000014 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE000000000000000000000F = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000012 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000015 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000013 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000016 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000010 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE0000000000000000000024,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000027 = {
+			isa = PBXTargetDependency;
+			target = AE0000000000000000000004;
+			targetProxy = AE0000000000000000000025;
+		};
+		AE0000000000000000000028 = {
+			isa = PBXTargetDependency;
+			target = AE0000000000000000000004;
+			targetProxy = AE0000000000000000000026;
+		};
+		AE0000000000000000000025 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AE0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = AE0000000000000000000004;
+			remoteInfo = Aether;
+		};
+		AE0000000000000000000026 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AE0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = AE0000000000000000000004;
+			remoteInfo = Aether;
+		};
+		AE000000000000000000001B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 2.4.0;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AE000000000000000000001C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 2.4.0;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AE000000000000000000001D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser;
+				PRODUCT_NAME = Aether;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		AE000000000000000000001E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser;
+				PRODUCT_NAME = Aether;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
+		AE000000000000000000001F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/Aether";
+			};
+			name = Debug;
+		};
+		AE0000000000000000000020 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/Aether";
+			};
+			name = Release;
+		};
+		AE0000000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Aether;
+			};
+			name = Debug;
+		};
+		AE0000000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.aether.browser.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Aether;
+			};
+			name = Release;
+		};
+		AE0000000000000000000017 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE000000000000000000001B,
+				AE000000000000000000001C,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE0000000000000000000018 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE000000000000000000001D,
+				AE000000000000000000001E,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE0000000000000000000019 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE000000000000000000001F,
+				AE0000000000000000000020,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE000000000000000000001A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE0000000000000000000021,
+				AE0000000000000000000022,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = AE0000000000000000000001 /* Project object */;
+}

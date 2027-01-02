@@ -1,0 +1,6 @@
+"NSCameraUsageDescription" = "Сайты, которым вы разрешите, смогут включать камеру, а вы сможете снять фото для помощника.";
+"NSMicrophoneUsageDescription" = "Сайты, которым вы разрешите, смогут включать микрофон.";
+"NSLocationWhenInUseUsageDescription" = "Сайты, которым вы разрешите, увидят, где вы находитесь.";
+"NSPhotoLibraryAddUsageDescription" = "Сохраняет в «Фото» картинки, которые вы выберете.";
+"NSLocalNetworkUsageDescription" = "Подключается к серверу ИИ на вашем компьютере, если вы его настроите.";
+"NSFaceIDUsageDescription" = "Сайты могут так подтвердить, что это вы.";
