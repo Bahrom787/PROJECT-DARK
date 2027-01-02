@@ -68,6 +68,8 @@ host.on<{ view: number; call: string; channel: string; args: string; url: string
     host.post('console.watch');
   }
   if (!sender || !handler) return reply({ error: `No handler registered for '${channel}'` });
+  // The interface is one page; anything else in its view has no business here.
+  if (sender.getType() === 'window' && !url.startsWith('aether://')) return reply({ error: 'Not a page of Aether' });
   sender.mainFrame.url = mainFrame ? url : sender.mainFrame.url;
   void (async () => {
     try {

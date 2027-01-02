@@ -137,7 +137,7 @@ export class FakeIphone {
     return [...this.pages.values()].filter((p) => p.kind === 'tab' && !p.closed);
   }
   /** A call as the bridge makes it. `from` is the page, the interface when left out. */
-  invoke<T>(channel: string, args: unknown[] = [], from = this.ui, url = from.url, mainFrame = true): Promise<T> {
+  invoke<T>(channel: string, args: unknown[] = [], from = this.ui, url = from.url || 'aether://ui/', mainFrame = true): Promise<T> {
     const call = String(this.nextCall++);
     return new Promise<T>((resolve, reject) => {
       this.calls.set(call, { resolve: resolve as (v: unknown) => void, reject });
@@ -321,6 +321,8 @@ export class FakeIphone {
         return { restored: false };
       }
       case 'view.eval': {
+        // Swift runs it as the value of an expression, so that is what it has to be.
+        new vm.Script(`(async () => { return await (\n${String(a['code'])}\n); })`);
         const found = this.scripts.find(([match]) => match.test(String(a['code'])));
         return found ? JSON.stringify(found[1]) : null;
       }
@@ -343,7 +345,7 @@ export class FakeIphone {
       case 'picture.take':
         return { data: Buffer.from('shared screenshot').toString('base64') };
       case 'ocr.read':
-        return [{ text: 'Hello', x: 0, y: 0, width: 1, height: 0.1 }];
+        return [{ text: 'Hello', words: [{ text: 'Hello', box: { x: 0, y: 0, width: 1, height: 0.1 } }] }];
       case 'pdf.text':
         return { text: 'PDF text', pages: 1 };
       default:
