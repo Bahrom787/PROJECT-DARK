@@ -34,7 +34,7 @@ export const UZ_PHONE: Dictionary = {
   'AI Tab Organizer': 'SI varaqlar tartibchisi',
   'Protection on this site': 'Bu saytdagi himoya',
   'To ask about what is on the screen in any app: in the Shortcuts app put “Take Screenshot” and “Ask Aether about a picture” together, then choose this shortcut for a double tap on the back (Settings → Accessibility → Touch → Back Tap) or for the Action button. You can also share a screenshot and pick Aether.':
-    'Istalgan ilovada ekrandagi narsa haqida soʻrash uchun: Shortcuts ilovasida “Take Screenshot” va “Ask Aether about a picture” amallarini birlashtiring, soʻng bu buyruqni orqa panelga ikki marta tegishga (Settings → Accessibility → Touch → Back Tap) yoki amal tugmasiga biriktiring. Skrinshotni ulashib, Aetherʼni tanlash ham mumkin.',
+    'Istalgan ilovada ekrandagi narsa haqida soʻrash uchun: Shortcuts ilovasida Skrinshot olish va “Aetherʼdan rasm haqida soʻrash” amallarini birlashtiring, soʻng bu buyruqni orqa panelga ikki marta tegishga (Settings → Accessibility → Touch → Back Tap) yoki amal tugmasiga biriktiring. Skrinshotni ulashib, Aetherʼni tanlash ham mumkin.',
 
   // ---------- instead of the desktop's words ----------
   'On iPhone every browser shows pages with WebKit, the engine of iOS, and so does Aether. It updates with iOS.': 'iPhoneʼda barcha brauzerlar sahifalarni iOS dvigateli WebKit orqali koʻrsatadi, Aether ham shunday. U iOS bilan birga yangilanadi.',
