@@ -69,7 +69,12 @@ final class AppTests: XCTestCase {
         // A page cannot open Aether's own pages, nor ask its logic.
         _ = try await run(page.web, "location.href = 'aether://settings/'; return 1")
         try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertEqual(page.web.url?.path, "/two")
+        // The page stays, and so does its address: for WebKit and in the address bar.
+        try await wait("the address of the page") { [self] in
+            let tabs = (try await call("state:get") as? Args)?["tabs"] as? [Args]
+            let tab = tabs?.first { $0.string("id") == id }
+            return page.web.url?.path == "/two" && tab?.string("url").hasSuffix("/two") == true && tab?.bool("loading") == false && (tab?["error"] is NSNull || tab?["error"] == nil)
+        }
         let bridge = try await run(page.web, "return typeof window.aether + typeof window.webkit?.messageHandlers?.aether")
         XCTAssertEqual(bridge as? String, "undefinedundefined")
         try await call("tab:close", id)
@@ -183,7 +188,12 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "The contents of a file")
         let list = try await call("downloads:list") as? [Args]
         XCTAssertEqual(list?.first?.string("status"), "completed")
-        XCTAssertEqual(page.web.url?.path, "/two")
+        // The page stays, and so does its address: for WebKit and in the address bar.
+        try await wait("the address of the page") { [self] in
+            let tabs = (try await call("state:get") as? Args)?["tabs"] as? [Args]
+            let tab = tabs?.first { $0.string("id") == id }
+            return page.web.url?.path == "/two" && tab?.string("url").hasSuffix("/two") == true && tab?.bool("loading") == false && (tab?["error"] is NSNull || tab?["error"] == nil)
+        }
         try await call("tab:close", id)
     }
 

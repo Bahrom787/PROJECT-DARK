@@ -117,6 +117,8 @@ if (want('08')) {
     await wait(400);
   }
 }
+await call('bookmarks:add', { parentId: null, title: 'Поездки', url: null, type: 'folder' });
+for (const [title, url] of [['Горные озёра Чимгана и тропы вокруг них', `${origin}/site/lakes`], ['Погода', `${origin}/site/weather`]]) await call('bookmarks:add', { parentId: (await call('bookmarks:list')).find((b) => b.title !== 'Поездки' && b.type === 'folder').id, title, url, type: 'bookmark' });
 const pages = ['newtab', 'settings', 'studio', 'history', 'bookmarks', 'downloads', 'about', 'performance', 'extensions', 'ai', 'math', 'code'];
 for (const [i, page] of pages.entries()) {
   const name = `${20 + i}-${page}`;

@@ -2,3 +2,4 @@
 import '../texts/use';
 import './enter';
 import './pages.css';
+import './touch.css';
