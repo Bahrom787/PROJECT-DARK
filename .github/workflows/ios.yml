@@ -22,6 +22,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      # All mistakes of the Swift code at once, before anything slow.
+      - name: Typecheck the Swift code
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -D DEBUG -module-name Aether \
+            -target arm64-apple-ios17.0-simulator $(find ios/Aether -name '*.swift')
       - uses: actions/setup-node@v5
         with:
           node-version: 22

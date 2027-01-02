@@ -1,3 +1,4 @@
+import AVFAudio
 import UIKit
 
 @main
@@ -6,6 +7,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         Self.clearTemporaryFiles()
+        // Sound of a page goes on when the screen is locked, also with the silent switch on.
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
         Browser.shared.start()
         return true
     }

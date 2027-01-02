@@ -4,7 +4,7 @@ import JavaScriptCore
 /// An error the logic gets with the code it would have had from Node or Chromium.
 struct HostError: Error {
     let message: String
-    var code: String?
+    let code: String?
 
     init(_ message: String, code: String? = nil) {
         self.message = message
@@ -13,23 +13,15 @@ struct HostError: Error {
 
     /// Node's codes for the file errors the logic looks at.
     init(_ error: Error) {
+        if let host = error as? HostError {
+            self = host
+            return
+        }
         let e = error as NSError
         message = e.localizedDescription
-        if e.domain == NSCocoaErrorDomain {
-            switch e.code {
-            case NSFileNoSuchFileError, NSFileReadNoSuchFileError: code = "ENOENT"
-            case NSFileWriteFileExistsError: code = "EEXIST"
-            case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: code = "EACCES"
-            case NSFileWriteOutOfSpaceError: code = "ENOSPC"
-            default: break
-            }
-        } else if let host = error as? HostError {
-            message = host.message
-            code = host.code
-        }
+        let codes = [NSFileNoSuchFileError: "ENOENT", NSFileReadNoSuchFileError: "ENOENT", NSFileWriteFileExistsError: "EEXIST", NSFileReadNoPermissionError: "EACCES", NSFileWriteNoPermissionError: "EACCES", NSFileWriteOutOfSpaceError: "ENOSPC"]
+        code = e.domain == NSCocoaErrorDomain ? codes[e.code] : nil
     }
-
-    private init(text: String) { message = text }
 }
 
 typealias Args = [String: Any]
@@ -78,7 +70,8 @@ private final class CoreThread: Thread {
 
 /// Runs Aether's logic (ios/core, built into core.js) in JavaScriptCore and connects it with the
 /// system. Everything that touches the JavaScript context happens on one thread.
-final class CoreRuntime {
+/// Everything in it that changes belongs to its own thread, so it may be used from any other.
+final class CoreRuntime: @unchecked Sendable {
     typealias Completion = (Result<Any?, Error>) -> Void
 
     static let shared = CoreRuntime()
@@ -211,7 +204,7 @@ final class CoreRuntime {
     }
 
     private func failure(_ error: Error) -> Args {
-        let e = error as? HostError ?? HostError(error)
+        let e = HostError(error)
         var answer: Args = ["error": e.message]
         if let code = e.code { answer["code"] = code }
         return answer

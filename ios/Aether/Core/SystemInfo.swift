@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// What the logic asks about the iPhone itself.
 @MainActor
