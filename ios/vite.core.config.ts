@@ -5,7 +5,8 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
-const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+/** With the slashes Vite names files with, on Windows too. */
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url)).replaceAll('\\', '/');
 
 /** Files of the desktop app that iOS does in its own way. */
 const REPLACED = new Map([
