@@ -17,6 +17,12 @@ final class ScreenTests: XCTestCase {
         }
     }
 
+    override func tearDown() {
+        guard let run = testRun, run.totalFailureCount > 0, app.state == .runningForeground else { return }
+        picture("failed-\(name.filter { $0.isLetter || $0.isNumber })")
+        print("SCREEN\n" + app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.prefix(120).joined(separator: "\n") + "\nSCREEN-END")
+    }
+
     private func picture(_ name: String) {
         // Sheets slide for a moment.
         usleep(900_000)

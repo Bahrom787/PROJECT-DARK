@@ -65,6 +65,11 @@ jobs:
           xcodebuild test-without-building -project ios/Aether.xcodeproj -scheme Aether \
             -destination "id=$IPHONE" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
             -derivedDataPath ios/DerivedData -resultBundlePath ios/DerivedData/result.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test (Case|Suite)|error:|\[aether|TEST|failed"
+      - name: What the screen held when a test failed
+        if: failure()
+        run: |
+          sed -n '/^SCREEN$/,/^SCREEN-END$/p' test.log | cut -c1-220
+          echo; tail -40 test.log
       - name: Pictures of the screens
         if: always()
         run: |
