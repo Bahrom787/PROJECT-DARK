@@ -16,12 +16,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build, tests on the simulator, app file
+  tests:
+    name: Tests on the simulator
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      # The first start of a simulator takes minutes, so it goes on while the app is built.
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          all=[(k,d) for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for d in v if d['name'].startswith('iPhone')]
+          def version(k): return [int(x) for x in k.split('iOS-')[1].split('-')]
+          newest=max(version(k) for k,_ in all)
+          same=[d for k,d in all if version(k)==newest]
+          pick=next((d for d in same if d['name'].endswith('Pro')), same[0])
+          print(pick['name'], newest, file=sys.stderr); print(pick['udid'])")
+          echo "IPHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
       # All mistakes of the Swift code at once, before anything slow.
       - name: Typecheck the Swift code
         run: |
@@ -44,24 +57,20 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/DerivedData \
             ONLY_ACTIVE_ARCH=NO ARCHS=arm64 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|\.swift:[0-9]+:[0-9]+: (error|warning)|BUILD|failed" | sort -u | head -150
       - name: Tests on the simulator
+        timeout-minutes: 20
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          all=[(k,d) for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for d in v if d['name'].startswith('iPhone')]
-          def version(k): return [int(x) for x in k.split('iOS-')[1].split('-')]
-          newest=max(version(k) for k,_ in all)
-          same=[d for k,d in all if version(k)==newest]
-          pick=next((d for d in same if d['name'].endswith('Pro')), same[0])
-          print(pick['name'], newest, file=sys.stderr); print(pick['udid'])")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl bootstatus "$IPHONE" | tail -1
+          date
           set -o pipefail
           xcodebuild test-without-building -project ios/Aether.xcodeproj -scheme Aether \
-            -destination "id=$id" -derivedDataPath ios/DerivedData -resultBundlePath ios/DerivedData/result.xcresult 2>&1 | tee test.log | grep -E "Test (Case|Suite)|error:|\[aether|TEST|failed" | head -200
+            -destination "id=$IPHONE" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+            -derivedDataPath ios/DerivedData -resultBundlePath ios/DerivedData/result.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test (Case|Suite)|error:|\[aether|TEST|failed"
       - name: Pictures of the screens
         if: always()
         run: |
           mkdir -p pictures
-          xcrun xcresulttool export attachments --path ios/DerivedData/result.xcresult --output-path pictures || true
+          xcrun xcresulttool export attachments --path ios/DerivedData/result.xcresult --output-path pictures
+          bash ios/dev/log-pictures.sh pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,6 +80,19 @@ jobs:
             build.log
             test.log
           retention-days: 14
+
+  app-file:
+    name: App file for an iPhone
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node ios/build.mjs
       # Not signed: the tool that puts it on an iPhone signs it with the owner's own Apple Account.
       - name: App file for an iPhone
         run: |
