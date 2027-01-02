@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
-const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url)).replaceAll('\\', '/');
 
 /** As on the desktop (electron.vite.config.ts): Aether's pages run only Aether's own scripts. */
 function contentSecurityPolicy(): Plugin {
