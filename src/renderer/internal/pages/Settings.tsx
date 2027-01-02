@@ -42,10 +42,10 @@ import { BUILT_IN_THEMES, themeLabel, themeAppearance } from '@shared/themes';
 import type { PermissionDecision, PermissionRecord, TabSet, Workspace } from '@shared/types';
 import { allModes } from '@shared/ai-modes';
 import { SEARCH_ENGINES } from '@shared/url';
-import { call, on, platform } from '@common/api';
+import { call, isPhone, on, platform } from '@common/api';
 import { WORKSPACE_ICONS, NamedIcon } from '@common/Icon';
 import { useCore } from '@common/store';
-import { ColorInput, Field, Section, Select, Slider, Toggle } from '@common/ui';
+import { ColorInput, DesktopOnly, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { LOCALES, LOCALE_NAMES, msg, type LanguageSetting } from '@shared/i18n';
 import { useLocale, useT } from '@common/i18n';
 import { PageHeader, errorText } from '../Shell';
@@ -141,22 +141,26 @@ function General() {
         </div>
       </Section>
       <Section title={t('Layout')}>
-        <Field label={t('Show sidebar')}>
-          <Toggle checked={settings.layout.sidebarVisible} onChange={(v) => void update({ layout: { sidebarVisible: v } })} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Show sidebar')}>
+            <Toggle checked={settings.layout.sidebarVisible} onChange={(v) => void update({ layout: { sidebarVisible: v } })} />
+          </Field>
+        </DesktopOnly>
         <Field label={t('Show bookmarks bar')}>
           <Toggle checked={settings.layout.bookmarksBarVisible} onChange={(v) => void update({ layout: { bookmarksBarVisible: v } })} />
         </Field>
-        <Field label={t('Sidebar side')}>
-          <Select
-            value={settings.layout.sidebarSide}
-            options={[
-              { value: 'left', label: t('Left') },
-              { value: 'right', label: t('Right') },
-            ]}
-            onChange={(v) => void update({ layout: { sidebarSide: v } })}
-          />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Sidebar side')}>
+            <Select
+              value={settings.layout.sidebarSide}
+              options={[
+                { value: 'left', label: t('Left') },
+                { value: 'right', label: t('Right') },
+              ]}
+              onChange={(v) => void update({ layout: { sidebarSide: v } })}
+            />
+          </Field>
+        </DesktopOnly>
       </Section>
       <Section title={t('More')}>
         <div className="flex flex-wrap gap-2 py-2">
@@ -275,33 +279,43 @@ function Modes() {
             >
               <div className="text-sm font-medium flex items-center">
                 {t(m.title)}
-                <span className="ml-auto ae-kbd">{formatAccelerator(keys[`mode.${m.id}` as CommandId], platform)}</span>
+                {isPhone ? null : <span className="ml-auto ae-kbd">{formatAccelerator(keys[`mode.${m.id}` as CommandId], platform)}</span>}
               </div>
               <div className="text-xs text-muted mt-1">{t(m.description)}</div>
             </button>
           ))}
         </div>
-        <Field label={t('Exit fullscreen and restore the interface')} hint={t('Always works, in every mode.')}>
-          <span className="ae-kbd">{formatAccelerator(keys['fullscreen.exit'], platform)}</span>
-        </Field>
-        <Field label={t('Reveal hidden panels')}>
-          <span className="ae-kbd">{formatAccelerator(keys['ui.reveal'], platform)}</span>
-        </Field>
-        <Field label={t('Toggle window fullscreen')}>
-          <span className="ae-kbd">{formatAccelerator(keys['fullscreen.window'], platform)}</span>
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Exit fullscreen and restore the interface')} hint={t('Always works, in every mode.')}>
+            <span className="ae-kbd">{formatAccelerator(keys['fullscreen.exit'], platform)}</span>
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Reveal hidden panels')}>
+            <span className="ae-kbd">{formatAccelerator(keys['ui.reveal'], platform)}</span>
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Toggle window fullscreen')}>
+            <span className="ae-kbd">{formatAccelerator(keys['fullscreen.window'], platform)}</span>
+          </Field>
+        </DesktopOnly>
       </Section>
       <Section title={t('Behaviour')}>
-        <Field label={t('Reveal delay')} hint={t('How long the pointer rests at the screen edge before panels appear in Immersive mode.')}>
-          <div className="w-56">
-            <Slider value={fs.revealDelay} min={0} max={1500} step={50} onChange={(v) => void update({ fullscreen: { revealDelay: v } })} format={(v) => t('{value} ms', { value: v })} />
-          </div>
-        </Field>
-        <Field label={t('Edge sensitivity')}>
-          <div className="w-56">
-            <Slider value={fs.sensitivity} min={1} max={40} onChange={(v) => void update({ fullscreen: { sensitivity: v } })} format={(v) => `${v} px`} />
-          </div>
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Reveal delay')} hint={t('How long the pointer rests at the screen edge before panels appear in Immersive mode.')}>
+            <div className="w-56">
+              <Slider value={fs.revealDelay} min={0} max={1500} step={50} onChange={(v) => void update({ fullscreen: { revealDelay: v } })} format={(v) => t('{value} ms', { value: v })} />
+            </div>
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Edge sensitivity')}>
+            <div className="w-56">
+              <Slider value={fs.sensitivity} min={1} max={40} onChange={(v) => void update({ fullscreen: { sensitivity: v } })} format={(v) => `${v} px`} />
+            </div>
+          </Field>
+        </DesktopOnly>
         <Field label={t('Panel opacity')}>
           <div className="w-56">
             <Slider value={fs.panelOpacity} min={0.3} max={1} step={0.05} onChange={(v) => void update({ fullscreen: { panelOpacity: v } })} format={(v) => `${Math.round(v * 100)}%`} />
@@ -322,9 +336,11 @@ function Modes() {
         <Field label={t('Remember the mode for each site')}>
           <Toggle checked={fs.rememberPerSite} onChange={(v) => void update({ fullscreen: { rememberPerSite: v } })} />
         </Field>
-        <Field label={t('Restore the standard interface after leaving window fullscreen')}>
-          <Toggle checked={fs.restoreOnExit} onChange={(v) => void update({ fullscreen: { restoreOnExit: v } })} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Restore the standard interface after leaving window fullscreen')}>
+            <Toggle checked={fs.restoreOnExit} onChange={(v) => void update({ fullscreen: { restoreOnExit: v } })} />
+          </Field>
+        </DesktopOnly>
         <Field label={t('Show a reminder of how to exit')}>
           <Toggle checked={fs.showExitHint} onChange={(v) => void update({ fullscreen: { showExitHint: v } })} />
         </Field>
@@ -995,7 +1011,7 @@ function Shortcuts() {
   const categories = [...new Set(COMMANDS.map((c) => c.category))];
   return (
     <>
-    <MouseActions />
+    {isPhone ? null : <MouseActions />}
     <Section
       title={t('Keyboard shortcuts')}
       description={t('Click a shortcut and press the new keys. Esc cancels. Aether warns when keys are also used by another command or usually by the system.')}
@@ -1386,6 +1402,7 @@ export default function Settings() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className="ae-input !pl-9" placeholder={t('Find a section')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
+        <div className={isPhone ? 'phone-sections' : 'contents'}>
         {visible.map((s) => (
           <button
             key={s.id}
@@ -1401,6 +1418,7 @@ export default function Settings() {
         <a className="ae-btn subtle !justify-start" href="aether://studio/">
           <Palette /> Aether Studio
         </a>
+        </div>
       </nav>
       <div className="min-w-0">
         <View />

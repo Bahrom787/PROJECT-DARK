@@ -1,1 +1,83 @@
-/* Aether's own pages (made for a wide window) on a phone. */
+/*
+ * The desktop's aether:// pages on a phone. They were made for a wide window; here their columns
+ * go one below the other and their headers wrap. Only looks: what the pages do is the same.
+ */
+html,
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+/* Smaller text in a field makes WebKit zoom the page in. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+select,
+textarea { font-size: 16px !important; }
+input.bg-transparent { outline: none !important; box-shadow: none !important; }
+
+/* ---------- what every page has ---------- */
+#root .px-8, #root .px-6 { padding-inline: 16px; }
+#root .py-10, #root .py-12 { padding-block: 20px 40px; }
+#root .p-5 { padding: 16px; }
+#root .p-8 { padding: 16px; }
+#root header:has(h1.text-2xl) { flex-wrap: wrap; row-gap: 12px; margin-bottom: 18px; }
+#root header:has(h1.text-2xl) > div:has(h1) { flex: 1 1 60%; }
+#root header:has(h1.text-2xl) > div:not(:has(h1)) { flex: 1 1 100%; flex-wrap: wrap; }
+#root header:has(h1.text-2xl) > input,
+#root header:has(h1.text-2xl) > label,
+#root header .ae-input { flex: 1 1 100%; width: 100% !important; }
+#root .ae-btn { min-height: 36px; }
+#root .ae-icon-btn { min-width: 36px; min-height: 36px; }
+#root .ae-input { min-height: 40px; max-width: 100%; }
+/* A section's title with its buttons, and a setting with its control. */
+#root .ae-card > .flex.items-start.justify-between { flex-wrap: wrap; }
+#root .ae-card > .flex.items-start.justify-between > div:first-child { flex: 1 1 100%; }
+#root .ae-card > .flex.items-start.justify-between > div:not(:first-child) { flex-wrap: wrap; }
+#root .ae-card > .flex.items-center.justify-between { flex-wrap: wrap; row-gap: 10px; }
+#root .ae-card .w-60, #root .ae-card .w-56 { width: 100%; }
+#root table { display: block; overflow-x: auto; }
+#root pre { max-width: 100%; }
+
+#root .ae-card > .flex.items-center.justify-between > div:last-child:not(:first-child) { min-width: 0; flex-wrap: wrap; justify-content: flex-start; flex: 0 1 auto; max-width: 100%; }
+#root .ae-card > .flex.items-center.justify-between > div:first-child { flex: 1 1 200px; }
+#root [data-testid='studio-history'] { flex-wrap: wrap; }
+#root .ae-card .flex.gap-2:not(.phone-sections), #root .ae-card .flex.items-center.gap-2 { flex-wrap: wrap; }
+
+/* ---------- settings ---------- */
+.phone-sections {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-inline: -16px;
+  padding: 2px 16px 6px;
+  scrollbar-width: none;
+}
+.phone-sections::-webkit-scrollbar { display: none; }
+.phone-sections > * { flex: none; white-space: nowrap !important; min-height: 40px !important; padding-inline: 14px; }
+#root nav:has(.phone-sections) { min-width: 0; }
+#root .grid:has(> nav .phone-sections) { gap: 12px; }
+/* Before the columns have room the list of a page is a block of its own. */
+#root .grid-cols-2:has(> label), #root .grid.grid-cols-2.gap-x-6 { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- start page ---------- */
+#root .grid-cols-12 { grid-auto-flow: row dense; }
+#root .grid-cols-12 > section > div.p-4 { padding: 14px; }
+#root .fixed.right-6.bottom-20.w-80 { left: 12px; right: 12px; bottom: 72px; width: auto; max-height: 70vh; overflow-y: auto; }
+#root .fixed.right-6.bottom-6 { right: 16px; bottom: 16px; }
+#root .min-h-screen:has(.grid-cols-12) { padding-bottom: 76px; }
+
+/* ---------- bookmarks ---------- */
+#root .grid-cols-\[240px_1fr\] { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- AI chat ---------- */
+#root .h-screen { height: 100dvh; }
+
+/* ---------- code: the files, the editor and the assistant one below the other ---------- */
+#root .h-screen:has(> .grid-cols-\[200px_1fr_360px\]) { height: auto; }
+#root .grid-cols-\[200px_1fr_360px\] { grid-template-columns: minmax(0, 1fr); }
+#root .grid-cols-\[200px_1fr_360px\] > nav { max-height: 24dvh; }
+#root .grid-cols-\[200px_1fr_360px\] > div { height: 62dvh; }
+#root .grid-cols-\[200px_1fr_360px\] > aside { min-height: 50dvh; }
+
+/* ---------- JSON ---------- */
+#root .h-screen > .grid.grid-cols-2.flex-1 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
+
+/* A pointer's hover would stay after a touch. */
+@media (hover: none) {
+  #root .ae-btn:hover:not(:active) { filter: none; }
+}

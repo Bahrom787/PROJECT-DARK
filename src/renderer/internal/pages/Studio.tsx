@@ -9,11 +9,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TAB_LAYOUTS, TOOLBAR_ITEMS, type Appearance, type Settings, type ToolbarItem } from '@shared/settings';
 import { BUILT_IN_THEMES, cloneTheme, findTheme, themeKind, themeLabel, type Theme, type ThemeColors, type ThemeKind, themeAppearance } from '@shared/themes';
 import { msg } from '@shared/i18n';
-import { call, platform } from '@common/api';
+import { call, isPhone, platform } from '@common/api';
 import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
 import { resolveTheme } from '@common/theme';
-import { Field, Section, Select, Slider, Toggle } from '@common/ui';
+import { DesktopOnly, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { PageHeader, errorText } from '../Shell';
 import { ContoursTab } from './Contours';
 import { BROWSER_MODE_INFO } from '@shared/browser-modes';
@@ -445,23 +445,25 @@ function Style() {
             onChange={(buttonStyle) => set({ buttonStyle })}
           />
         </Field>
-        <Field label={t('System material')} hint={t('Mica and Acrylic need Windows 11; vibrancy is macOS only. Applies after restart.')}>
-          <Select
-            value={a.nativeMaterial}
-            options={[
-              { value: 'auto', label: t('Automatic') },
-              ...(platform === 'win32'
-                ? [
-                    { value: 'mica' as const, label: 'Mica' },
-                    { value: 'acrylic' as const, label: 'Acrylic' },
-                  ]
-                : []),
-              ...(platform === 'darwin' ? [{ value: 'vibrancy' as const, label: 'Vibrancy' }] : []),
-              { value: 'none', label: t('None') },
-            ]}
-            onChange={(nativeMaterial) => set({ nativeMaterial })}
-          />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('System material')} hint={t('Mica and Acrylic need Windows 11; vibrancy is macOS only. Applies after restart.')}>
+            <Select
+              value={a.nativeMaterial}
+              options={[
+                { value: 'auto', label: t('Automatic') },
+                ...(platform === 'win32'
+                  ? [
+                      { value: 'mica' as const, label: 'Mica' },
+                      { value: 'acrylic' as const, label: 'Acrylic' },
+                    ]
+                  : []),
+                ...(platform === 'darwin' ? [{ value: 'vibrancy' as const, label: 'Vibrancy' }] : []),
+                { value: 'none', label: t('None') },
+              ]}
+              onChange={(nativeMaterial) => set({ nativeMaterial })}
+            />
+          </Field>
+        </DesktopOnly>
       </Section>
       <Section title={t('Type and size')}>
         <Field label={t('Font')}>
@@ -568,26 +570,28 @@ function LayoutTab() {
   const { t } = useT();
   return (
     <>
-      <Section title={t('Tabs')}>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 py-2">
-          {TAB_LAYOUTS.map((l) => (
-            <button
-              key={l}
-              className={`p-3 rounded-[var(--ae-radius-sm)] border text-left ${a.tabLayout === l ? 'border-[var(--ae-accent)] bg-[var(--ae-accent-soft)]' : 'border-ae-border hover:bg-ae-raised'}`}
-              onClick={() => set({ tabLayout: l })}
-            >
-              <MiniLayout tabLayout={l} address={a.addressBarPosition} />
-              <div className="text-xs mt-2">{t(TAB_LAYOUT_LABELS[l])}</div>
-            </button>
-          ))}
-        </div>
-        <Field label={t('Tab height')}>
-          <div className="w-60">
-            <Slider value={a.tabHeight} min={26} max={44} onChange={(tabHeight) => set({ tabHeight })} format={(v) => `${v}px`} />
-            <ResetFor field="tabHeight" />
+      <DesktopOnly>
+        <Section title={t('Tabs')}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 py-2">
+            {TAB_LAYOUTS.map((l) => (
+              <button
+                key={l}
+                className={`p-3 rounded-[var(--ae-radius-sm)] border text-left ${a.tabLayout === l ? 'border-[var(--ae-accent)] bg-[var(--ae-accent-soft)]' : 'border-ae-border hover:bg-ae-raised'}`}
+                onClick={() => set({ tabLayout: l })}
+              >
+                <MiniLayout tabLayout={l} address={a.addressBarPosition} />
+                <div className="text-xs mt-2">{t(TAB_LAYOUT_LABELS[l])}</div>
+              </button>
+            ))}
           </div>
-        </Field>
-      </Section>
+          <Field label={t('Tab height')}>
+            <div className="w-60">
+              <Slider value={a.tabHeight} min={26} max={44} onChange={(tabHeight) => set({ tabHeight })} format={(v) => `${v}px`} />
+              <ResetFor field="tabHeight" />
+            </div>
+          </Field>
+        </Section>
+      </DesktopOnly>
       <Section title={t('Panels')}>
         <Field label={t('Address bar position')}>
           <Select
@@ -595,40 +599,50 @@ function LayoutTab() {
             options={[
               { value: 'top', label: t('Top') },
               { value: 'bottom', label: t('Bottom') },
-              { value: 'sidebar', label: t('In the sidebar') },
+              ...(isPhone ? [] : [{ value: 'sidebar' as const, label: t('In the sidebar') }]),
             ]}
             onChange={(addressBarPosition) => set({ addressBarPosition })}
           />
         </Field>
-        <Field label={t('Sidebar width')}>
-          <div className="w-60">
-            <Slider value={a.sidebarWidth} min={180} max={420} onChange={(sidebarWidth) => set({ sidebarWidth })} format={(v) => `${v}px`} />
-            <ResetFor field="sidebarWidth" />
-          </div>
-        </Field>
-        <Field label={t('Toolbar height')}>
-          <div className="w-60">
-            <Slider value={a.toolbarHeight} min={32} max={56} onChange={(toolbarHeight) => set({ toolbarHeight })} format={(v) => `${v}px`} />
-            <ResetFor field="toolbarHeight" />
-          </div>
-        </Field>
-        <Field label={t('Window buttons')} hint={platform === 'darwin' ? t('Native keeps the macOS traffic lights.') : t('Native keeps the system buttons, including Snap Layouts on Windows 11.')}>
-          <Select
-            value={a.windowControls}
-            options={[
-              { value: 'native', label: t('Native') },
-              { value: 'left', label: t('Aether, on the left') },
-              { value: 'right', label: t('Aether, on the right') },
-            ]}
-            onChange={(windowControls) => set({ windowControls })}
-          />
-        </Field>
-        <Field label={t('Show sidebar')}>
-          <Toggle checked={settings.layout.sidebarVisible} onChange={(v) => void update({ layout: { sidebarVisible: v } })} />
-        </Field>
-        <Field label={t('Sidebar on the right')}>
-          <Toggle checked={settings.layout.sidebarSide === 'right'} onChange={(v) => void update({ layout: { sidebarSide: v ? 'right' : 'left' } })} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Sidebar width')}>
+            <div className="w-60">
+              <Slider value={a.sidebarWidth} min={180} max={420} onChange={(sidebarWidth) => set({ sidebarWidth })} format={(v) => `${v}px`} />
+              <ResetFor field="sidebarWidth" />
+            </div>
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Toolbar height')}>
+            <div className="w-60">
+              <Slider value={a.toolbarHeight} min={32} max={56} onChange={(toolbarHeight) => set({ toolbarHeight })} format={(v) => `${v}px`} />
+              <ResetFor field="toolbarHeight" />
+            </div>
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Window buttons')} hint={platform === 'darwin' ? t('Native keeps the macOS traffic lights.') : t('Native keeps the system buttons, including Snap Layouts on Windows 11.')}>
+            <Select
+              value={a.windowControls}
+              options={[
+                { value: 'native', label: t('Native') },
+                { value: 'left', label: t('Aether, on the left') },
+                { value: 'right', label: t('Aether, on the right') },
+              ]}
+              onChange={(windowControls) => set({ windowControls })}
+            />
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Show sidebar')}>
+            <Toggle checked={settings.layout.sidebarVisible} onChange={(v) => void update({ layout: { sidebarVisible: v } })} />
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Sidebar on the right')}>
+            <Toggle checked={settings.layout.sidebarSide === 'right'} onChange={(v) => void update({ layout: { sidebarSide: v ? 'right' : 'left' } })} />
+          </Field>
+        </DesktopOnly>
       </Section>
       <Section title={t('Toolbar')}>
         <ToolbarEditor items={a.toolbarItems} onChange={(toolbarItems) => void update({ appearance: { toolbarItems } })} />
@@ -895,7 +909,7 @@ export default function Studio() {
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="min-w-0">
           {views[tab]}
         </motion.div>
-        <Preview />
+        {isPhone ? null : <Preview />}
       </div>
     </div>
   );

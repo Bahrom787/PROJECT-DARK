@@ -42,7 +42,7 @@ import { modelLabel, type AiConnectionStatus } from '@shared/ai';
 import type { TabSet } from '@shared/types';
 import { StatusDot, statusText } from '@common/ai-status';
 import { NamedIcon } from '@common/Icon';
-import { call, on } from '@common/api';
+import { call, isPhone, on } from '@common/api';
 import { useCore } from '@common/store';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
@@ -71,6 +71,9 @@ const WIDGET_INFO: Record<WidgetType, { title: string; icon: typeof Clock3; size
   ai: { title: msg('AI server'), icon: Bot, size: [4, 2] },
   projects: { title: msg('Local projects'), icon: FolderGit2, size: [4, 3] },
 };
+
+/** Side by side on a phone when both are there. */
+const SMALL = new Set<WidgetType>(['weather', 'clock']);
 
 type Dashboard = Settings['dashboard'];
 
@@ -735,6 +738,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
       drag.mode === 'move' ? { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy } : { ...drag.origin, w: drag.origin.w + dx, h: drag.origin.h + dy };
     setPreview(resolveLayout(dashboard.widgets.map((w) => (w.id === drag.id ? changed : w)), drag.id));
   };
+  const pair = [...SMALL].every((type) => widgets.some((w) => w.type === type));
   const onUp = () => {
     if (drag && preview) save({ ...dashboard, widgets: preview });
     setDrag(null);
@@ -763,12 +767,12 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
             key={w.id}
             data-contour={w.type === 'search' ? 'newTab' : 'widget'}
             className={`glass liquid rim rounded-[calc(var(--ae-radius)+6px)] relative min-w-0 overflow-hidden ${drag?.id === w.id ? 'ring-2 ring-[var(--ae-accent)]' : ''}`}
-            style={{ gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}`, transition: drag ? 'none' : 'all 180ms ease' }}
+            style={{ gridColumn: isPhone ? `span ${pair && SMALL.has(w.type) ? 6 : 12}` : `${w.x + 1} / span ${w.w}`, gridRow: isPhone ? `span ${w.h}` : `${w.y + 1} / span ${w.h}`, transition: drag ? 'none' : 'all 180ms ease' }}
             aria-label={title}
           >
             {editing ? (
-              <div className="absolute top-0 inset-x-0 h-8 flex items-center gap-1.5 px-2 z-10 bg-[var(--ae-surface-solid)] cursor-grab touch-none" onPointerDown={start('move')} onPointerMove={onMove} onPointerUp={onUp}>
-                <GripVertical size={14} className="text-muted" />
+              <div className="absolute top-0 inset-x-0 h-8 flex items-center gap-1.5 px-2 z-10 bg-[var(--ae-surface-solid)] cursor-grab touch-none" {...(isPhone ? {} : { onPointerDown: start('move'), onPointerMove: onMove, onPointerUp: onUp })}>
+                {isPhone ? null : <GripVertical size={14} className="text-muted" />}
                 <span className="text-xs flex-1">{title}</span>
                 <button
                   className="text-muted hover:text-[var(--ae-danger)]"
@@ -783,7 +787,7 @@ function Grid({ dashboard, save, editing }: { dashboard: Dashboard; save: (d: Da
             <div className={`h-full ${w.type === 'search' ? 'p-2' : 'p-4'} ${editing ? 'pt-10 pointer-events-none opacity-80' : ''}`}>
               <WidgetBody type={w.type} dashboard={dashboard} save={save} editing={editing} />
             </div>
-            {editing ? (
+            {editing && !isPhone ? (
               <div
                 className="absolute bottom-0 right-0 w-5 h-5 cursor-se-resize z-10 touch-none"
                 style={{ background: 'linear-gradient(135deg, transparent 50%, var(--ae-accent) 50%)', borderBottomRightRadius: 'inherit' }}

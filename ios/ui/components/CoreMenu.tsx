@@ -2,7 +2,7 @@
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '@common/i18n';
-import type { MenuEntry } from '../../core/electron/system';
+import type { MenuEntry } from '../../core/menu-entry';
 import { phone } from '../native';
 import { usePhone } from '../state';
 import { Sheet } from './Sheet';

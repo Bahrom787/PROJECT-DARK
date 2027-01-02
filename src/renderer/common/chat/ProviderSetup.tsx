@@ -4,22 +4,27 @@ import { KeyRound, Radar } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AI_CONNECTION_TEMPLATES, AI_PROVIDER_KINDS, DEFAULT_BASE_URLS, KEY_OPTIONAL, KEY_REQUIRED, newProviderConfig, type AiDetectedServer } from '@shared/ai';
 import type { AiProviderConfig, AiProviderKind } from '@shared/settings';
-import { call } from '../api';
+import { call, isPhone } from '../api';
 import { useT } from '../i18n';
 import { useCore } from '../store';
 import { NetworkNote } from '../ai-status';
 import { cleanError, newId } from './useConnection';
 
+/** A server "on this computer" is on another one when this is a phone: its address is the user's to fill in. */
+const TEMPLATES = isPhone
+  ? AI_CONNECTION_TEMPLATES.filter((x) => x.id !== 'home-local').map((x) => (x.baseUrl.includes('127.0.0.1') ? { ...x, baseUrl: '', placeholder: x.baseUrl.replace('127.0.0.1', '192.168.1.20') } : x))
+  : AI_CONNECTION_TEMPLATES;
+
 export function ProviderSetup({ onDone, existing }: { onDone: () => void; existing?: AiProviderConfig }) {
   const settings = useCore((s) => s.settings);
   const { t, tp } = useT();
-  const [template, setTemplate] = useState<string | null>(existing ? null : 'home-local');
-  const first = AI_CONNECTION_TEMPLATES[0];
+  const first = TEMPLATES[0];
+  const [template, setTemplate] = useState<string | null>(existing ? null : (first?.id ?? null));
   // A template's name is only a suggestion for the connection's name, so it is offered in the interface language.
   const [name, setName] = useState(existing?.name ?? (first ? t(first.name) : 'LM Studio'));
   const [kind, setKind] = useState<AiProviderKind>(existing?.kind ?? first?.kind ?? 'lmstudio');
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? first?.baseUrl ?? '');
-  const [placeholder, setPlaceholder] = useState<string | undefined>(undefined);
+  const [placeholder, setPlaceholder] = useState<string | undefined>(existing ? undefined : first?.placeholder);
   const [model, setModel] = useState(existing?.model ?? '');
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
   const needsKey = KEY_REQUIRED[kind];
 
   const pickTemplate = (id: string) => {
-    const picked = AI_CONNECTION_TEMPLATES.find((x) => x.id === id);
+    const picked = TEMPLATES.find((x) => x.id === id);
     if (!picked) return;
     setTemplate(id);
     setName(t(picked.name));
@@ -68,7 +73,7 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
     }
   };
 
-  const hintKey = template ? AI_CONNECTION_TEMPLATES.find((x) => x.id === template)?.hint : AI_PROVIDER_KINDS.find((p) => p.kind === kind)?.hint;
+  const hintKey = template ? TEMPLATES.find((x) => x.id === template)?.hint : AI_PROVIDER_KINDS.find((p) => p.kind === kind)?.hint;
   const hint = hintKey ? t(hintKey) : undefined;
 
   return (
@@ -77,7 +82,7 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
       {!existing ? (
         <>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Connection template')}>
-            {AI_CONNECTION_TEMPLATES.map((x) => (
+            {TEMPLATES.map((x) => (
               <button
                 key={x.id}
                 role="radio"
@@ -90,9 +95,11 @@ export function ProviderSetup({ onDone, existing }: { onDone: () => void; existi
             ))}
           </div>
           <div className="flex flex-col gap-1.5">
-            <button className="ae-btn subtle !h-8 text-[12px] self-start" onClick={() => void detect()} disabled={detecting}>
-              <Radar size={14} /> {detecting ? t('Looking on this computer…') : t('Find LM Studio or Ollama on this computer')}
-            </button>
+            {isPhone ? null : (
+              <button className="ae-btn subtle !h-8 text-[12px] self-start" onClick={() => void detect()} disabled={detecting}>
+                <Radar size={14} /> {detecting ? t('Looking on this computer…') : t('Find LM Studio or Ollama on this computer')}
+              </button>
+            )}
             {detected && detected.length === 0 ? (
               <span className="text-[11px] text-muted">{t('No local server answered on the usual ports. Start the server in LM Studio or Ollama, or enter the address below.')}</span>
             ) : null}

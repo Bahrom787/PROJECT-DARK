@@ -103,6 +103,35 @@ function useCommands(): void {
   }, []);
 }
 
+/** Notices and buttons drawn over a page: touches on them are for this page, not for the one below. */
+function useOverPage(): void {
+  useEffect(() => {
+    let sent = '[]';
+    let waiting = 0;
+    const measure = () => {
+      waiting = 0;
+      const rects = [...document.querySelectorAll('.phone-page [aria-live] > *, .phone-leave')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      });
+      const text = JSON.stringify(rects);
+      if (text === sent) return;
+      sent = text;
+      phone.post('over', { rects });
+    };
+    // After the notice has moved into its place.
+    const soon = () => (waiting ||= window.setTimeout(measure, 350));
+    const watch = new MutationObserver(soon);
+    watch.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', soon);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', soon);
+      clearTimeout(waiting);
+    };
+  }, []);
+}
+
 const PANELS = { ai: AiPanel, devmode: DevPanel, media: MediaPanel, widgets: WidgetPanel, downloads: DownloadsPanel } as const;
 
 /** What stands beside the page on a desktop opens here as a sheet over it. */
@@ -130,6 +159,7 @@ export function PhoneApp() {
   const { t } = useT();
   const effects = useEffects();
   useCommands();
+  useOverPage();
   useDocumentLanguage();
 
   const workspace = snapshot?.workspaces.find((w) => w.id === snapshot.activeWorkspaceId) ?? null;

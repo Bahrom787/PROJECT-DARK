@@ -1,17 +1,63 @@
 /** The menu: what can be done with this page, and the rest of Aether. */
 import {
-  AppWindow, Bookmark, BookOpen, Bot, Calculator, Camera, Code2, Columns2, Command, Download, FileDown, FileText, Gauge, History, Image, Info, LayoutGrid, Minus, Monitor, Music, Palette, Plus, Printer, Puzzle, ScanSearch, Search, Settings, Share, SlidersHorizontal, Sparkles, Star, Wrench, Maximize,
+  AppWindow, Bookmark, BookOpen, Bot, Calculator, Camera, Code2, Columns2, Command, Download, FileDown, FileText, Gauge, History, Image, Info, LayoutGrid, Minus, Monitor, Music, Palette, Plus, Printer, Puzzle, ScanSearch, Search, Settings, Share, ShieldCheck, ShieldOff, SlidersHorizontal, Sparkles, Star, Wrench, Maximize,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CommandId } from '@shared/commands';
-import type { TabState } from '@shared/types';
+import type { ShieldTabInfo, TabState } from '@shared/types';
 import { call } from '@common/api';
 import { useT } from '@common/i18n';
+import { useCore } from '@common/store';
 import { useUi } from '../../../src/renderer/ui/store';
 import { phone } from '../native';
 import { usePhone } from '../state';
 import { useBookmarked } from './BottomBar';
 import { Sheet } from './Sheet';
+
+/** Aether Shield for the site of this page. Its settings for all sites are in Settings. */
+function SiteShield({ tab }: { tab: TabState }) {
+  const enabled = useCore((s) => s.settings?.shield.enabled ?? true);
+  const [info, setInfo] = useState<ShieldTabInfo | null>(null);
+  const [open, setOpen] = useState(false);
+  const { t } = useT();
+  useEffect(() => void call('shield:tab', tab.id).then(setInfo, () => setInfo(null)), [tab.id, tab.url]);
+  if (!info?.host) return null;
+  const mode = info.siteMode ?? 'default';
+  const off = !enabled || mode === 'off';
+  const choices = [
+    ['default', t('Block adverts and trackers')],
+    ['trackers', t('Block trackers only')],
+    ['off', t('Allow everything on this site')],
+  ] as const;
+  return (
+    <>
+      <button className="phone-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="text-muted flex-none">{off ? <ShieldOff size={18} /> : <ShieldCheck size={18} />}</span>
+        <span className="flex-1 text-left truncate-1">{t('Protection on this site')}</span>
+        <span className="text-sm text-muted">{off ? t('Off') : t('On')}</span>
+      </button>
+      {open ? (
+        <div role="radiogroup" aria-label={t('Shield on this site')} className="pl-[30px]">
+          {choices.map(([value, label]) => (
+            <button
+              key={value}
+              role="radio"
+              aria-checked={mode === value}
+              disabled={!enabled}
+              className="phone-row !min-h-[42px] text-[14px]"
+              onClick={() => {
+                close();
+                void call('shield:setSite', info.host!, value).then(() => call('tab:reload', tab.id, false));
+              }}
+            >
+              <span className={`flex-1 text-left ${mode === value ? 'text-[var(--ae-accent)]' : ''}`}>{label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 const close = () => usePhone.getState().open(null);
 
@@ -82,6 +128,7 @@ export function MenuSheet({ tab }: { tab: TabState | null }) {
           {quick(t('Settings'), <Settings />, run('settings.open'))}
         </div>
         <hr className="phone-line" />
+        {open && web && tab ? <SiteShield tab={tab} /> : null}
         {row(t('Split view'), <Columns2 size={18} />, then(() => window.dispatchEvent(new CustomEvent('aether:split-toggle'))))}
         {row(
           desktop ? t('Mobile version of the site') : t('Desktop version of the site'),

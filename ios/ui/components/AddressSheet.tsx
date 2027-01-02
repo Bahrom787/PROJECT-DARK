@@ -97,7 +97,7 @@ function Panel({ tab }: { tab: TabState | null }) {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             enterKeyHint="go"
-            inputMode="web-search"
+            inputMode="search"
             autoCapitalize="none"
             autoCorrect="off"
             autoComplete="off"

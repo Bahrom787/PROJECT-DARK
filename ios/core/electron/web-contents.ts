@@ -169,6 +169,7 @@ export class WebContents extends EventEmitter {
   setFocused(): void {
     if (focused === this) return;
     const before = focused;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the one page with the keyboard
     focused = this;
     before?.emit('blur');
     this.emit('focus');

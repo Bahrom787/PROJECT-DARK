@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- this is the console of a page */
 /** Passes on what a page writes to its console. Added to pages only after Dev Studio was opened. */
 for (const [name, level] of [['warn', 'warning'], ['error', 'error']] as const) {
   const original = console[name];

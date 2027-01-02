@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { MenuEntry } from '../core/electron/system';
+import type { MenuEntry } from '../core/menu-entry';
 
 export type Sheet = 'tabs' | 'menu' | 'address' | null;
 

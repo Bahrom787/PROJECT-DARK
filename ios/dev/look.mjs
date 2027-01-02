@@ -1,3 +1,4 @@
+/* global window */
 /**
  * Shows the phone's pages in the desktop app at the size of a phone and saves pictures, for a
  * quick look without a Mac (Chromium draws them here, WebKit on the iPhone).

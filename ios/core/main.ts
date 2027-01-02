@@ -3,12 +3,17 @@
  * JavaScriptCore. What src/main/index.ts does for the desktop app, this does for the phone.
  */
 import { timerFired } from './polyfills';
+import '../texts/use';
+import { existsSync } from 'node:fs';
 import { host, receive } from './host';
 import { app, session } from 'electron';
 import { AetherController } from '../../src/main/controller';
 import { CrashLog } from '../../src/main/crash-log';
-import { COMMAND_IDS, type CommandId } from '@shared/commands';
+import { COMMAND_IDS, COMMANDS, type CommandId } from '@shared/commands';
+import { effectiveKeybindings } from '@shared/settings';
 import { isAllowedTabUrl } from '@shared/url';
+import { mainTranslator } from '../../src/main/i18n';
+import { sendStrings } from './strings';
 import { menuPicked } from './electron/system';
 
 const crashLog = new CrashLog(app.getPath('userData'));
@@ -23,10 +28,27 @@ const fromInterface: Record<string, (args: Record<string, unknown>) => void> = {
   },
 };
 
+/** What depends on the settings but is shown by iOS: its questions, and the keys of a keyboard. */
+function tellSystem(): void {
+  if (!controller) return;
+  const settings = controller.settings.get();
+  const tr = mainTranslator(settings);
+  sendStrings(tr);
+  const keys = effectiveKeybindings(settings, 'darwin');
+  host.post('keyboard.set', { items: COMMANDS.flatMap((c) => (keys[c.id] ? [{ id: c.id, title: tr.t(c.title), accelerator: keys[c.id] }] : [])) });
+}
+
 function start(): void {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  const fresh = !existsSync('/data/aether.db');
   controller = new AetherController();
+  if (fresh) {
+    // A phone is held at its lower end and is too narrow for the desktop's toolbar.
+    controller.settings.update({ appearance: { addressBarPosition: 'bottom', toolbarItems: ['back', 'forward', 'address', 'ai', 'bookmark', 'menu'] } });
+  }
   controller.start();
+  controller.settings.on('change', tellSystem);
+  tellSystem();
 }
 
 host.on<{ name: string; args: Record<string, unknown> }>('interface', ({ name, args }) => fromInterface[name]?.(args));

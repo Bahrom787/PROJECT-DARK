@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
+import { isPhone } from './api';
+
+/** What a phone has no use for: windows, a pointer, panels at the sides. */
+export function DesktopOnly({ children }: { children: ReactNode }) {
+  return isPhone ? null : children;
+}
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label?: string }) {
   return (

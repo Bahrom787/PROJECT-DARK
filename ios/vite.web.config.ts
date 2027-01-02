@@ -47,7 +47,7 @@ function phonePages(): Plugin {
               .replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />')
           : html,
     },
-    transform: (code, id) => (id.endsWith('/src/renderer/internal/main.tsx') ? `${code}\nimport ${JSON.stringify(path('./ui/pages.css'))};` : null),
+    transform: (code, id) => (id.endsWith('/src/renderer/internal/main.tsx') ? `${code}\nimport ${JSON.stringify(path('./ui/pages.ts'))};` : null),
   };
 }
 

@@ -20,7 +20,7 @@ const view = (bytes: Uint8Array): Buffer => {
 
 export class Buffer extends Uint8Array<ArrayBuffer> {
   // Array methods (slice, map) give plain arrays back rather than calling this constructor.
-  static override get [Symbol.species](): Uint8ArrayConstructor {
+  static get [Symbol.species](): Uint8ArrayConstructor {
     return Uint8Array;
   }
   static override from(value: unknown, encoding?: unknown): Buffer {
@@ -30,10 +30,10 @@ export class Buffer extends Uint8Array<ArrayBuffer> {
     return view(new Uint8Array(value as ArrayLike<number>));
   }
   static alloc(size: number): Buffer {
-    return new Buffer(size);
+    return new Buffer(new ArrayBuffer(size));
   }
   static concat(parts: readonly Uint8Array[]): Buffer {
-    const out = new Buffer(parts.reduce((n, p) => n + p.length, 0));
+    const out = Buffer.alloc(parts.reduce((n, p) => n + p.length, 0));
     let at = 0;
     for (const p of parts) {
       out.set(p, at);

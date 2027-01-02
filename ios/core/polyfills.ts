@@ -201,7 +201,10 @@ class Signal {
     const event = { type: 'abort' as const };
     const all = this.listeners;
     this.listeners = [];
-    for (const l of [...(this.onabort ? [{ fn: this.onabort }] : []), ...all]) typeof l.fn === 'function' ? l.fn(event) : l.fn.handleEvent(event);
+    for (const l of [...(this.onabort ? [{ fn: this.onabort }] : []), ...all]) {
+      if (typeof l.fn === 'function') l.fn(event);
+      else l.fn.handleEvent(event);
+    }
   }
   static abort(reason?: unknown): Signal {
     const s = new Signal();

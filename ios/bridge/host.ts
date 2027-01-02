@@ -7,19 +7,19 @@ interface Native {
   webkit: { messageHandlers: { aether: { postMessage: (message: unknown) => void } } };
 }
 const native = (message: Record<string, unknown>) => (window as unknown as Native).webkit.messageHandlers.aether.postMessage(JSON.stringify(message));
-const top = window.top === window;
+const isTop = window.top === window;
 const own = location.protocol === 'aether:';
 const host = globalThis as unknown as Record<string, unknown>;
 
 // ---------------- Aether's own pages ----------------
-if (own && top) {
+if (own && isTop) {
   // The app checks the address of the asking frame again for each message.
   document.addEventListener('aether-out', (e) => native({ type: 'bridge', message: (e as CustomEvent<string>).detail }));
   host['aetherIn'] = (json: string) => void document.dispatchEvent(new CustomEvent('aether-in', { detail: json }));
 }
 
 // ---------------- icons ----------------
-if (top && !own) {
+if (isTop && !own) {
   let last = '';
   const icons = () => {
     const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon" i], link[rel="apple-touch-icon" i]')];
@@ -103,7 +103,7 @@ if (!own) {
 }
 
 // ---------------- errors, for Dev Studio ----------------
-if (!own && top) {
+if (!own && isTop) {
   let count = 0;
   const say = (level: string, message: unknown, source: unknown, line: unknown) => {
     // A page that fails all the time must not keep the app busy.

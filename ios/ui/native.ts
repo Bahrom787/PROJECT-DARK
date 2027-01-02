@@ -2,7 +2,7 @@
  * What only the phone has: messages between this page and the app around it, next to the
  * ordinary bridge (window.aether) that it shares with the desktop interface.
  */
-import type { MenuEntry } from '../core/electron/system';
+import type { MenuEntry } from '../core/menu-entry';
 
 export type PhoneMessage =
   /** A menu of Aether's logic (a tab's, the modes, the application menu) to show as a sheet. */
@@ -15,7 +15,7 @@ export type PhoneMessage =
   | { type: 'address' };
 
 export interface PhoneBridge {
-  post(name: 'menu.pick' | 'desktopSite' | 'share' | 'haptic' | 'paste', args?: Record<string, unknown>): void;
+  post(name: 'menu.pick' | 'desktopSite' | 'share' | 'haptic' | 'over', args?: Record<string, unknown>): void;
   on(listener: (message: PhoneMessage) => void): () => void;
 }
 

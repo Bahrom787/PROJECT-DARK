@@ -2,6 +2,7 @@
 import { EventEmitter } from '../events';
 import { Buffer } from '../buffer';
 import { host } from '../host';
+import type { MenuEntry } from '../menu-entry';
 import { VERSION } from '../version';
 import { NativeImage, captured, nativeImage } from './image';
 import type { BrowserWindow } from './window';
@@ -52,6 +53,7 @@ export const app = new App();
 
 type Invoked = (event: { sender: WebContents; senderFrame: { url: string } | null }, ...args: unknown[]) => unknown;
 const handlers = new Map<string, Invoked>();
+let watched = false;
 export const ipcMain = {
   handle: (channel: string, handler: Invoked): void => void handlers.set(channel, handler),
 };
@@ -60,6 +62,11 @@ host.on<{ view: number; call: string; channel: string; args: string; url: string
   const sender = webContents.fromId(view);
   const reply = (answer: { result: string } | { error: string }) => host.post('ipc.reply', { view, call, ...answer });
   const handler = handlers.get(channel);
+  // Dev Studio reads a page's console; pages get the script for it only from then on.
+  if (channel.startsWith('aether:dev:') && !watched) {
+    watched = true;
+    host.post('console.watch');
+  }
   if (!sender || !handler) return reply({ error: `No handler registered for '${channel}'` });
   sender.mainFrame.url = mainFrame ? url : sender.mainFrame.url;
   void (async () => {
@@ -84,18 +91,13 @@ export interface MenuItemOptions {
   click?: () => void;
   submenu?: MenuItemOptions[];
 }
-export interface MenuEntry {
-  id: number;
-  label: string;
-  type: string;
-  role: string | null;
-  enabled: boolean;
-  checked: boolean;
-  items: MenuEntry[] | null;
-}
 /** The menu on screen: one at a time, so a choice in an old one does nothing. */
 let clicks = new Map<number, () => void>();
 let nextItem = 1;
+/** Set while a page's menu is made for iOS, which shows it at the link that was pressed. */
+let taken: ((items: MenuEntry[]) => void) | null = null;
+/** What iOS does with a selection. The rest of Electron's roles is about desktop windows. */
+const ROLES = new Set(['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll']);
 
 export class Menu {
   constructor(readonly template: MenuItemOptions[]) {}
@@ -107,21 +109,41 @@ export class Menu {
     clicks = new Map();
     const convert = (items: MenuItemOptions[]): MenuEntry[] =>
       items
-        .filter((i) => i.visible !== false)
+        .filter((i) => i.visible !== false && (!i.role || ROLES.has(i.role)))
         .map((i) => {
           const id = nextItem++;
-          if (i.click) clicks.set(id, i.click);
+          const { role } = i;
+          if (role) clicks.set(id, () => host.post('view.edit', { role }));
+          else if (i.click) clicks.set(id, i.click);
           return { id, label: i.label ?? '', type: i.type ?? (i.submenu ? 'submenu' : 'normal'), role: i.role ?? null, enabled: i.enabled !== false, checked: i.checked === true, items: i.submenu ? convert(i.submenu) : null };
         });
     return convert(this.template);
   }
   popup(): void {
-    host.post('ui.tell', { type: 'menu', items: this.entries() });
+    const items = this.entries();
+    if (taken) taken(items);
+    else host.post('ui.tell', { type: 'menu', items });
   }
 }
 export function menuPicked(id: number): void {
   clicks.get(id)?.();
 }
+
+/**
+ * A page was pressed for long, or its selection's menu was asked for. With a `request` iOS shows
+ * the menu where the finger is; without one it opens as a sheet of the interface.
+ */
+host.on<{ id: number; request?: number; params: Partial<Electron.ContextMenuParams> }>('view.menu', ({ id, request, params }) => {
+  let items: MenuEntry[] | null = null;
+  if (request !== undefined) taken = (made) => (items = made);
+  try {
+    const none = { canUndo: false, canRedo: false, canCut: false, canCopy: false, canPaste: false };
+    webContents.fromId(id)?.emit('context-menu', new PreventableEvent(), { x: 0, y: 0, linkURL: '', linkText: '', mediaType: 'none', srcURL: '', selectionText: '', pageURL: '', isEditable: false, misspelledWord: '', dictionarySuggestions: [], editFlags: none, ...params });
+  } finally {
+    taken = null;
+  }
+  if (request !== undefined) host.post('view.menuItems', { request, items });
+});
 
 // ---------------- questions and files ----------------
 

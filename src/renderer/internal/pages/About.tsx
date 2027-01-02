@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { call, on } from '@common/api';
+import { call, isPhone, on } from '@common/api';
 import { LiquidLogo } from '@common/LiquidLogo';
 import { Section } from '@common/ui';
 import { useCore } from '@common/store';
@@ -84,12 +84,16 @@ export default function About() {
       </div>
       <Section title={t('Under the hood')}>
         <div className="grid grid-cols-2 gap-y-2 text-sm py-2">
+          {isPhone ? null : (
+            <>
           <span className="text-muted">Electron</span>
           <span className="select-text">{info?.electron}</span>
           <span className="text-muted">Chromium</span>
           <span className="select-text">{info?.chrome}</span>
           <span className="text-muted">Node.js</span>
           <span className="select-text">{info?.node}</span>
+            </>
+          )}
           <span className="text-muted">{t('Platform')}</span>
           <span className="select-text">
             {info?.platform} {info?.arch}

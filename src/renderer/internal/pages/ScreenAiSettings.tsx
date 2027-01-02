@@ -15,10 +15,10 @@ import { networkOfUrl } from '@shared/network';
 import { findFixed, type ScreenAiSettings, type ScreenInfo } from '@shared/screen-ai';
 import { effectiveKeybindings } from '@shared/settings';
 import { systemShortcutConflict } from '@shared/system-shortcuts';
-import { call, on, platform } from '@common/api';
+import { call, isPhone, on, platform } from '@common/api';
 import { useT } from '@common/i18n';
 import { useCore } from '@common/store';
-import { Field, Section, Select, Slider, Toggle } from '@common/ui';
+import { DesktopOnly, Field, Section, Select, Slider, Toggle } from '@common/ui';
 import { errorText } from '../Shell';
 import { ShortcutRecorder } from '../ShortcutRecorder';
 
@@ -89,9 +89,11 @@ export function ScreenAiSettingsSection() {
         <Field label={t('Use the screen assistant')} hint={t('Off until you turn it on: the keys are free for other programs and nothing is captured. Turning it off also stops a picture that is being taken.')}>
           <Toggle checked={active} onChange={(v) => change(call('screen:setActive', v))} label={t('Use the screen assistant')} />
         </Field>
-        <Field label={t('Shortcut')} hint={shortcutHint.join(' ') || undefined}>
-          <ShortcutRecorder value={keys} onChange={(v) => void replace('keybindings', { ...(useCore.getState().settings ?? settings).keybindings, 'ai.screen': v }).catch(failed)} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Shortcut')} hint={shortcutHint.join(' ') || undefined}>
+            <ShortcutRecorder value={keys} onChange={(v) => void replace('keybindings', { ...(useCore.getState().settings ?? settings).keybindings, 'ai.screen': v }).catch(failed)} />
+          </Field>
+        </DesktopOnly>
         <Field label={t('Show first')} hint={t('You can switch in the window; the same picture is used.')}>
           <Select
             value={s.firstMode}
@@ -103,9 +105,16 @@ export function ScreenAiSettingsSection() {
             onChange={(firstMode) => set({ firstMode })}
           />
         </Field>
-        <Field label={t('Keep running when the browser window is closed')} hint={t('Closing the window then only puts it away: open pages stay open, and the icon in the notification area or the menu bar opens Aether or quits it.')}>
-          <Toggle checked={s.background} onChange={(v) => set({ background: v })} label={t('Keep running when the browser window is closed')} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Keep running when the browser window is closed')} hint={t('Closing the window then only puts it away: open pages stay open, and the icon in the notification area or the menu bar opens Aether or quits it.')}>
+            <Toggle checked={s.background} onChange={(v) => set({ background: v })} label={t('Keep running when the browser window is closed')} />
+          </Field>
+        </DesktopOnly>
+        {isPhone ? (
+          <p className="text-sm pt-3" data-testid="screen-ai-phone">
+            {t('To ask about what is on the screen in any app: in the Shortcuts app put “Take Screenshot” and “Ask Aether about a picture” together, then choose this shortcut for a double tap on the back (Settings → Accessibility → Touch → Back Tap) or for the Action button. You can also share a screenshot and pick Aether.')}
+          </p>
+        ) : null}
         <p className="text-xs text-muted pt-3">
           {t('For studying on your own, practice and everyday work. The window is visible in screen sharing and recordings, and pictures protected by a program stay black: Aether does not get around either.')}
         </p>
@@ -128,23 +137,25 @@ export function ScreenAiSettingsSection() {
             <span className="text-xs text-muted">{t('Given in macOS')}</span>
           </Field>
         ) : null}
-        <Field label={t('Monitor to take')} hint={fixedMissing ? t('The chosen monitor is not connected now. Until it is back, the assistant takes nothing and asks which monitor to use.') : undefined}>
-          <Select
-            value={s.display === 'fixed' ? `id:${fixed?.id ?? 'missing'}` : s.display}
-            label={t('Monitor to take')}
-            options={[
-              { value: 'cursor', label: t('The one with the pointer') },
-              { value: 'primary', label: t('The main one') },
-              ...displays.map((d, i) => ({ value: `id:${d.id}`, label: displayName(d, i) })),
-              ...(fixedMissing ? [{ value: 'id:missing', label: s.fixedDisplay?.name || t('Not connected') }] : []),
-            ]}
-            onChange={(v) => {
-              if (v === 'cursor' || v === 'primary') return set({ display: v });
-              const d = displays.find((x) => `id:${x.id}` === v);
-              if (d) set({ display: 'fixed', fixedDisplay: { id: d.id, name: d.name, width: d.width, height: d.height, unique: alike(d) === 1 } });
-            }}
-          />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Monitor to take')} hint={fixedMissing ? t('The chosen monitor is not connected now. Until it is back, the assistant takes nothing and asks which monitor to use.') : undefined}>
+            <Select
+              value={s.display === 'fixed' ? `id:${fixed?.id ?? 'missing'}` : s.display}
+              label={t('Monitor to take')}
+              options={[
+                { value: 'cursor', label: t('The one with the pointer') },
+                { value: 'primary', label: t('The main one') },
+                ...displays.map((d, i) => ({ value: `id:${d.id}`, label: displayName(d, i) })),
+                ...(fixedMissing ? [{ value: 'id:missing', label: s.fixedDisplay?.name || t('Not connected') }] : []),
+              ]}
+              onChange={(v) => {
+                if (v === 'cursor' || v === 'primary') return set({ display: v });
+                const d = displays.find((x) => `id:${x.id}` === v);
+                if (d) set({ display: 'fixed', fixedDisplay: { id: d.id, name: d.name, width: d.width, height: d.height, unique: alike(d) === 1 } });
+              }}
+            />
+          </Field>
+        </DesktopOnly>
         <Field label={t('Detail')} hint={t('High keeps small print and formulas readable; Standard is faster and uses fewer tokens.')}>
           <Select
             value={s.detail}
@@ -185,26 +196,34 @@ export function ScreenAiSettingsSection() {
       </Section>
 
       <Section title={t('Window')} description={t('You can also move the window by its top bar and resize it by its corner.')}>
-        <Field label={t('Show it on')}>
-          <Select
-            value={s.showOn}
-            label={t('Show it on')}
-            options={[
-              { value: 'captured', label: t('The monitor in the picture') },
-              { value: 'other', label: t('Another monitor, when there is one') },
-            ]}
-            onChange={(showOn) => set({ showOn })}
-          />
-        </Field>
-        <Field label={t('Corner')}>
-          <Select value={s.anchor} label={t('Corner')} options={HUD_ANCHORS.map((a) => ({ value: a, label: t(ANCHOR_LABELS[a]) }))} onChange={(anchor) => set({ anchor, offsetX: 16, offsetY: 16 })} />
-        </Field>
-        <Field label={t('Width')}>
-          <Slider value={s.width} min={HUD_MIN.width} max={Math.min(1000, HUD_MAX.width)} step={10} onChange={(width) => set({ width })} format={(v) => `${v} px`} label={t('Width')} />
-        </Field>
-        <Field label={t('Height')}>
-          <Slider value={s.height} min={HUD_MIN.height} max={Math.min(1000, HUD_MAX.height)} step={10} onChange={(height) => set({ height })} format={(v) => `${v} px`} label={t('Height')} />
-        </Field>
+        <DesktopOnly>
+          <Field label={t('Show it on')}>
+            <Select
+              value={s.showOn}
+              label={t('Show it on')}
+              options={[
+                { value: 'captured', label: t('The monitor in the picture') },
+                { value: 'other', label: t('Another monitor, when there is one') },
+              ]}
+              onChange={(showOn) => set({ showOn })}
+            />
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Corner')}>
+            <Select value={s.anchor} label={t('Corner')} options={HUD_ANCHORS.map((a) => ({ value: a, label: t(ANCHOR_LABELS[a]) }))} onChange={(anchor) => set({ anchor, offsetX: 16, offsetY: 16 })} />
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Width')}>
+            <Slider value={s.width} min={HUD_MIN.width} max={Math.min(1000, HUD_MAX.width)} step={10} onChange={(width) => set({ width })} format={(v) => `${v} px`} label={t('Width')} />
+          </Field>
+        </DesktopOnly>
+        <DesktopOnly>
+          <Field label={t('Height')}>
+            <Slider value={s.height} min={HUD_MIN.height} max={Math.min(1000, HUD_MAX.height)} step={10} onChange={(height) => set({ height })} format={(v) => `${v} px`} label={t('Height')} />
+          </Field>
+        </DesktopOnly>
         <Field label={t('Opacity')} hint={t('Of the background; the text stays solid.')}>
           <Slider value={s.opacity} min={0.2} max={1} step={0.01} onChange={(opacity) => set({ opacity })} format={(v) => `${Math.round(v * 100)}%`} label={t('Opacity')} />
         </Field>
