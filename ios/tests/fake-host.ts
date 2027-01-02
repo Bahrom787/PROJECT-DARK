@@ -274,6 +274,8 @@ export class FakeIphone {
         const db = new DatabaseSync(p());
         // As Apple's SQLite starts.
         db.exec('PRAGMA legacy_alter_table = ON');
+        // Nobody needs these files after a power cut, and flushing them slows every other test down.
+        db.exec('PRAGMA synchronous = OFF');
         return this.databases.push(db) - 1;
       }
       case 'sql.exec':
