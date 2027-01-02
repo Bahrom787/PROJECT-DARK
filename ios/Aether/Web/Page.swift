@@ -482,11 +482,15 @@ extension Page: WKUIDelegate {
 
     func webView(_ webView: WKWebView, contextMenuConfigurationForElement element: WKContextMenuElementInfo, completionHandler: @escaping @MainActor (UIContextMenuConfiguration?) -> Void) {
         guard kind == .tab else { return completionHandler(nil) }
-        touched(element.linkURL) { [self] params in
-            browser.menu(for: self, params) { menu in
-                completionHandler(menu.map { menu in UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu } })
-            }
-        }
+        // The menu opens at once and is filled a moment later: if it came only with its items, a
+        // finger lifted before that would open the link instead.
+        let link = element.linkURL
+        completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            UIMenu(children: [UIDeferredMenuElement.uncached { provide in
+                guard let self else { return provide([]) }
+                self.touched(link) { params in self.browser.menu(for: self, params) { provide($0?.children ?? []) } }
+            }])
+        })
     }
 }
 

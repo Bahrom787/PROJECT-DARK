@@ -245,7 +245,7 @@ final class Browser {
         menus[request] = done
         core.send("view.menu", ["id": page.id, "request": request, "params": params])
         // While the logic waits for an answer of the user it has none for us.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.menus.removeValue(forKey: request)?(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.menus.removeValue(forKey: request)?(nil) }
     }
 
     // MARK: windows

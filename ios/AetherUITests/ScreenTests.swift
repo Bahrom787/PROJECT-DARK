@@ -73,7 +73,7 @@ final class ScreenTests: XCTestCase {
         picture("03-page")
 
         let link = app.links["Маршруты и стоянки"]
-        link.press(forDuration: 1.3)
+        link.press(forDuration: 1.8)
         picture("04-link-menu")
         let open = button("Открыть ссылку в новой вкладке")
         XCTAssertTrue(open.waitForExistence(timeout: 20))
