@@ -270,8 +270,12 @@ export class FakeIphone {
         d.setAuthTag(all.subarray(-16));
         return Buffer.concat([d.update(all.subarray(12, -16)), d.final()]).toString();
       }
-      case 'sql.open':
-        return this.databases.push(new DatabaseSync(p())) - 1;
+      case 'sql.open': {
+        const db = new DatabaseSync(p());
+        // As Apple's SQLite starts.
+        db.exec('PRAGMA legacy_alter_table = ON');
+        return this.databases.push(db) - 1;
+      }
       case 'sql.exec':
         return void this.databases[a['db'] as number]!.exec(String(a['sql']));
       case 'sql.close':

@@ -99,6 +99,44 @@ final class AppTests: XCTestCase {
         try await call("tab:close", id)
     }
 
+    func testVisitsAndSettingsAreKept() async throws {
+        let (_, id) = try await open(LocalSite.origin + "/lakes")
+        try await wait("the visit") { [self] in
+            ((try await call("history:query", "", 50, 0) as? [Args]) ?? []).contains { $0.string("url").hasSuffix("/lakes") && $0.string("title") == "Горные озёра" }
+        }
+        try await call("tab:close", id)
+    }
+
+    func testBookmarksChatsPermissionsAndSpacesAreKept() async throws {
+        let folder = try await call("bookmarks:add", ["parentId": NSNull(), "title": "Поездки", "url": NSNull(), "type": "folder"]) as? String ?? ""
+        let id = try await call("bookmarks:add", ["parentId": folder, "title": "Озёра", "url": "http://a.example/", "type": "bookmark"]) as? String ?? ""
+        try await call("bookmarks:update", id, ["tags": ["горы"], "favorite": true])
+        try await call("bookmarks:move", id, folder, 0)
+        let found = try await call("bookmarks:findByUrl", "http://a.example/") as? Args
+        XCTAssertEqual(found?.string("id"), id)
+        XCTAssertEqual(found?["tags"] as? [String], ["горы"])
+        try await call("bookmarks:remove", folder)
+        let gone = try await call("bookmarks:findByUrl", "http://a.example/")
+        XCTAssertTrue(gone is NSNull, "A folder takes its bookmarks with it")
+
+        let (ai, aiId) = try await open("aether://ai/")
+        try await call("chats:save", ["id": "chat-1", "mode": "general", "messages": [["id": "m1", "role": "user", "content": "Привет", "createdAt": 1], ["id": "m2", "role": "assistant", "content": "И вам", "createdAt": 2]]], on: ai)
+        let chats = (try await call("chats:list", "", on: ai) as? Args)?["chats"] as? [Args]
+        XCTAssertEqual(chats?.first?.string("title"), "Привет")
+        try await call("chats:delete", "chat-1", on: ai)
+        try await call("tab:close", aiId)
+
+        let (settings, settingsId) = try await open("aether://settings/")
+        try await call("permissions:set", "https://a.example", "geolocation", "deny", on: settings)
+        let permissions = try await call("permissions:list", on: settings)
+        XCTAssertTrue(jsonText(permissions ?? NSNull()).contains("a.example"))
+        let space = (try await call("state:get") as? Args)?.string("activeWorkspaceId") ?? ""
+        try await call("spaces:saveTabs", space, on: settings)
+        let sets = try await call("spaces:list", "", on: settings) as? [Args]
+        XCTAssertEqual(sets?.count, 1)
+        try await call("tab:close", settingsId)
+    }
+
     func testEveryInternalPageShowsItself() async throws {
         for name in ["newtab", "settings", "studio", "bookmarks", "history", "downloads", "ai", "math", "code", "extensions", "performance", "about"] {
             let (page, id) = try await open("aether://\(name)/")

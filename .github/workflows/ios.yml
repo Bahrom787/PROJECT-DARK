@@ -71,6 +71,8 @@ jobs:
           # The screens begin as on a new iPhone.
           xcrun simctl uninstall "$IPHONE" app.aether.browser
           run AetherUITests 600
+          echo 'What the app itself complained about:'
+          xcrun simctl spawn "$IPHONE" log show --last 25m --style compact --predicate 'process == "Aether" AND eventMessage CONTAINS "[aether"' | cut -c1-400 | tail -60
           exit $failed
       - name: What the screen held when a test failed
         if: failure()

@@ -27,6 +27,9 @@ export class DatabaseSync {
   private readonly db: number;
   constructor(path: string) {
     this.db = host.sync<number>('sql.open', { path });
+    // Apple's SQLite renames tables the old way, which leaves references to the former name: after
+    // the upgrade of the database no visit could be written. Node's SQLite has this off.
+    this.exec('PRAGMA legacy_alter_table = OFF');
   }
   exec(sql: string): void {
     host.sync<void>('sql.exec', { db: this.db, sql });

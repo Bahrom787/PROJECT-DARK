@@ -101,6 +101,7 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(address.waitForExistence(timeout: 20))
         address.tap()
         type("http://127.0.0.1:8765/v1\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stays over the button")
         press("Сохранить")
         let message = app.textViews.firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 30))

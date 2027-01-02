@@ -80,6 +80,27 @@ describe('browsing', () => {
     expect((await state()).tabs.map((t) => t.url)).toContain('https://example.com/');
   });
 
+  it('keeps bookmarks, chats, saved spaces and permissions', async () => {
+    const folder = await phone.invoke<string>('bookmarks:add', [{ parentId: null, title: 'Поездки', url: null, type: 'folder' }]);
+    const id = await phone.invoke<string>('bookmarks:add', [{ parentId: folder, title: 'Озёра', url: 'http://a.example/', type: 'bookmark' }]);
+    await phone.invoke('bookmarks:update', [id, { tags: ['горы'], favorite: true }]);
+    await phone.invoke('bookmarks:move', [id, folder, 0]);
+    expect(await phone.invoke('bookmarks:findByUrl', ['http://a.example/'])).toMatchObject({ id, tags: ['горы'], favorite: true });
+    await phone.invoke('bookmarks:remove', [folder]);
+    expect(await phone.invoke('bookmarks:findByUrl', ['http://a.example/'])).toBeNull();
+    const page = await open('aether://bookmarks/');
+    expect(await phone.invoke('bookmarks:importHtml', ['<DL><DT><A HREF="http://b.example/">B</A></DL>'], page)).toMatchObject({ added: 1 });
+    const ai = await open('aether://ai/');
+    await phone.invoke('chats:save', [{ id: 'chat-1', mode: 'general', messages: [{ id: 'm1', role: 'user', content: 'Привет', createdAt: 1 }, { id: 'm2', role: 'assistant', content: 'И вам', createdAt: 2 }] }], ai);
+    expect(await phone.invoke('chats:list', [''], ai)).toMatchObject({ chats: [{ id: 'chat-1', title: 'Привет' }] });
+    const settingsPage = await open('aether://settings/');
+    await phone.invoke('permissions:set', ['https://a.example', 'geolocation', 'deny'], settingsPage);
+    expect(JSON.stringify(await phone.invoke('permissions:list', [], settingsPage))).toContain('a.example');
+    const space = (await state()).activeWorkspaceId;
+    await phone.invoke('spaces:saveTabs', [space], settingsPage);
+    expect(await phone.invoke('spaces:list', [''], settingsPage)).toHaveLength(1);
+  });
+
   it('lets no page into Aether or into another app without asking', async () => {
     const page = await open('https://example.com/');
     const ask = async (url: string) => {

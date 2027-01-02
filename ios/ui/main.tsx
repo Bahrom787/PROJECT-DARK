@@ -1,4 +1,5 @@
 import '../texts/use';
+import './enter';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@common/styles.css';
