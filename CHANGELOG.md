@@ -5,6 +5,11 @@ All notable changes to Aether Browser are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Aether for iPhone** (`ios/`, docs/IPHONE.ru.md): the same logic, AI, themes, languages, backup and
+  sync with an interface made for a phone, over WebKit. Checked on the iPhone simulator only; it has
+  not run on a real iPhone yet. Nothing changes in the desktop app.
+
 ### Fixed
 - **Split view right after opening a tab** could leave the new tab out, and "Close split view" then did
   nothing.

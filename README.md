@@ -205,6 +205,7 @@ npm run check:fuses  # after a dist build: checks the Electron fuses of the buil
 | --- | --- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Commands, tests, CI, signing |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change |
+| [docs/IPHONE.ru.md](docs/IPHONE.ru.md) | Aether on an iPhone: what is different, how to install it (in Russian) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Processes, tabs, storage, IPC, AI |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Connecting a model, keys, privacy |
 | [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | Every AI provider, modes, the benchmark |
