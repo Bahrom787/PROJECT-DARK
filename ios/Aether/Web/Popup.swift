@@ -27,11 +27,11 @@ final class PopupController: UIViewController, WKNavigationDelegate, WKUIDelegat
 
     private func leave() { dismiss(animated: true) }
 
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let scheme = action.request.url?.scheme?.lowercased() ?? ""
         decisionHandler(["http", "https", "about", "blob", "data"].contains(scheme) ? (action.shouldPerformDownload ? .download : .allow) : .cancel)
     }
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
         decisionHandler(response.canShowMIMEType ? .allow : .download)
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { page.map { browser.downloads.add(download, page: $0) } }
@@ -43,10 +43,10 @@ final class PopupController: UIViewController, WKNavigationDelegate, WKUIDelegat
         webView.load(action.request)
         return nil
     }
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
         browser.presenter.ask(title: frame.securityOrigin.host, message: message, buttons: [Strings.text("ok")], cancel: 0, stop: nil) { _ in completionHandler() }
     }
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
         browser.presenter.ask(title: frame.securityOrigin.host, message: message, buttons: [Strings.text("ok"), Strings.text("cancel")], cancel: 1, stop: nil) { completionHandler($0 == 0) }
     }
 }

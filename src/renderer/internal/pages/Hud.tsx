@@ -42,7 +42,7 @@ import { conversationMarkdown } from '@shared/markdown-math';
 import type { HudPageContext, HudState, InvokeMap } from '@shared/ipc';
 import { networkOfUrl } from '@shared/network';
 import { hostOf } from '@shared/url';
-import { call, on } from '@common/api';
+import { call, isPhone, on } from '@common/api';
 import { rich, StatusDot, statusText } from '@common/ai-status';
 import { useDocumentLanguage, useT } from '@common/i18n';
 import { startCoreSync, useCore } from '@common/store';
@@ -402,7 +402,9 @@ export default function Hud() {
     );
   }
 
-  const tint = hud.background ? withAlpha(hud.background, look.opacity) : `color-mix(in srgb, var(--ae-surface-solid) ${Math.round(look.opacity * 100)}%, transparent)`;
+  // On a phone the page lies right under it, so without the blurred picture the glass has to be thick.
+  const opacity = isPhone && !backdrop ? Math.max(look.opacity, 0.95) : look.opacity;
+  const tint = hud.background ? withAlpha(hud.background, opacity) : `color-mix(in srgb, var(--ae-surface-solid) ${Math.round(opacity * 100)}%, transparent)`;
   const shellStyle = {
     fontSize: hud.fontSize,
     fontFamily: ASSISTANT_FONTS[hud.font],

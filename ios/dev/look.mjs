@@ -100,6 +100,23 @@ if (want('06')) {
   await ui.mouse.click(200, 20);
   await wait(400);
 }
+if (want('07')) {
+  await go(`${origin}/site/`);
+  await call('command:run', 'ai.hud');
+  await wait(1200);
+  await shot('07-hud');
+  await call('command:run', 'ai.hud');
+}
+if (want('08')) {
+  for (const panel of ['media.panel', 'widgets.panel', 'devmode.toggle', 'palette.open', 'tabs.organize']) {
+    await call('command:run', panel);
+    await wait(500);
+    await shot(`08-${panel}`);
+    await call('command:run', panel);
+    await ui.keyboard.press('Escape');
+    await wait(400);
+  }
+}
 const pages = ['newtab', 'settings', 'studio', 'history', 'bookmarks', 'downloads', 'about', 'performance', 'extensions', 'ai', 'math', 'code'];
 for (const [i, page] of pages.entries()) {
   const name = `${20 + i}-${page}`;

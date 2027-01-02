@@ -109,7 +109,7 @@ final class Downloads: NSObject, WKDownloadDelegate {
 
     private func item(_ download: WKDownload) -> Item? { items.values.first { $0.download === download } }
 
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor (URL?) -> Void) {
         guard let item = item(download) else { return completionHandler(nil) }
         // A download that goes on is already in the list.
         if let file = item.file { return completionHandler(file) }
@@ -144,7 +144,7 @@ final class Downloads: NSObject, WKDownloadDelegate {
         report(item, interrupted: true)
     }
 
-    func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         completionHandler(.performDefaultHandling, nil)
     }
 

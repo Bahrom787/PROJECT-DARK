@@ -341,7 +341,7 @@ extension Page {
 // MARK: - moving between pages
 
 extension Page: WKNavigationDelegate {
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         preferences.preferredContentMode = desktopSite ? .desktop : .mobile
         guard let url = action.request.url else { return decisionHandler(.cancel, preferences) }
         if action.shouldPerformDownload { return decisionHandler(.download, preferences) }
@@ -365,7 +365,7 @@ extension Page: WKNavigationDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
         decisionHandler(!response.canShowMIMEType || (response.isForMainFrame && disposition.hasPrefix("attachment")) ? .download : .allow)
     }
@@ -414,7 +414,7 @@ extension Page: WKNavigationDelegate {
         if kind == .ui { web.load(URLRequest(url: URL(string: "aether://ui/")!)) }
     }
 
-    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let space = challenge.protectionSpace
         switch space.authenticationMethod {
         case NSURLAuthenticationMethodServerTrust:
@@ -456,17 +456,17 @@ extension Page: WKUIDelegate {
 
     private func speaker(_ frame: WKFrameInfo) -> String { frame.securityOrigin.protocol == "aether" || frame.securityOrigin.host.isEmpty ? "Aether" : frame.securityOrigin.host }
 
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
         guard mayAsk(completionHandler) else { return }
         browser.presenter.ask(title: speaker(frame), message: message, buttons: [Strings.text("ok")], cancel: 0, stop: stopper) { _ in completionHandler() }
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
         guard mayAsk({ completionHandler(false) }) else { return }
         browser.presenter.ask(title: speaker(frame), message: message, buttons: [Strings.text("ok"), Strings.text("cancel")], cancel: 1, stop: stopper) { completionHandler($0 == 0) }
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
         guard mayAsk({ completionHandler(nil) }) else { return }
         browser.presenter.prompt(title: speaker(frame), message: prompt, text: defaultText ?? "", completionHandler)
     }
@@ -474,13 +474,13 @@ extension Page: WKUIDelegate {
     /// From the third question on, the user can end them for this page.
     private var stopper: (() -> Void)? { dialogs > 2 ? { [weak self] in self?.dialogs = .max / 2 } : nil }
 
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
         let types = type == .camera ? ["video"] : type == .microphone ? ["audio"] : ["video", "audio"]
         let port = origin.port == 0 ? "" : ":\(origin.port)"
         ask("view.permission", ["permission": "media", "url": "\(origin.protocol)://\(origin.host)\(port)/", "mediaTypes": types]) { decisionHandler($0 ? .grant : .deny) }
     }
 
-    func webView(_ webView: WKWebView, contextMenuConfigurationForElement element: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement element: WKContextMenuElementInfo, completionHandler: @escaping @MainActor (UIContextMenuConfiguration?) -> Void) {
         guard kind == .tab else { return completionHandler(nil) }
         touched(element.linkURL) { [self] params in
             browser.menu(for: self, params) { menu in
