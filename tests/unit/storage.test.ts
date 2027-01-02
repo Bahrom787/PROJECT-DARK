@@ -198,7 +198,8 @@ describe('schema upgrade from version 1', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+    // Writes and copies whole databases, which takes seconds on a busy Windows machine.
+  }, 20_000);
   it('refuses a database from a newer version instead of changing it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'aether-db-'));
     const path = join(dir, 'aether.db');

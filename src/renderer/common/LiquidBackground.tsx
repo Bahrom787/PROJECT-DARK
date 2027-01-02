@@ -11,7 +11,12 @@ import { animatedBackgrounds, shaderBudget, type ResolvedEffects } from '@shared
 const VERTEX = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
 const FRAGMENT = `
+// The noise needs 32 bits, which a phone gives only when asked (computers use them anyway).
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uBase;

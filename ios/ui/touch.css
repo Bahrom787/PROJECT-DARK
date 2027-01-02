@@ -1,0 +1,2 @@
+/* What the desktop shows only under the pointer has to be seen on a phone, or nobody finds it. */
+#root [class*='group-hover:opacity'] { opacity: 0.7; }

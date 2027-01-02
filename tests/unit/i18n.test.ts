@@ -11,11 +11,14 @@ import { dictionaries, resolveLocale, translate, translatePlural, type Dictionar
 import { formatDate, formatDateTime, formatNumber, formatTime, forceLocaleFallbackForTests } from '../../src/shared/i18n/format';
 import { RU_AREAS } from '../../src/shared/i18n/ru';
 import { UZ_AREAS } from '../../src/shared/i18n/uz';
+import { adjust, INSTEAD } from '../../ios/texts';
+import { RU_PHONE } from '../../ios/texts/ru';
+import { UZ_PHONE } from '../../ios/texts/uz';
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return path.includes(join('src', 'shared', 'i18n')) ? [] : sourceFiles(path);
+    if (statSync(path).isDirectory()) return path.includes(join('src', 'shared', 'i18n')) || path === join('ios', 'build') || path === join('ios', 'texts') ? [] : sourceFiles(path);
     return /\.(ts|tsx)$/.test(name) ? [path] : [];
   });
 }
@@ -28,7 +31,7 @@ function usedKeys(): { key: string; file: string }[] {
   const found: { key: string; file: string }[] = [];
   const single = new RegExp(String.raw`(?<![\w.$])(?:t|msg)\(\s*(?:${STRING})`, 'g');
   const plural = new RegExp(String.raw`(?<![\w.$])tp\(\s*[^,]+,\s*(?:${STRING})\s*,\s*(?:${STRING})`, 'g');
-  for (const file of sourceFiles('src')) {
+  for (const file of [...sourceFiles('src'), ...sourceFiles('ios')]) {
     const text = readFileSync(file, 'utf8');
     for (const m of text.matchAll(single)) found.push({ key: unescape(m[1] ?? m[2] ?? m[3] ?? ''), file });
     for (const m of text.matchAll(plural)) {
@@ -75,7 +78,7 @@ describe('translations', () => {
     expect(used.length).toBeGreaterThan(0);
   });
 
-  for (const [locale, dict] of [['ru', dictionaries.ru], ['uz', dictionaries.uz]] as const) {
+  for (const [locale, dict] of [['ru', { ...RU_PHONE, ...dictionaries.ru }], ['uz', { ...UZ_PHONE, ...dictionaries.uz }]] as const) {
     it(`every marked string has a ${locale} translation`, () => {
       const missing = [...new Set(used.filter((u) => !(u.key in dict)).map((u) => `${u.key}    (${u.file})`))];
       expect(missing).toEqual([]);
@@ -117,6 +120,33 @@ describe('translations', () => {
     const uz = new Set(Object.keys(dictionaries.uz));
     expect(ru.filter((k) => !uz.has(k))).toEqual([]);
     expect(Object.keys(dictionaries.uz).filter((k) => !(k in dictionaries.ru))).toEqual([]);
+  });
+});
+
+describe('the words of the iPhone app', () => {
+  const used = new Set(usedKeys().map((u) => u.key));
+
+  it('replaces only texts that exist, by texts that are translated', () => {
+    expect(Object.keys(INSTEAD).filter((k) => !used.has(k))).toEqual([]);
+    expect(Object.values(INSTEAD).filter((k) => !(k in RU_PHONE || k in dictionaries.ru) || !(k in UZ_PHONE || k in dictionaries.uz))).toEqual([]);
+    expect(Object.entries(INSTEAD).filter(([from, to]) => placeholders(from).join() !== placeholders(to).join())).toEqual([]);
+  });
+
+  it('has the same strings in both languages and no second translation of a desktop text', () => {
+    expect(Object.keys(RU_PHONE).filter((k) => !(k in UZ_PHONE))).toEqual([]);
+    expect(Object.keys(UZ_PHONE).filter((k) => !(k in RU_PHONE))).toEqual([]);
+    expect(Object.keys(RU_PHONE).filter((k) => k in dictionaries.ru)).toEqual([]);
+  });
+
+  it('says iPhone where the desktop says this computer', () => {
+    expect(adjust('en', 'This computer is offline.')).toBe('This iPhone is offline.');
+    expect(adjust('ru', 'Ключи хранятся на этом компьютере.')).toBe('Ключи хранятся на этом iPhone.');
+    expect(adjust('uz', 'Kalitlar shu kompyuterda saqlanadi.')).toBe('Kalitlar shu iPhoneʼda saqlanadi.');
+    expect(adjust('ru', 'Домашний компьютер')).toBe('Домашний компьютер');
+  });
+
+  it('leaves the desktop as it was', () => {
+    expect(translate('ru', 'AI Screen Assistant')).not.toContain('Картинка');
   });
 });
 

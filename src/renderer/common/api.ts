@@ -13,3 +13,5 @@ export function on<E extends EventChannel>(event: E, listener: (payload: EventMa
 
 export const platform = bridge.platform;
 export const isMac = platform === 'darwin';
+/** The same pages on an iPhone (ios/): a narrow screen, fingers, and no windows. */
+export const isPhone = document.documentElement.hasAttribute('data-phone');

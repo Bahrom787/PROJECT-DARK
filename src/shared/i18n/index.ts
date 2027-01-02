@@ -50,17 +50,31 @@ export function msg<T extends string>(text: T): T {
   return text;
 }
 
+/** Words of the iPhone app (ios/texts): its own strings, and its wording for some of the desktop's. */
+export interface PhoneTexts {
+  /** A desktop text and the one shown on a phone. */
+  instead: Record<string, string>;
+  ru: Dictionary;
+  uz: Dictionary;
+  /** Small changes to every text, such as "this computer". */
+  adjust: (locale: Locale, text: string) => string;
+}
+let phone: PhoneTexts | null = null;
+export function setPhoneTexts(texts: PhoneTexts): void {
+  phone = texts;
+}
+
 export function translate(locale: Locale, text: string, vars?: Vars): string {
-  if (locale === 'en') return fill(text, vars);
-  const entry = DICTIONARIES[locale][text];
-  const value = typeof entry === 'string' ? entry : entry ? entry.other : text;
-  return fill(value, vars);
+  const key = phone?.instead[text] ?? text;
+  const entry = locale === 'en' ? key : (DICTIONARIES[locale][key] ?? phone?.[locale][key]);
+  const value = typeof entry === 'string' ? entry : entry ? entry.other : key;
+  return fill(phone ? phone.adjust(locale, value) : value, vars);
 }
 
 export function translatePlural(locale: Locale, count: number, one: string, other: string, vars?: Vars): string {
   const all = { n: count, ...vars };
   if (locale === 'en') return fill(count === 1 ? one : other, all);
-  const entry = DICTIONARIES[locale][other] ?? DICTIONARIES[locale][one];
+  const entry = DICTIONARIES[locale][other] ?? DICTIONARIES[locale][one] ?? phone?.[locale][other];
   if (!entry) return fill(count === 1 ? one : other, all);
   if (typeof entry === 'string') return fill(entry, all);
   const rule = new Intl.PluralRules(locale).select(count) as keyof PluralForms;

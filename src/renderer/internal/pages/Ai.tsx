@@ -7,7 +7,7 @@ import { Activity, Bot, PanelLeft, Settings2, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { isInternalUrl } from '@shared/url';
 import { useT } from '@common/i18n';
-import { call, on } from '@common/api';
+import { call, isPhone, on } from '@common/api';
 import { useCore } from '@common/store';
 import { ChatView } from '@common/chat/ChatView';
 import { ChatHistory } from '@common/chat/ChatHistory';
@@ -35,7 +35,7 @@ export default function AiPage() {
   const { t } = useT();
   const connection = useConnection();
   const chat = useChat(chatFromAddress(), (id) => setAddress(id));
-  const [showList, setShowList] = useState(true);
+  const [showList, setShowList] = useState(!isPhone);
   const [showMonitor, setShowMonitor] = useState(false);
   const [setup, setSetup] = useState<'new' | 'edit' | null>(null);
   const [listWidth, setListWidth] = useState(() => Number(localStorage.getItem(LIST_WIDTH_KEY)) || 280);
@@ -73,6 +73,7 @@ export default function AiPage() {
   const open = (id: string | null) => {
     void chat.open(id);
     setAddress(id);
+    if (isPhone) setShowList(false);
   };
 
   const startResize = (e: PointerEvent<HTMLDivElement>) => {
@@ -99,7 +100,7 @@ export default function AiPage() {
   return (
     <div className="h-screen flex text-[var(--ae-text)]">
       {showList ? (
-        <div ref={listRef} className="relative shrink-0 h-full glass-solid border-r border-ae-border" style={{ width: listWidth }}>
+        <div ref={listRef} className="relative shrink-0 h-full glass-solid border-r border-ae-border" style={{ width: isPhone ? '100%' : listWidth }}>
           <ChatHistory activeId={chat.chatId} onOpen={open} />
           <div
             role="separator"

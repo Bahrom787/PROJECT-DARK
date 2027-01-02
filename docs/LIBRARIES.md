@@ -18,6 +18,7 @@ implementation of the same idea.
 | Zustand | Used | MIT, tiny state store for the UI and internal pages. |
 | SQLite | Used via `node:sqlite` | Built into Node 24 inside Electron 45, so there is no native module to rebuild for each platform and architecture. |
 | electron-updater | Used | MIT, the standard updater for electron-builder. Only runs on request. |
+| core-js | Used in the iPhone app only | MIT. `URL`, `URLSearchParams` and `structuredClone` for JavaScriptCore, which has the language but not these. A build dependency; only these three are bundled. |
 | zod | Used | MIT, validates settings, imports and IPC payloads. |
 
 ## AI chat (stage 4)

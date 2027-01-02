@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import type { InternalPage } from '@shared/url';
+import { isPhone } from '@common/api';
 import { startCoreSync, useCore, useOwnWorkspace } from '@common/store';
 import { applyAppearance, resolveTheme } from '@common/theme';
 import { LiquidBackground } from '@common/LiquidBackground';
@@ -46,17 +47,19 @@ export function BridgeShell({ page, children }: { page: InternalPage; children: 
     if (settings) applyAppearance(settings, systemDark, workspaceTheme, effects.quality);
   }, [settings, systemDark, workspaceTheme, effects.quality]);
   if (!settings) return <div className="h-full" style={{ background: 'var(--ae-base)' }} />;
-  const { colors } = resolveTheme(settings, systemDark, workspaceTheme);
+  const { colors, scheme } = resolveTheme(settings, systemDark, workspaceTheme);
   const bg = settings.appearance.background;
   // Only the new tab page shows the wallpaper; other pages use a calm, still gradient.
   const showWallpaper = page === 'newtab' && settings.dashboard.showWallpaper;
+  // On a small screen in daylight, small dark text needs a lighter ground than on a computer.
+  const calm = isPhone && scheme === 'light' ? 0.05 : 0.35;
   return (
     <>
       <LiquidFilterDefs />
       <LiquidBackground
         type={showWallpaper ? bg.type : 'gradient'}
         value={bg.value}
-        dim={showWallpaper ? bg.dim : 0.35}
+        dim={showWallpaper ? bg.dim : calm}
         colors={{ base: colors.base, g1: colors.gradient[0], g2: colors.gradient[1], g3: colors.gradient[2] }}
         paused={settings.performance.pauseBackgroundAnimations && !(snapshot?.window.isFocused ?? true)}
         quality={effects.quality}
