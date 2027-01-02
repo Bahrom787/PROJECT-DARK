@@ -80,7 +80,7 @@ export class ShieldManager {
     return this.loading;
   }
 
-  private async rebuild(): Promise<void> {
+  protected async rebuild(): Promise<void> {
     if (!this.bundled) {
       // A separate chunk, read only when Shield starts, so it costs nothing before.
       this.bundled = JSON.parse((await import('./filters.json?raw')).default) as BundledData;
@@ -101,6 +101,11 @@ export class ShieldManager {
     const stored = this.db.getJson<StoredLists>(LISTS_KEY);
     if (!stored || typeof stored.updatedAt !== 'number' || !stored.lists?.ads || !stored.lists?.trackers) return null;
     return stored;
+  }
+
+  /** The lists in use: the ones the user downloaded, or the ones that came with Aether. */
+  protected currentLists(): Record<ShieldCategory, CompiledList> | null {
+    return this.storedLists()?.lists ?? this.bundled?.lists ?? null;
   }
 
   attach(ses: Session): void {

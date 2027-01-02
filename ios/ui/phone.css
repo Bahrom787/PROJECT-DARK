@@ -1,0 +1,175 @@
+/* The browser interface on a phone. The page area is clear: the web page lies under it. */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html,
+body {
+  background: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+/* Smaller text in a field makes WebKit zoom the page in. */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+}
+
+.pt-safe-2 { padding-top: calc(var(--safe-top) + 8px); }
+.pb-safe { padding-bottom: calc(var(--safe-bottom) + 10px); }
+
+/* ---------- bars ---------- */
+.phone-status {
+  height: var(--safe-top);
+  flex: none;
+  background: var(--ae-base);
+}
+.phone-bars,
+.phone-home {
+  flex: none;
+  position: relative;
+  background:
+    linear-gradient(var(--ae-surface), var(--ae-surface)),
+    linear-gradient(100deg, var(--ae-g1), var(--ae-g2) 60%, var(--ae-g3)),
+    var(--ae-base);
+  border-top: 1px solid var(--ae-border);
+}
+.phone-home { height: var(--safe-bottom); border: 0; }
+.phone-bar { padding-bottom: max(calc(var(--safe-bottom) - 12px), 2px); }
+.phone-bar-top { padding-bottom: 0; }
+.phone-button { width: 44px; height: 44px; border-radius: 14px; }
+.phone-button svg { width: 21px; height: 21px; }
+.phone-round { width: 34px; height: 34px; border-radius: 999px; background: var(--ae-raised); }
+.phone-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: var(--ae-surface-solid);
+  border-block: 1px solid var(--ae-border);
+}
+.phone-strip > * { flex: 1; min-width: 0; }
+.phone-prompt > div { height: auto; flex-wrap: wrap; padding-block: 10px; }
+.phone-prompt .truncate-1 { white-space: normal; flex: 1 1 70%; }
+.phone-prompt .ae-btn { height: 38px !important; flex: 1; }
+.phone-prompt label { margin: 0; flex: 1 1 100%; }
+.phone-find .ae-icon-btn { width: 36px !important; height: 36px !important; }
+.phone-find label { display: none; }
+.phone-find .ae-input { height: 36px !important; }
+
+/* ---------- the page ---------- */
+.phone-page > div > .absolute { background-color: transparent !important; }
+.phone-page:not(.phone-page-empty) > div > .absolute { background-image: none !important; }
+.phone-page-empty { background: var(--ae-base); }
+.phone-page [aria-live] { flex-direction: column-reverse; max-width: 100%; }
+.phone-page [aria-live] > * { background: var(--ae-surface-solid); height: 36px; max-width: calc(100vw - 24px) !important; font-size: 13px; }
+
+.phone-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--ae-accent), transparent) 0 0 / 40% 100% no-repeat;
+  animation: phone-progress 1.1s linear infinite;
+}
+@keyframes phone-progress {
+  from { background-position: -60% 0; }
+  to { background-position: 160% 0; }
+}
+[data-motion='reduced'] .phone-progress { animation: none; background: var(--ae-accent); opacity: 0.6; }
+
+/* In the modes that hide the bars, a strip at the edge brings them back. */
+.phone-reveal {
+  flex: none;
+  height: max(var(--safe-bottom), 16px);
+  display: grid;
+  place-items: center;
+  background: var(--ae-base);
+}
+.phone-reveal span { width: 64px; height: 4px; border-radius: 4px; background: var(--ae-muted); }
+.phone-leave { position: absolute; top: calc(var(--safe-top) + 8px); left: 50%; translate: -50% 0; background: var(--ae-surface-solid) !important; height: 36px; }
+
+/* ---------- sheets ---------- */
+.phone-screen { background: linear-gradient(160deg, var(--ae-surface-solid), var(--ae-surface-solid)), var(--ae-base); }
+.phone-sheet {
+  max-height: calc(100% - var(--safe-top) - 24px);
+  background: var(--ae-surface-solid);
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid var(--ae-border);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.35);
+}
+.phone-sheet::after { content: ''; position: absolute; inset: 100% 0 auto; height: 50vh; background: var(--ae-surface-solid); }
+.phone-sheet-tall { height: calc(100% - var(--safe-top) - 24px); }
+.phone-grip { flex: none; height: 22px; display: grid; place-items: center; touch-action: none; }
+.phone-grip span { width: 38px; height: 5px; border-radius: 5px; background: var(--ae-raised); }
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 18px;
+  font-size: 15.5px;
+  color: var(--ae-text);
+}
+.phone-row:active { background: var(--ae-raised); }
+.phone-row:disabled { opacity: 0.35; }
+.phone-line { border: 0; border-top: 1px solid var(--ae-border); margin: 6px 18px; }
+.phone-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 74px;
+  padding: 8px 4px;
+  border-radius: 18px;
+  background: var(--ae-raised);
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.phone-tile svg { width: 22px; height: 22px; }
+.phone-tile:active { scale: 0.96; }
+.phone-tile:disabled { opacity: 0.35; }
+.phone-tile.active { color: var(--ae-accent); background: var(--ae-accent-soft); }
+.phone-wide { height: 46px; border-radius: 16px; flex: 1; font-size: 15px; }
+.phone-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  background: var(--ae-raised);
+}
+.phone-chip[data-on] { box-shadow: inset 0 0 0 1.5px currentColor; }
+
+/* ---------- tabs ---------- */
+.phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.phone-card {
+  position: relative;
+  border-radius: 18px;
+  background: var(--ae-raised);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.phone-card[data-active] { outline: 2px solid var(--ae-accent); outline-offset: -2px; }
+.phone-picture { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 3.6; background: var(--ae-base); -webkit-touch-callout: none; }
+.phone-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+
+/* ---------- the desktop's panels inside a sheet ---------- */
+.phone-panel { padding-bottom: var(--safe-bottom); }
+.phone-panel .ae-icon-btn { min-width: 34px; min-height: 34px; }
+.phone-panel .ae-btn { min-height: 34px; }
+.phone-panel [role='separator'] { display: none; }
+
+/* ---------- the command palette ---------- */
+[role='dialog'] .ae-kbd { display: none; }

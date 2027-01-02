@@ -20,3 +20,8 @@ playwright-report/
 # Performance measurements (npm run perf)
 perf-results.json
 perf-screen.json
+
+# iPhone app: what ios/build.mjs makes, and Xcode
+ios/build/
+ios/DerivedData/
+xcuserdata/
