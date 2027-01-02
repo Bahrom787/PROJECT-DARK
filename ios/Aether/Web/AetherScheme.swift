@@ -65,7 +65,7 @@ final class AetherScheme: NSObject, WKURLSchemeHandler {
                 MainActor.assumeIsolated {
                     guard let data else { return answer(task, 404, "text/plain", Data()) }
                     // Video is read in pieces.
-                    if let range, let match = range.wholeMatch(of: /bytes=(\d+)-(\d*)/), let from = Int(match.1), from < data.count {
+                    if let range, let match = range.wholeMatch(of: #/bytes=(\d+)-(\d*)/#), let from = Int(match.1), from < data.count {
                         let to = min(Int(match.2) ?? data.count - 1, data.count - 1)
                         guard to >= from else { return answer(task, 416, type, Data()) }
                         return answer(task, 206, type, data.subdata(in: from..<to + 1), headers.merging(["Content-Range": "bytes \(from)-\(to)/\(data.count)"]) { $1 })
