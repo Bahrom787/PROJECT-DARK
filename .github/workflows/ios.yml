@@ -1,9 +1,6 @@
 name: iPhone app
 
 on:
-  push:
-    branches: ['feature/ios**']
-    paths: ['ios/**', 'src/shared/**', 'src/main/**', 'src/renderer/**', 'package-lock.json', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'src/shared/**', 'src/main/**', 'src/renderer/**', 'package-lock.json', '.github/workflows/ios.yml']
   workflow_dispatch:
