@@ -62,7 +62,17 @@ function expose(kind: string): void {
   if (kind === 'ui') Object.defineProperty(window, 'aetherPhone', { value: Object.freeze({ post: (name: string, args: unknown = {}) => tell({ phone: name, args }), on: (listener: (m: unknown) => void) => listen('phone', listener) }) });
 }
 
+/** Copying, which WebKit offers only to pages it calls secure. */
+function copying(): void {
+  const writeText = (text: string) => {
+    document.dispatchEvent(new CustomEvent('aether-out', { detail: JSON.stringify({ copy: String(text) }) }));
+    return Promise.resolve();
+  };
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+}
+
 if (location.protocol === 'aether:' && window.top === window) {
   const kind = location.hostname === 'ui' ? 'ui' : bridgeKindFor(location.href);
+  copying();
   if (kind) expose(kind);
 }

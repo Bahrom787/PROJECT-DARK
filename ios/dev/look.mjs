@@ -5,8 +5,9 @@
  *   xvfb-run -a -s "-screen 0 500x1000x24" node ios/dev/look.mjs <folder> [name of a picture ...]
  */
 import { _electron as electron } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,11 +21,9 @@ const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/site')) return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(site);
   const file = url.pathname === '/' ? 'ui.html' : url.pathname.slice(1);
-  try {
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(join(web, file)));
-  } catch {
-    res.writeHead(404).end();
-  }
+  const path = join(web, file);
+  if (!existsSync(path)) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(path));
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -50,14 +49,6 @@ await call('settings:update', { language: 'ru', appearance: { addressBarPosition
 const shot = async (name) => {
   if (only.length && !only.some((o) => name.startsWith(o))) return;
   await wait(450);
-  const png = await app.evaluate(async ({ desktopCapturer, BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows()[0];
-    const all = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 1600, height: 1600 } });
-    void w;
-    return all.map((s) => `${s.name}:${s.thumbnail.getSize().width}x${s.thumbnail.getSize().height}`).join();
-  });
-  void png;
-  const { execFileSync } = await import('node:child_process');
   execFileSync('import', ['-window', 'root', '-crop', '390x844+0+0', join(folder, `${name}.png`)]);
 };
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setPosition(0, 0));
@@ -72,6 +63,7 @@ const go = async (url) => {
 export { app, ui, call, wait, go, shot, active, origin, settings };
 
 const want = (name) => !only.length || only.some((o) => name.startsWith(o));
+ui.setDefaultTimeout(5000);
 const press = (label) => ui.getByLabel(label, { exact: true }).first().click({ force: true });
 await wait(600);
 await shot('01-start');
@@ -94,14 +86,14 @@ if (want('04')) {
   await wait(400);
 }
 if (want('05')) {
-  await press('Строка адреса и поиска');
+  await press('Адресная строка и поиск');
   await wait(300);
   await ui.keyboard.type('озёра');
   await shot('05-address');
   await ui.getByText('Отмена').click();
 }
 if (want('06')) {
-  await press('ИИ-помощник');
+  await press('ИИ-ассистент');
   await shot('06-ai');
   await call('settings:get');
   await ui.mouse.click(200, 20);
