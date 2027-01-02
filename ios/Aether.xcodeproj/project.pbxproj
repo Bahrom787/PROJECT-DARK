@@ -21,6 +21,11 @@
 			path = AetherTests;
 			sourceTree = "<group>";
 		};
+		AE0000000000000000000000 /* AetherTestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AetherTestSupport;
+			sourceTree = "<group>";
+		};
 		AE000000000000000000000C /* AetherUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AetherUITests;
@@ -32,6 +37,7 @@
 				AE000000000000000000000A,
 				AE000000000000000000000B,
 				AE000000000000000000000C,
+				AE0000000000000000000000,
 				AE0000000000000000000029,
 				AE0000000000000000000023,
 				AE0000000000000000000003,
@@ -85,6 +91,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AE000000000000000000000B,
+				AE0000000000000000000000,
 			);
 			name = AetherTests;
 			packageProductDependencies = (
@@ -108,6 +115,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AE000000000000000000000C,
+				AE0000000000000000000000,
 			);
 			name = AetherUITests;
 			packageProductDependencies = (

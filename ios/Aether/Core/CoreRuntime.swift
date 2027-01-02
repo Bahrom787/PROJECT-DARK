@@ -245,6 +245,15 @@ final class CoreRuntime {
         handler(parse(args))
     }
 
+    #if DEBUG
+    /// For tests: asks the system as the logic would.
+    func probe(_ method: String, _ args: Args, _ done: @escaping Completion) {
+        thread.run { [self] in
+            if let handler = later[method] { handler(args, done) } else if let handler = now[method] { files.async { done(Result { try handler(args) }) } } else { done(.failure(HostError("The app has no \(method)"))) }
+        }
+    }
+    #endif
+
     private func startTimer(_ id: Int, _ ms: Double) {
         timers.insert(id)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + ms / 1000) { [weak self] in

@@ -27,7 +27,7 @@ final class RootController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         browser.root = self
-        for page in browser.pages.values { add(page) }
+        for page in browser.pages.values.sorted(by: { $0.id < $1.id }) { add(page) }
         NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: RootController, _) in
             self.browser.core.send("system.dark", ["dark": self.traitCollection.userInterfaceStyle != .light])
