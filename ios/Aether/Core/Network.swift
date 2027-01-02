@@ -43,17 +43,17 @@ final class Network: NSObject, URLSessionDataDelegate {
             request.httpMethod = args.string("method")
             for (name, value) in args["headers"] as? [String: String] ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
             if let body = args["body"] as? String { request.httpBody = Data(body.utf8) }
-            let begin = { [self] (request: URLRequest) in
+            let go = { [self] (request: URLRequest) in
                 queue.addOperation { [self] in begin(Running(id: id, request: request, refuseRedirects: args.string("redirect") == "error")) }
             }
-            guard args["profile"] is String else { return begin(request) }
+            guard args["profile"] is String else { return go(request) }
             DispatchQueue.main.async { [request] in
                 MainActor.assumeIsolated {
                     cookies(args.string("profile"), url) { found in
                         var request = request
                         for (name, value) in HTTPCookie.requestHeaderFields(with: found) { request.setValue(value, forHTTPHeaderField: name) }
                         request.setValue(Browser.userAgent, forHTTPHeaderField: "User-Agent")
-                        begin(request)
+                        go(request)
                     }
                 }
             }
