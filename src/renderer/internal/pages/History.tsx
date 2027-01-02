@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { HistoryEntry } from '@shared/types';
 import { displayUrl } from '@shared/url';
 import { groupBySite, rangeBounds, dayLabel, type HistoryRange } from '@shared/history';
-import { call } from '@common/api';
+import { call, isPhone } from '@common/api';
 import { useT } from '@common/i18n';
 import { msg } from '@shared/i18n';
 import { Empty } from '@common/ui';
@@ -83,7 +83,7 @@ export default function History() {
         icon={<HistoryIcon size={26} />}
         actions={
           <div className="flex gap-2 relative">
-            <input className="ae-input !w-72" placeholder={t('Search history')} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="ae-input !w-72" placeholder={t('Search history')} autoFocus={!isPhone} value={query} onChange={(e) => setQuery(e.target.value)} />
             <button className="ae-btn subtle" onClick={() => setClearOpen(!clearOpen)}>
               {t('Clear browsing data')}
             </button>

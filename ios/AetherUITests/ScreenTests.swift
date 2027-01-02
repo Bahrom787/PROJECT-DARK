@@ -107,9 +107,11 @@ final class ScreenTests: XCTestCase {
         app.launch()
         XCTAssertTrue(button("Адресная строка и поиск").waitForExistence(timeout: 90))
         sleep(2)
-        for (i, name) in ["settings", "studio", "bookmarks", "history", "math", "code", "extensions"].enumerated() {
+        let pages = [("settings", "Язык интерфейса"), ("studio", "Копировать текущую"), ("bookmarks", "Избранное"), ("history", "Группировать по сайтам"), ("math", "(математика)"), ("code", "AI Studio"), ("extensions", "Расширения")]
+        for (i, (name, word)) in pages.enumerated() {
             go("aether://\(name)")
-            sleep(2)
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch.waitForExistence(timeout: 20), name)
+            sleep(1)
             picture(String(format: "%02d-%@", 10 + i, name))
         }
     }

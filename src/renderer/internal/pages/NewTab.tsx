@@ -146,7 +146,7 @@ function SearchWidget() {
       <input
         className="flex-1 bg-transparent outline-none text-lg"
         placeholder={t('Search with {engine} or type an address', { engine: `${engine[0]?.toUpperCase()}${engine.slice(1)}` })}
-        autoFocus
+        autoFocus={!isPhone}
         value={text}
         onChange={(e) => setText(e.target.value)}
         aria-label={t('Search or address')}

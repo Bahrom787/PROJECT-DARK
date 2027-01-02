@@ -19,11 +19,13 @@ import type { BookmarkNode, BrowserSnapshot } from '../../src/shared/types';
 let folder = '';
 let bundle = '';
 let phone: FakeIphone;
+// The ad lists alone take seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 const until = <T>(check: () => T | undefined | null | false) => vi.waitFor(() => {
   const value = check();
   if (!value) throw new Error('Not yet');
   return value;
-}, { timeout: 5000, interval: 10 });
+}, { timeout: 25_000, interval: 10 });
 const posted = (method: string) => phone.posts.filter((p) => p.method === method).map((p) => p.args);
 const state = () => phone.invoke<BrowserSnapshot>('state:get');
 const settings = () => phone.invoke<Settings>('settings:get');

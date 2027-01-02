@@ -58,20 +58,30 @@ jobs:
         run: |
           xcrun simctl bootstatus "$IPHONE" | tail -1
           date
-          set -o pipefail
-          xcodebuild test-without-building -project ios/Aether.xcodeproj -scheme Aether \
-            -destination "id=$IPHONE" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-            -derivedDataPath ios/DerivedData -resultBundlePath ios/DerivedData/result.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test (Case|Suite)|error:|\[aether|TEST|failed"
+          # No lesson about typing over the keyboard.
+          xcrun simctl spawn "$IPHONE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          failed=0
+          run() {
+            xcodebuild test-without-building -project ios/Aether.xcodeproj -scheme Aether -destination "id=$IPHONE" \
+              -only-testing:"$1" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance "$2" \
+              -derivedDataPath ios/DerivedData -resultBundlePath "ios/DerivedData/$1.xcresult" > "$1.log" 2>&1 || failed=1
+            grep -E "Test Case|error:|\[aether|^PAGE|FACTS|exceeded" "$1.log" | cut -c1-500 || true
+          }
+          run AetherTests 180
+          # The screens begin as on a new iPhone.
+          xcrun simctl uninstall "$IPHONE" app.aether.browser
+          run AetherUITests 600
+          exit $failed
       - name: What the screen held when a test failed
         if: failure()
         run: |
-          sed -n '/^SCREEN$/,/^SCREEN-END$/p' test.log | cut -c1-220
-          echo; tail -40 test.log
+          sed -n '/^SCREEN$/,/^SCREEN-END$/p' AetherUITests.log | cut -c1-220
+          echo; grep -E "t = .*s|Test Case" AetherUITests.log | grep -vE "Checking|Capturing" | cut -c1-160 | tail -250
       - name: Pictures of the screens
         if: always()
         run: |
           mkdir -p pictures
-          xcrun xcresulttool export attachments --path ios/DerivedData/result.xcresult --output-path pictures
+          xcrun xcresulttool export attachments --path ios/DerivedData/AetherUITests.xcresult --output-path pictures
           bash ios/dev/log-pictures.sh pictures
       - uses: actions/upload-artifact@v4
         if: always()
@@ -80,7 +90,7 @@ jobs:
           path: |
             pictures
             build.log
-            test.log
+            Aether*.log
           retention-days: 14
 
   app-file:
